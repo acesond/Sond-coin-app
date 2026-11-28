@@ -310,6 +310,9 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .pos-track i{position:absolute; top:-2px; width:2px; height:10px; background:rgba(230,238,251,.75); border-radius:2px; margin-left:-1px}
 .pos-track b{position:absolute; top:-4px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(91,140,255,.32), 0 2px 6px rgba(0,0,0,.6)}
 .pos-scale{display:flex; justify-content:space-between; font-size:8.5px; color:var(--dim2); font-variant-numeric:tabular-nums; margin-bottom:8px}
+.pos-mg{display:flex; gap:5px; align-items:baseline; font-size:8.5px; color:var(--dim2); margin:-4px 0 8px; font-variant-numeric:tabular-nums}
+.pos-mg b{color:#dbe6f5; font-size:9.5px; font-weight:800}
+.pos-mg .pmp{color:#ffd9a8; font-weight:700}
 .pos-legs{display:grid; grid-template-columns:1fr 1fr; gap:5px}
 .pos-leg{background:#0a1220; border:1px solid rgba(30,42,60,.9); border-radius:9px; padding:5px 7px}
 .pos-leg label{display:block; font-size:9px; color:var(--dim2)}
@@ -737,6 +740,31 @@ body.sheet-open{overflow:hidden}
 .sh-opt-r span{display:block; font-size:8.5px; color:var(--dim2); font-variant-numeric:tabular-nums; margin-top:1px}
 .sh-acts{display:flex; gap:7px; margin-top:11px}
 .sh-acts .btn{flex:1; padding:9px 10px; font-size:12px}
+/* 수동 청산 시트 — 청산 가격·비중(%) 입력 · 미리보기 */
+.mc-pxrow{display:flex; gap:6px; align-items:stretch}
+.mc-pxrow .sh-inp{flex:1; min-width:0}
+.mc-now{flex:none; padding:0 11px; font-size:10.5px; white-space:nowrap}
+.mc-hint{margin-top:4px; font-size:9.5px; color:var(--dim2); font-variant-numeric:tabular-nums; min-height:12px}
+.mc-hint b{color:#cfe0ff}
+.mc-box{margin:9px 0 0}
+.mc-pctinp{display:flex; align-items:baseline}
+.mc-pctinp input{-webkit-appearance:none; appearance:none; width:54px; padding:0; border:0; background:transparent; color:#cfe0ff; font-family:inherit; font-size:17px; font-weight:800; text-align:right; outline:none; font-variant-numeric:tabular-nums; letter-spacing:-.4px; line-height:1.1}
+.mc-pctinp input::-webkit-outer-spin-button,.mc-pctinp input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.mc-quick{display:flex; gap:5px; margin-top:2px}
+.mc-quick .mc-q{flex:1; min-width:0; border:1px solid var(--line2); background:#0b1320; color:var(--dim); font-family:inherit; font-size:10.5px; font-weight:800; padding:6px 2px; border-radius:8px; cursor:pointer; font-variant-numeric:tabular-nums; line-height:1.25}
+.mc-quick .mc-q i{display:block; font-style:normal; font-size:8px; color:var(--dim2); font-weight:700}
+.mc-quick .mc-q.on{border-color:#3a62a8; background:rgba(91,140,255,.16); color:#cfe0ff}
+.mc-quick .mc-q.on i{color:#9fb6d8}
+.mc-prev{margin-top:9px; border:1px solid var(--line2); border-radius:11px; background:#0b1320; padding:7px 9px 8px}
+.mc-prev-h{font-size:10px; font-weight:800; color:#dbe6f5; margin-bottom:3px}
+.mc-prev-h span{margin-left:5px; color:var(--dim2); font-weight:700}
+.mc-r{display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:9.5px; color:var(--dim2); padding:1.5px 0; font-variant-numeric:tabular-nums}
+.mc-r b{color:#dbe6f5; font-weight:800; font-size:10.5px; text-align:right}
+.mc-r b.up{color:var(--up)} .mc-r b.down{color:var(--down)} .mc-r b.flat{color:var(--dim)}
+.mc-keep{margin-top:5px; padding-top:5px; border-top:1px dashed rgba(30,42,60,.9); font-size:9.5px; color:var(--dim2); line-height:1.5}
+.mc-keep b{color:#ffd9a8}
+.mc-none{font-size:9.5px; color:var(--warn)}
+.sh-acts .btn[disabled]{opacity:.5}
 .sh-cancel{width:100%; margin-top:9px; padding:9px 10px}
 
 /* ---------- 매매 복기 차트 (종료 매매 · 📈 차트 보기) ---------- */
@@ -6299,6 +6327,14 @@ function renderPosition(){
   const tp_ = isNum(price) ? frac(price) * 100 : 0;
   const ep = frac(p.entry) * 100;
   const roeCls = !isNum(roe) ? 'flat' : roe > 0 ? 'up' : roe < 0 ? 'down' : 'flat';
+  /* 부분 청산으로 줄어든 증거금·청산 횟수 — 진행 기록과 같은 값을 보여 줍니다 */
+  const orec = tradeLog.find(x => x.status === 'open' && x.sym === state.sym);
+  const omg = orec ? marginOf(orec) : NaN;
+  const nPart = orec && Array.isArray(orec.partials) ? orec.partials.length : 0;
+  const mgLine = isNum(omg)
+    ? '<div class="pos-mg">증거금 <b>' + omg.toFixed(2) + ' USDT</b>' +
+      (nPart ? ' <span class="pmp">· 부분 청산 ' + nPart + '회</span>' : '') + '</div>'
+    : '';
   const leg = (lab, val, extra) => '<div class="pos-leg' + (extra ? ' ' + extra : '') + '"><label>' + lab + '</label><b>' + (isNum(val) ? fmtPx(val) : '—') + '</b></div>';
 
   box.innerHTML =
@@ -6314,6 +6350,7 @@ function renderPosition(){
         '<span style="margin-left:auto">손절 시 ' + (isNum(stopRoe) ? stopRoe.toFixed(2) + '%' : '—') + '</span></div>' +
       '<div class="pos-track"><i style="left:' + ep + '%"></i><b style="left:' + tp_ + '%"></b></div>' +
       '<div class="pos-scale"><span>손절 ' + fmtPx(p.stop) + '</span><span>진입 ' + fmtPx(p.entry) + '</span><span>2차 ' + fmtPx(p.t2) + '</span></div>' +
+      mgLine +
       '<div class="pos-legs">' +
         leg('진입', p.entry, '') +
         leg('손절' + (p.half ? ' (본절)' : ''), stopPx, p.half ? 'be' : '') +
@@ -7180,7 +7217,7 @@ const EXIT_REASON = {
   tp1be:  { kr:'1차 익절 · 본절 종료', desc:'절반은 1차 목표에서 익절, 남은 절반은 본절(진입가)에 정리' },
   tp2:    { kr:'2차 익절', desc:'1차 50% 익절 후 2차 목표에서 나머지 50% 정리' },
   stop:   { kr:'손절', desc:'손절가에서 전량 정리(물타기 없음)' },
-  manual: { kr:'수동 청산', desc:'지금 현재가에서 전량 정리' }
+  manual: { kr:'수동 청산', desc:'청산 가격·비중(%)을 직접 넣어 부분·전액 청산' }
 };
 const EXIT_ORDER = ['tp1be', 'tp2', 'stop', 'manual'];
 let tradeLog = [];
@@ -7528,6 +7565,11 @@ function syncMergeJournal(local, remote){
     const k = String(e.id), r = byId.get(k);
     if (!r){ byId.set(k, e); return; }
     if (e.status === 'closed' && r.status !== 'closed'){ byId.set(k, e); return; }
+    /* 부분 청산으로 증거금을 줄인 진행 기록 — 줄인 시각(marginAt)이 더 늦은 쪽을 남깁니다 */
+    if (e.status === 'open' && r.status === 'open'){
+      const em = Number(e.marginAt) || 0, rm = Number(r.marginAt) || 0;
+      if (em !== rm){ if (em > rm) byId.set(k, e); return; }
+    }
     if (e.status === r.status){
       const et = Number(e.exitAt) || Number(e.at) || 0;
       const rt = Number(r.exitAt) || Number(r.at) || 0;
@@ -7932,7 +7974,7 @@ function openExitSheet(sym){
   openSheet(
     '<div class="sh-grip"></div>' +
     '<div class="sh-t">📕 ' + symOf(sym).code + ' ' + (e.side === 'long' ? '롱' : '숏') + ' ' + (e.lev || 5) + '배 청산 기록</div>' +
-    '<div class="sh-sub">사유를 고르면 실현 ROE를 계산해 <b>종료됨</b>으로 보존합니다. 왕복 수수료 <b>' + FEE_MODE_LABEL[fr0 === FEE_RATES.maker ? 'maker' : 'taker'] + '</b>' +
+    '<div class="sh-sub">사유를 고르면 실현 ROE를 계산해 <b>종료됨</b>으로 보존합니다. <b>수동 청산</b>은 청산 가격·비중(%)을 넣는 창이 열립니다. 왕복 수수료 <b>' + FEE_MODE_LABEL[fr0 === FEE_RATES.maker ? 'maker' : 'taker'] + '</b>' +
       (isNum(feeX) ? ' <b>-' + feeX.toFixed(2) + ' USDT</b>' : '') + '를 빼낸 순손익도 함께 남깁니다.</div>' +
     '<div class="sh-cur">현재가 <b>' + pxOf(cur, sym) + '</b> · 진입 <b>' + pxOf(e.entry, sym) + '</b> · 보유 <b>' + heldTime(e.at) + '</b></div>' +
     '<div class="sh-opts">' + EXIT_ORDER.map(row).join('') + '</div>' +
@@ -7943,21 +7985,33 @@ function openExitSheet(sym){
   if (c) c.addEventListener('click', closeSheet);
   $$('#sheet [data-exit]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.exit;
+    if (k === 'manual'){ openManualCloseSheet(e.id); return; }   /* 청산 가격·비중 입력 시트로 */
     closeSheet();
     closePositionRecord(e.id, k);
   }));
 }
-function closePositionRecord(id, reason){
+function closePositionRecord(id, reason, opt){
   const e = tradeLog.find(x => x.id === id);
   if (!e || e.status !== 'open') return;
-  const q = exitQuote(e);
+  opt = opt || {};
   const key = EXIT_REASON[reason] ? reason : 'manual';
-  const v = q[key];
+  const pxIn = parseFloat(opt.price);
+  const pctIn = parseFloat(opt.pct);
+  /* 수동 청산 — 비중이 100% 미만이면 부분 청산 기록을 남기고 남은 증거금으로 계속 보유 */
+  if (key === 'manual' && isNum(pxIn) && pxIn > 0 && isNum(pctIn) && pctIn < 100){
+    closePositionPartial(e, pxIn, pctIn);
+    return;
+  }
+  /* 수동 청산은 입력한 가격으로, 나머지 사유는 계획가·현재가로 계산합니다 */
+  const v = (key === 'manual' && isNum(pxIn) && pxIn > 0)
+    ? { px: pxIn, roe: roeOf(e.entry, pxIn, e.side, e.lev || 5) }
+    : exitQuote(e)[key];
   e.status = 'closed';
   e.exitAt = Date.now();
   e.exitReason = key;
   e.exitPrice = v.px;
   e.roe = v.roe;
+  if (key === 'manual' && isNum(pxIn) && pxIn > 0) e.exitNote = '수동 전량 청산 · 입력가 ' + pxOf(pxIn, e.sym);
   /* 바이낸스 선물 왕복 수수료 — 이번 청산부터 반영(수수료율이 없던 기록은 시장가 기준) */
   if (storedFeeRate(e) == null){ e.feeMode = feeModeOf(e.feeMode); e.feeRate = feeRateOfMode(e.feeMode); }
   e.fee = roundTripFee(e, storedFeeRate(e));
@@ -7974,6 +8028,193 @@ function closePositionRecord(id, reason){
   toast('📕 청산 기록 저장', EXIT_REASON[key].kr + ' · 실현 ROE ' + roeTxt(e.roe) +
     (isNum(e.fee) ? ' · 수수료 -' + e.fee.toFixed(2) + ' → 순손익 ' + (isNum(e.pnlNet) ? (e.pnlNet > 0 ? '+' : '') + e.pnlNet.toFixed(2) : '—') + ' USDT' : '') +
     ' — 매매기록에 종료됨으로 남겼습니다.');
+}
+
+/* ---------- 수동 청산 — 청산 가격(USDT) · 청산 비중(%) ----------
+   · 가격: 현재 실시간 시세가 기본값, 직접 고칠 수 있습니다.
+   · 비중: 25/50/75/100% 빠른 선택 + 1~100% 슬라이더·숫자 입력.
+   · 100% = 지금까지와 같은 전량 청산(기록 종료).
+   · 1~99% = 그 비중만큼만 별도 '부분 청산' 기록으로 실현 손익을 확정하고,
+     진행 중 기록의 증거금을 남은 비율로 줄여 계속 보유합니다.
+     → 자산현황(초기 + 실현 손익 − 출금)은 부분 청산분만큼만 늘어나 정합이 맞습니다. */
+const MC_QUICK = [25, 50, 75, 100];
+function mc2(v){ return Math.round(v * 100) / 100; }
+function mcPctTxt(v){
+  const n = Math.round((parseFloat(v) || 0) * 10) / 10;
+  return n === Math.round(n) ? String(Math.round(n)) : n.toFixed(1);
+}
+function qtyTxt(v){
+  if (!isNum(v)) return '—';
+  const a = Math.abs(v), d = a >= 1000 ? 0 : a >= 1 ? 3 : 6;
+  return v.toLocaleString('ko-KR', { maximumFractionDigits: d });
+}
+function mcSigned(v, d){
+  if (!isNum(v)) return '—';
+  return (v > 0 ? '+' : '') + v.toFixed(d === undefined ? 2 : d);
+}
+/* 청산 가격·비중 → 청산 증거금·실현 손익·남는 증거금·수량 (순수 계산) */
+function manualClosePlan(e, pxArg, pctArg){
+  const lev = parseInt(e && e.lev, 10) || 5;
+  const mg = marginOf(e);
+  const px = parseFloat(pxArg);
+  let pct = parseFloat(pctArg);
+  if (!isNum(pct)) pct = 100;
+  pct = clamp(Math.round(pct * 10) / 10, 1, 100);
+  const ok = !!(e && isNum(px) && px > 0 && isNum(mg) && mg > 0 && isNum(e.entry) && e.entry > 0);
+  const full = pct >= 100;
+  const roe = ok ? roeOf(e.entry, px, e.side, lev) : NaN;
+  const closedMg = ok ? (full ? mg : mc2(mg * pct / 100)) : NaN;
+  const remainMg = ok ? (full ? 0 : mc2(mg - closedMg)) : NaN;
+  const size = ok ? mg * lev : NaN;                      /* 포지션 규모(USDT) = 증거금 × 레버리지 */
+  const qty = ok ? size / e.entry : NaN;                 /* 수량 = 규모 ÷ 진입가 */
+  const closedQty = ok ? qty * (full ? 1 : closedMg / mg) : NaN;
+  const remainQty = ok ? qty - closedQty : NaN;
+  const fr0 = storedFeeRate(e);
+  const rate = fr0 != null ? fr0 : feeRateOfMode(e && e.feeMode);
+  const mode = rate === FEE_RATES.maker ? 'maker' : 'taker';
+  const fee = ok ? mc2(closedMg * lev * rate) : NaN;     /* 청산분의 왕복 수수료 */
+  const gross = ok && isNum(roe) ? mc2(closedMg * roe / 100) : NaN;
+  const net = isNum(gross) && isNum(fee) ? mc2(gross - fee) : NaN;
+  return { ok:ok, px:px, pct:pct, full:full, mg:mg, lev:lev, roe:roe,
+           closedMg:closedMg, remainMg:remainMg, qty:qty, closedQty:closedQty, remainQty:remainQty,
+           rate:rate, feeMode:mode, fee:fee, gross:gross, net:net };
+}
+function mcPrevHtml(pl, e){
+  if (!pl.ok) return '<div class="mc-none">청산 가격을 0보다 큰 숫자로 입력하면 예상 손익이 표시됩니다.</div>';
+  const cls = v => !isNum(v) ? 'flat' : v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
+  const row = (k, v, c) => '<div class="mc-r"><span>' + k + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>';
+  let h = '<div class="mc-prev-h">미리보기 <span>' + (pl.full ? '전액 청산' : mcPctTxt(pl.pct) + '% 부분 청산') + '</span></div>';
+  h += row('청산 가격', pxOf(pl.px, e.sym));
+  h += row('실현 ROE', roeTxt(pl.roe), cls(pl.roe));
+  h += row('청산 증거금', pl.closedMg.toFixed(2) + ' USDT');
+  h += row('실현 손익', mcSigned(pl.gross) + ' USDT', cls(pl.gross));
+  h += row('왕복 수수료', '-' + pl.fee.toFixed(2) + ' USDT · ' + (pl.feeMode === 'maker' ? '지정가' : '시장가'), '');
+  h += row('순손익', mcSigned(pl.net) + ' USDT', cls(pl.net));
+  if (!pl.full){
+    h += '<div class="mc-keep">남는 포지션 — 증거금 <b>' + pl.remainMg.toFixed(2) + ' USDT</b> · 수량 <b>' + qtyTxt(pl.remainQty) + '</b><br>' +
+      mcPctTxt(pl.pct) + '%만 실현 손익으로 확정하고 ' + mcPctTxt(mc2(100 - pl.pct)) + '%는 계속 보유합니다.</div>';
+  }
+  return h;
+}
+function openManualCloseSheet(id){
+  const e = tradeLog.find(x => x.id === id && x.status === 'open');
+  if (!e){ toast('진행 중인 기록이 없습니다', '이미 청산됐거나 지워진 기록입니다.'); return; }
+  const sym = e.sym, lev = parseInt(e.lev, 10) || 5;
+  const cur = livePriceOf(sym);
+  const px0 = isNum(cur) && cur > 0 ? cur : e.entry;
+  const mg = marginOf(e);
+  const quick = MC_QUICK.map(p => '<button class="mc-q' + (p === 100 ? ' wide' : '') + '" data-mcquick="' + p + '" type="button">' +
+    (p === 100 ? '100%<i>전액</i>' : p + '%') + '</button>').join('');
+  openSheet(
+    '<div class="sh-grip"></div>' +
+    '<div class="sh-t">🧾 ' + symOf(sym).code + ' ' + (e.side === 'long' ? '롱' : '숏') + ' ' + lev + '배 수동 청산</div>' +
+    '<div class="sh-sub">청산 <b>가격</b>과 <b>비중</b>을 정하면 그만큼만 실현 손익으로 확정합니다. <b>100%</b>는 전량 청산으로 종료, <b>1~99%</b>는 남은 증거금으로 포지션을 계속 보유합니다.</div>' +
+    '<div class="sh-cur">현재가 <b>' + pxOf(cur, sym) + '</b> · 진입 <b>' + pxOf(e.entry, sym) + '</b> · 보유 <b>' + heldTime(e.at) + '</b> · 증거금 <b>' + (isNum(mg) ? mg.toFixed(2) + ' U' : '—') + '</b></div>' +
+    '<label class="sh-lbl" for="mcPx">청산 가격 (USDT) — 현재가가 기본값, 직접 수정</label>' +
+    '<div class="mc-pxrow"><input class="sh-inp" id="mcPx" type="number" inputmode="decimal" step="any" min="0" value="' + (isNum(px0) ? px0 : '') + '">' +
+      '<button class="btn ghost mc-now" id="mcNow" type="button">현재가</button></div>' +
+    '<div class="mc-hint" id="mcHint"></div>' +
+    '<div class="mg-box mc-box"><div class="mg-head"><span class="mg-lab">청산 비중 <span>1~100%</span></span>' +
+      '<span class="mg-pct mc-pctinp"><input id="mcPctNum" type="number" inputmode="decimal" step="1" min="1" max="100" value="50" aria-label="청산 비중 퍼센트"><small>%</small></span></div>' +
+      '<input class="mg-range" id="mcPct" type="range" min="1" max="100" step="1" value="50" aria-label="청산 비중">' +
+      '<div class="mc-quick">' + quick + '</div></div>' +
+    '<div class="mc-prev" id="mcPrev"></div>' +
+    '<div class="sh-acts"><button class="btn ghost" id="mcCancel" type="button">취소</button>' +
+      '<button class="btn primary" id="mcGo" type="button">50% 부분 청산 실행</button></div>'
+  );
+  $('#sheetBd').onclick = closeSheet;
+  const pxEl = $('#mcPx'), pctEl = $('#mcPct'), numEl = $('#mcPctNum'), prevEl = $('#mcPrev'),
+        hintEl = $('#mcHint'), goEl = $('#mcGo');
+  const readPct = () => {
+    const v = parseFloat(numEl && numEl.value);
+    return isNum(v) ? clamp(Math.round(v * 10) / 10, 1, 100) : 100;
+  };
+  function paint(src){
+    const pl = manualClosePlan(e, pxEl && pxEl.value, readPct());
+    if (prevEl) prevEl.innerHTML = mcPrevHtml(pl, e);
+    if (hintEl){
+      const c2 = livePriceOf(sym);
+      hintEl.innerHTML = (pl.ok && isNum(c2) && c2 > 0)
+        ? '현재가 대비 <b>' + mcSigned((pl.px - c2) / c2 * 100) + '%</b>' : '';
+    }
+    if (pctEl){
+      pctEl.value = String(pl.pct);
+      pctEl.style.setProperty('--fill', pl.pct + '%');
+    }
+    if (numEl && src !== 'num') numEl.value = String(pl.pct);
+    $$('.mc-quick [data-mcquick]').forEach(b => {
+      b.classList.toggle('on', Math.round(Number(b.dataset.mcquick)) === Math.round(pl.pct));
+    });
+    if (goEl){
+      goEl.textContent = pl.full ? '전액 청산 실행' : mcPctTxt(pl.pct) + '% 부분 청산 실행';
+      goEl.disabled = !pl.ok;
+    }
+    return pl;
+  }
+  if (pxEl) pxEl.addEventListener('input', () => paint('px'));
+  if (pctEl) pctEl.addEventListener('input', () => { if (numEl) numEl.value = pctEl.value; paint('slider'); });
+  if (numEl) numEl.addEventListener('input', () => paint('num'));
+  $$('.mc-quick [data-mcquick]').forEach(b => b.addEventListener('click', () => {
+    if (numEl) numEl.value = b.dataset.mcquick;
+    paint('quick');
+  }));
+  const nowEl = $('#mcNow');
+  if (nowEl) nowEl.addEventListener('click', () => {
+    const c2 = livePriceOf(sym);
+    if (!isNum(c2) || c2 <= 0){ toast('현재가 없음', '시세를 아직 받지 못했습니다. 가격을 직접 입력하세요.'); return; }
+    if (pxEl) pxEl.value = c2;
+    paint('now');
+  });
+  const canEl = $('#mcCancel');
+  if (canEl) canEl.addEventListener('click', closeSheet);
+  if (goEl) goEl.addEventListener('click', () => {
+    const pl = manualClosePlan(e, pxEl && pxEl.value, readPct());
+    if (!pl.ok){ toast('청산 가격 확인', '0보다 큰 청산 가격을 입력하세요.'); return; }
+    closeSheet();
+    closePositionRecord(e.id, 'manual', { price: pl.px, pct: pl.pct });
+  });
+  paint('init');
+}
+/* 부분 청산 — 청산분은 종료 기록으로 남기고, 진행 중 기록은 남은 증거금으로 줄입니다 */
+function closePositionPartial(e, px, pct){
+  const pl = manualClosePlan(e, px, pct);
+  if (!e || !pl.ok || pl.full || !(pl.remainMg > 0)) return null;
+  const rec = JSON.parse(JSON.stringify(e));          /* 진입 근거 스냅샷까지 그대로 복사 */
+  rec.id = 'tl' + Date.now() + Math.random().toString(36).slice(2, 6);
+  rec.margin = pl.closedMg;
+  rec.status = 'closed';
+  rec.exitAt = Date.now();
+  rec.exitReason = 'manual';
+  rec.exitPrice = pl.px;
+  rec.roe = pl.roe;
+  rec.feeMode = pl.feeMode;
+  rec.feeRate = pl.rate;
+  rec.fee = pl.fee;
+  rec.pnl = pl.gross;
+  rec.pnlNet = pl.net;
+  rec.partialFrom = e.id;
+  rec.partialPct = pl.pct;
+  rec.exitNote = '수동 부분 청산 ' + mcPctTxt(pl.pct) + '% · 입력가 ' + pxOf(pl.px, e.sym) +
+    ' (잔여 ' + mcPctTxt(mc2(100 - pl.pct)) + '% 보유)';
+  delete rec.marginAt;
+  delete rec.partials;                                 /* 이전 부분 청산 내역은 진행 기록에만 남깁니다 */
+  /* 진행 중 기록: 증거금을 남은 비율로 줄이고, 부분 청산 내역을 남깁니다 */
+  e.margin = pl.remainMg;
+  e.marginAt = rec.exitAt;                            /* 동기화에서 이 변경이 이기도록 */
+  e.partials = (Array.isArray(e.partials) ? e.partials : []).concat([{
+    id: rec.id, at: rec.exitAt, px: pl.px, pct: pl.pct, margin: pl.closedMg, pnl: pl.net
+  }]);
+  tradeLog.unshift(rec);
+  saveTradeLog();
+  renderChips();
+  renderPbarSyms();
+  renderPosition();
+  renderJournal();
+  refreshAutoMargin();
+  toast('📕 부분 청산 기록 저장', mcPctTxt(pl.pct) + '% 청산 · 실현 ROE ' + roeTxt(rec.roe) +
+    ' · 순손익 ' + mcSigned(rec.pnlNet) + ' USDT — 남은 ' + mcPctTxt(mc2(100 - pl.pct)) +
+    '%는 증거금 ' + pl.remainMg.toFixed(2) + ' USDT로 계속 보유합니다.');
+  return rec;
 }
 
 /* 2페이지 렌더 */
