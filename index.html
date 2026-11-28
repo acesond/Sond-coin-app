@@ -7085,7 +7085,7 @@ function loadAssetState(){
     corr: normCorrections(v && v.corr)
   };
 }
-function saveAssetState(){ store(ASSET_KEY, assetState); if (!syncApplying) syncSchedule(); }
+function saveAssetState(){ store(ASSET_KEY, assetState); if (typeof syncMarkAssetPending === 'function') syncMarkAssetPending(); if (!syncApplying) syncSchedule(); }
 function totalWithdrawals(){ return assetState.withdrawals.reduce((a, w) => a + (+w.usd || 0), 0); }
 function totalCorrections(){ return (Array.isArray(assetState.corr) ? assetState.corr : []).reduce((a, c) => a + (+c.delta || 0), 0); }
 /* 화면에 보이는 '초기 금액' — 보정을 빼고 원래 넣은 시드만 */
@@ -7425,6 +7425,10 @@ const SYNC_TS_KEY = 'maeyo.sync.updatedAt.v1';      /* 마지막으로 서버와
 const ORD_SYNC_TS_KEY = 'maeyo.sync.ordersUpdatedAt.v1'; /* 마지막으로 서버와 맞춘 예약주문 updatedAt */
 const SYNC_STAT_KEY = 'maeyo.sync.stat.v1';         /* 마지막 동기화 시각·상태 */
 const SYNC_SEEN_KEY = 'maeyo.sync.seenIds.v1';      /* 지난번에 시트에서 본 기록 id — 사라진 id = 다른 기기가 지운 기록 */
+/* 이 기기에서 방금 바꾼 자산(초기 금액·보정·출금)이 아직 시트에 못 올라간 상태.
+   그 사이 시트의 옛 값으로 덮으면 방금 입력한 숫자가 저절로 되돌아가므로,
+   이 기기 값이 시트에 올라갈 때까지는 pull이 와도 이 기기 값을 지킵니다. */
+const ASSET_PENDING_KEY = 'maeyo.sync.assetPending.v1';
 /* 지운 기록 id — 한 기기에서 지운 매매가 다른 기기의 옛 복사본 때문에 되살아나지 않게 합니다.
    시트(_JournalJSON)에는 목록을 따로 둘 칸이 없어서, '이 기기에서는 다시는 안 씀'을 기억하는 방식으로 지킵니다. */
 const DEL_KEY = 'maeyo.deletedIds.v1';
@@ -7691,6 +7695,22 @@ function syncMergeJournal(local, remote){
   });
   return Array.from(byId.values()).sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
 }
+/* ---------- 아직 못 올린 자산 수정 (이 기기 값 우선) ---------- */
+function syncPendingAsset(){
+  const v = store(ASSET_PENDING_KEY);
+  if (!v || !isNum(parseFloat(v.initial))) return null;
+  return v;
+}
+function syncMarkAssetPending(){
+  if (typeof assetState === 'undefined' || !assetState) return;
+  store(ASSET_PENDING_KEY, {
+    at: Date.now(),
+    initial: assetState.initial,
+    withdrawals: Array.isArray(assetState.withdrawals) ? assetState.withdrawals : [],
+    corr: Array.isArray(assetState.corr) ? assetState.corr : []
+  });
+}
+function syncClearAssetPending(){ store(ASSET_PENDING_KEY, null); }
 /* 받은 상태를 이 기기에 반영 (이 기기 기록은 버리지 않고 합칩니다)
    · 삭제 전파: 지난번에 시트에서 봤는데 이번에 사라진 id = 다른 기기가 지운 기록 → 이 기기에서도 삭제
      (이 기기에서만 지운 id는 deletedIds에 남아 옛 복사본이 되살려도 다시 올라가지 않습니다) */
@@ -7716,7 +7736,17 @@ function syncApply(data){
       store(LOG_KEY, tradeLog);
       syncRememberSeen(remote.map(e => String(e.id)));
     }
-    if (data.asset && isNum(parseFloat(data.asset.initial))){
+    const pend = syncPendingAsset();
+    if (pend && data.asset){
+      /* 이 기기에서 방금 바꾼 자산이 아직 시트에 못 올라갔습니다 — 시트 값으로 덮지 않고
+         이 기기 값을 그대로 두었다가 push가 받아들이면 지웁니다(초기 금액이 저절로 돌아가는 문제 방지). */
+      assetState = {
+        initial: Math.round(parseFloat(pend.initial) * 100) / 100,
+        withdrawals: Array.isArray(pend.withdrawals) ? pend.withdrawals : [],
+        corr: Array.isArray(pend.corr) ? pend.corr : []
+      };
+      store(ASSET_KEY, assetState);
+    } else if (data.asset && isNum(parseFloat(data.asset.initial))){
       const ws = Array.isArray(data.asset.withdrawals) ? data.asset.withdrawals : [];
       const sheetInit = Math.round(parseFloat(data.asset.initial) * 100) / 100;
       /* 잔액 보정 내역(corr)은 이 기기에만 있는 설명용 기록입니다.
@@ -7759,6 +7789,7 @@ function syncPushBodyOk(res){
   if (!res || res.ok !== true) return false;
   if (Array.isArray(res.journal)) syncApply(res);
   if (isNum(res.updatedAt)) store(SYNC_TS_KEY, res.updatedAt);
+  syncClearAssetPending();          /* 시트가 이 기기 자산(초기 금액)을 받아들임 */
   return true;
 }
 function syncPushBodyErr(res){ return new Error((res && (res.reason || res.error)) || '저장 실패'); }

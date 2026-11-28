@@ -112,7 +112,7 @@ function isOrderTestNoise(o){
   return /테스트|검증/.test(note);
 }
 function saveTradeLog(){ store(LOG_KEY, tradeLog); updateJournalBadges(); syncSchedule(); }
-function saveAssetState(){ store(ASSET_KEY, assetState); if (!syncApplying) syncSchedule(); }
+function saveAssetState(){ store(ASSET_KEY, assetState); if (typeof syncMarkAssetPending === 'function') syncMarkAssetPending(); if (!syncApplying) syncSchedule(); }
 const SEED = { id:'seed-btc-20261124-62000', sym:'BTCUSDT', code:'BTC', side:'short', lev:5, margin:730,
   entry:62000, stop:63700, t1:60770, t2:59800, at:1795449600000, status:'closed', exitReason:'tp2',
   exitAt:1795489200000, exitPrice:59800, roe:13.83, pnl:100.96, seed:true, memo:'시드' };
@@ -423,6 +423,42 @@ globalThis.__run = async function(){
   ok('19-1 다른 기기 기준값 적용', assetState.initial === 900, assetState.initial);
   ok('19-2 옛 보정 내역 정리', (assetState.corr || []).length === 0, JSON.stringify(assetState.corr));
   ok('19-3 시트 예약주문·기록 그대로', SRV.journal.length === 6, SRV.journal.length);
+
+  /* 20) 이 기기에서 초기 금액을 저장했는데 다른 기기가 먼저 저장(stale) — 방금 넣은 값이 살아남고 시트에도 올라감 */
+  reset({ serverHasSeed: true });
+  store(SYNC_TS_KEY, T0J);
+  tradeLog = [clone(SEED)];
+  SRV.journal = [clone(SEED)];
+  SRV.asset = { initial: 588.78, withdrawals: [] };
+  SRV.updatedAt = T0J + 60000;                 /* 다른 기기가 먼저 저장함 */
+  assetState = { initial: 734.48, withdrawals: [] };
+  saveAssetState();
+  flushTimers();
+  await pump(60);
+  ok('20-1 stale 뒤에도 이 기기 초기 금액 유지', assetState.initial === 734.48, assetState.initial);
+  ok('20-2 시트에도 734.48 반영', SRV.asset.initial === 734.48, SRV.asset.initial);
+  ok('20-3 매매기록 그대로', SRV.journal.length === 1 && SRV.journal[0].id === SEED.id, SRV.journal.map(e => e.id).join(','));
+  ok('20-4 올렸으니 대기 표시는 지움', syncPendingAsset() === null, JSON.stringify(syncPendingAsset()));
+
+  /* 21) 올리기 전에 앱을 다시 열어도(pull 먼저) 방금 저장한 초기 금액이 시트 옛 값에 덮이지 않음 */
+  reset({ serverHasSeed: true });
+  store(SYNC_TS_KEY, T0J);
+  tradeLog = [clone(SEED)];
+  SRV.journal = [clone(SEED)];
+  SRV.asset = { initial: 588.78, withdrawals: [] };
+  SRV.updatedAt = T0J + 60000;
+  assetState = { initial: 734.48, withdrawals: [] };
+  syncMarkAssetPending();                      /* 아직 못 올린 상태로 앱이 다시 열림 */
+  SRV.mode = 'down';                           /* 첫 push는 실패 */
+  syncNow();
+  await pump(40);
+  ok('21-1 pull이 와도 이 기기 값 유지', assetState.initial === 734.48, assetState.initial);
+  ok('21-2 시트는 아직 옛 값', SRV.asset.initial === 588.78, SRV.asset.initial);
+  SRV.mode = 'ok';
+  syncNow();
+  await pump(40);
+  ok('21-3 다시 올리면 시트 반영', SRV.asset.initial === 734.48, SRV.asset.initial);
+  ok('21-4 대기 표시 정리', syncPendingAsset() === null, JSON.stringify(syncPendingAsset()));
 
   globalThis.__result = JSON.stringify({ results: __out, log: __log });
   return 1;
