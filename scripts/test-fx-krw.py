@@ -121,7 +121,7 @@ globalThis.__run = async function(){
     const r4 = await refreshFxRate();
     ok('4-1 폴백 성공', r4 === true && fxState.rate === 1405.2, fxState.rate);
     ok('4-2 출처 frankfurter', fxState.source === 'frankfurter', fxState.source);
-    ok('4-3 2차 URL 호출', __urls[1] === 'https://api.frankfurter.app/latest?from=USD&to=KRW', __urls[1]);
+    ok('4-3 2차 URL 호출(.dev/v1 — CORS 되는 주소)', __urls[1] === 'https://api.frankfurter.dev/v1/latest?from=USD&to=KRW', __urls[1]);
     ok('4-4 폴백도 실시간 배지', fxBadgeTxt() === '환율 1,405.2원 · 실시간', fxBadgeTxt());
 
     /* 5) 응답에 KRW 없음 → 다음 소스로 */
