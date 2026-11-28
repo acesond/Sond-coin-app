@@ -41,6 +41,12 @@ El.prototype.addEventListener = function(t, f){ (this.listeners[t] = this.listen
 function $(s){ return __els[s] || null; }
 function kst(at, short){ return '2026-11-27 17:30'; }
 function escHtml(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* 환율·원화 환산 표시는 scripts/test-fx-krw.py 가 따로 검증합니다 — 여기서는 빈 값으로 둡니다 */
+function krwAmt(){ return ''; }
+function fxBadgeTxt(){ return ''; }
+function fxBadgeCls(){ return 'ass-fx'; }
+function fxSubLine(){ return ''; }
+function updateFxDisplays(){}
 function hasFeeRecord(e){ return false; }          /* 수수료 정보 없는 기록 = 기존 손익 그대로 */
 function roundTripFee(e){ return NaN; }
 function roeOf(entry, px, side, lev){ return NaN; }

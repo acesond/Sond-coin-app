@@ -686,6 +686,15 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .ass-wd-i .ass-wd-t span{color:var(--dim2)}
 .ass-wd-i .ass-wd-n{font-weight:800; color:#ffb3c0; white-space:nowrap}
 .ass-note{font-size:8.5px; color:var(--dim2); line-height:1.5; margin-top:7px}
+/* 실시간 USD/KRW 환율 · 원화(₩) 환산 줄 */
+.ass-krw{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; margin:-3px 0 3px}
+.ass-krw .ass-krw-l{font-size:9.5px; color:var(--dim2); font-weight:700; white-space:nowrap}
+.ass-krw .ass-krw-v{font-size:19px; font-weight:800; letter-spacing:-.5px; color:#cfe0ff; font-variant-numeric:tabular-nums; line-height:1.15}
+.ass-fx{font-size:8.5px; font-weight:800; color:#8ea3c0; border:1px solid rgba(147,162,182,.3); border-radius:6px; padding:1px 5px; line-height:1.55; margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums}
+.ass-fx.live{color:#8ff0b4; border-color:rgba(34,197,94,.42); background:rgba(34,197,94,.1)}
+.ass-fx.stale{color:#f0dca8; border-color:rgba(229,180,90,.38); background:rgba(229,180,90,.08)}
+.ass-fx.off{color:#9fb0c8; border-color:rgba(147,162,182,.26); background:rgba(147,162,182,.07)}
+.ass-krw-sub{font-size:8.5px; color:var(--dim2); line-height:1.5; margin:0 0 6px; font-variant-numeric:tabular-nums; word-break:keep-all}
 .jpy{display:flex; align-items:center; gap:5px; font-size:9px; color:var(--dim2); margin-top:6px; border-top:1px dashed var(--line); padding-top:6px; font-variant-numeric:tabular-nums; flex-wrap:wrap}
 .jpy b{color:#dbe6f5; font-weight:800; font-size:9.5px}
 .jpy .jpy-v{margin-left:auto; font-weight:800; font-size:10px; color:var(--dim)}
@@ -6937,6 +6946,105 @@ function extraChartLevels(){
    · 청산할 때는 지우지 않고 실현 ROE를 계산해 '종료됨'으로 보존
    · 저장 위치: localStorage 'maeyo.tradeLog.v1' (이 기기에만) */
 const LOG_KEY = 'maeyo.tradeLog.v1';
+/* ---------- 실시간 USD/KRW 환율 · 원화(₩) 환산 ----------
+   1차 https://open.er-api.com/v6/latest/USD → 실패하면 2차 https://api.frankfurter.app/latest?from=USD&to=KRW
+   · 성공한 환율은 localStorage 'maeyo.fxRate.v1' {rate, at, source} 에 저장합니다.
+   · 5분마다 · 새로고침 때 · 화면이 다시 보일 때 갱신합니다.
+   · 두 API 모두 실패하면 마지막 성공 환율(없으면 기본 1,400원)로 표시하고 '오프라인 기준' 배지를 붙입니다. */
+const FX_KEY = 'maeyo.fxRate.v1';
+const FX_DEFAULT = 1400;
+const FX_MIN = 500, FX_MAX = 5000;
+const FX_EVERY_MS = 5 * 60 * 1000;
+const FX_API = [
+  { source: 'open.er-api', url: 'https://open.er-api.com/v6/latest/USD' },
+  { source: 'frankfurter', url: 'https://api.frankfurter.app/latest?from=USD&to=KRW' }
+];
+let fxState = { rate: FX_DEFAULT, at: 0, source: '', live: false, tried: false };
+function fxRateOk(v){ return isNum(v) && v >= FX_MIN && v <= FX_MAX; }
+function loadFxRate(){
+  const v = store(FX_KEY);
+  const r = v ? parseFloat(v.rate) : NaN;
+  if (fxRateOk(r)) fxState = { rate: r, at: isNum(v.at) ? v.at : 0, source: String(v.source || ''), live: false, tried: false };
+}
+function saveFxRate(){
+  if (fxRateOk(fxState.rate) && fxState.at) store(FX_KEY, { rate: fxState.rate, at: fxState.at, source: fxState.source });
+}
+function fxKrw(usdt){ return fxRateOk(fxState.rate) && isNum(usdt) ? usdt * fxState.rate : NaN; }
+function krwNum(v, dec){
+  const d = isNum(dec) ? dec : 0, p = Math.pow(10, d);
+  const n = Math.round((+v || 0) * p) / p;
+  const isNeg = n < 0;
+  const parts = Math.abs(n).toFixed(d).split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (isNeg ? '-' : '') + parts.join('.');
+}
+function krwAmt(usdt){
+  const v = fxKrw(usdt);
+  return isNum(v) ? '약 ' + krwNum(v) + '원' : '—';
+}
+function fxTimeTxt(at){
+  if (!isNum(at) || !at) return '';
+  /* 한국은 서머타임이 없어 UTC+9 고정 — 기기 로케일과 무관하게 같은 시각을 보여 줍니다. */
+  const d = new Date(at + 9 * 3600 * 1000);
+  const hh = d.getUTCHours(), mm = d.getUTCMinutes();
+  return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+}
+function fxBadgeTxt(){
+  const base = '환율 ' + (fxRateOk(fxState.rate) ? krwNum(fxState.rate, 1) + '원' : '—');
+  if (fxState.live) return base + ' · 실시간';
+  if (fxState.at) return base + ' · 마지막 성공 ' + fxTimeTxt(fxState.at);
+  return base + (fxState.tried ? ' · 오프라인 기준' : ' · 확인 중');
+}
+function fxBadgeCls(){ return 'ass-fx' + (fxState.live ? ' live' : fxState.at ? ' stale' : ' off'); }
+/* 잔액·손익 원화 보조 줄 — 초기 / 실현 / 보정 / 미실현을 작게 함께 보여 줍니다. */
+function fxSubLine(real, op, adj){
+  const line = ['초기 ≈ ' + krwNum(fxKrw(baseAsset())) + '원'];
+  if (isNum(real)) line.push('실현 ' + (real > 0 ? '+' : '') + krwNum(fxKrw(real)) + '원');
+  if (isNum(adj) && Math.abs(adj) >= 0.005) line.push('보정 ' + (adj > 0 ? '+' : '−') + krwNum(Math.abs(fxKrw(adj))) + '원');
+  if (isNum(op)) line.push('미실현 참고 ' + (op > 0 ? '+' : '') + krwNum(fxKrw(op)) + '원');
+  return line.join(' · ');
+}
+function fxFetchOne(api){
+  return new Promise(resolve => {
+    let done = false, tid = 0;
+    const finish = v => { if (!done){ done = true; try { clearTimeout(tid); } catch (e) {} resolve(v); } };
+    try { tid = setTimeout(() => finish(NaN), 7000); } catch (e) {}
+    fetch(api.url, { cache: 'no-store' })
+      .then(r => (r && r.ok ? r.json() : null))
+      .then(j => { const v = j && j.rates ? parseFloat(j.rates.KRW) : NaN; finish(fxRateOk(v) ? v : NaN); })
+      .catch(() => finish(NaN));
+  });
+}
+async function refreshFxRate(){
+  for (const api of FX_API){
+    const v = await fxFetchOne(api);
+    if (fxRateOk(v)){
+      fxState = { rate: v, at: Date.now(), source: api.source, live: true, tried: true };
+      saveFxRate(); updateFxDisplays(); return true;
+    }
+  }
+  fxState.live = false; fxState.tried = true;
+  updateFxDisplays();
+  return false;
+}
+/* 카드 전체를 다시 그리지 않고 원화 표시만 갱신합니다(입력 중인 칸을 건드리지 않음). */
+function updateFxDisplays(){
+  const kv = $('#assKrw'), fb = $('#assFxBadge'), sb = $('#assKrwSub');
+  if (kv) kv.textContent = krwAmt(currentAsset());
+  if (fb){ fb.textContent = fxBadgeTxt(); fb.className = fxBadgeCls(); }
+  if (sb) sb.textContent = fxSubLine(realizedPnlUsd(), tradeLog.some(e => e.status === 'open') ? openPnlUsd() : NaN, totalCorrections());
+}
+function startFxUpdates(){
+  loadFxRate();
+  updateFxDisplays();
+  const first = refreshFxRate();
+  if (typeof setInterval !== 'undefined') setInterval(refreshFxRate, FX_EVERY_MS);
+  if (typeof document !== 'undefined' && document.addEventListener){
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshFxRate(); });
+  }
+  return first;
+}
+
 /* ---------- 자산현황 (초기 금액 · 잔액 보정 · 출금 · 실현 손익) ----------
    초기 금액(첫 시드) + 매매 실현 손익(USDT) + 잔액 보정 − 총 출금액 = 현재 자산
    · 초기 금액/보정/출금 내역: localStorage 'maeyo.assetState.v1'
@@ -7102,6 +7210,9 @@ function renderAssetCard(){
       ' − 총 출금 <b class="num">' + wd.toFixed(2) + '</b> =</div>' +
     '<div class="ass-main"><span class="ass-l">현재 자산</span><span class="ass-v num">' + cur.toFixed(2) + '</span><span class="ass-u">USDT</span>' +
       (hasOpen ? '<span class="ass-open ' + cls(op) + '">미실현 참고 ' + usd2(op) + '</span>' : '') + '</div>' +
+    '<div class="ass-krw"><span class="ass-krw-l">원화 환산</span><b class="ass-krw-v num" id="assKrw">' + krwAmt(cur) + '</b>' +
+      '<span class="' + fxBadgeCls() + '" id="assFxBadge">' + fxBadgeTxt() + '</span></div>' +
+    '<div class="ass-krw-sub" id="assKrwSub">' + fxSubLine(real, hasOpen ? op : NaN, adj) + '</div>' +
     '<div class="ass-row">' +
       '<div class="ass-f"><label>잔액 맞추기</label><input class="ass-inp" id="assFix" type="number" inputmode="decimal" step="any" min="0" value="' + cur.toFixed(2) + '"><span class="ass-u">USDT</span></div>' +
       '<button class="ass-btn fix" id="assFixGo" type="button">맞추기</button>' +
@@ -9694,6 +9805,7 @@ function init(){
   state.pos = store(POS_KEY) || {};
   loadAssetState();
   loadTradeLog();
+  loadFxRate();
   loadOrders();
   loadJournalPeriod();
   /* 첫 화면 — 매매 중 종목이 있으면 가장 최근 진입한 그 종목, 없으면 정렬 1번째 종목을 기본 선택 */
@@ -9702,6 +9814,7 @@ function init(){
   else state.sym = getOrderedSymbols()[0].id;
   bindJournal();
   renderJournal();
+  startFxUpdates();
   syncInit();
   state.fibOn = store(FIB_ON_KEY) === true;
   state.alertOn = !!store(ALERT_ON_KEY);
