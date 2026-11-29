@@ -806,6 +806,50 @@ body.sheet-open{overflow:hidden}
 .rc-rs-line{display:block; font-size:8.5px; color:var(--dim2); line-height:1.4; margin-top:2px}
 .rc-rs-none{font-size:8.5px; color:var(--dim2)}
 .rc-rs-memo{display:flex; gap:7px; margin-top:7px; border-top:1px dashed var(--line); padding-top:6px; font-size:9.5px; line-height:1.45; color:var(--dim)}
+/* 진입 근거 4종 (차트 보기) — ① 멀티 타임프레임 판정 ② 자동 판정 ③ 가설 카드 ④ 손익비 계산기
+   390px 모바일에서 칸이 겹치거나 가로로 넘치지 않게 grid의 모든 칸에 min-width:0 을 둡니다. */
+.rc-bd{margin-top:7px; border-top:1px dashed rgba(30,42,60,.9); padding-top:6px; min-width:0; overflow-wrap:anywhere; word-break:keep-all}
+.rc-bd:first-of-type{border-top:0; padding-top:1px}
+.rc-bd-h{display:flex; align-items:baseline; gap:5px; font-size:9.5px; font-weight:800; color:#b9cdea; letter-spacing:.02em; min-width:0}
+.rc-bd-h>span{margin-left:auto; flex:0 1 auto; min-width:0; text-align:right; font-size:8px; font-weight:700; color:var(--dim2); letter-spacing:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.rc-bd-none{font-size:8.5px; line-height:1.45; color:var(--dim2); margin-top:3px}
+.rc-tf-he{display:grid; grid-template-columns:26px 34px minmax(0,1fr) minmax(0,1.15fr); gap:4px; font-size:7.2px; font-weight:700; color:#66758a; margin-top:4px; letter-spacing:.02em}
+.rc-tf-he>span:last-child{text-align:right}
+.rc-tf{display:grid; grid-template-columns:26px 34px minmax(0,1fr) minmax(0,1.15fr); gap:4px; align-items:center; font-size:8.8px; line-height:1.35; margin-top:2.5px; min-width:0}
+.rc-tf .tf{font-weight:800; color:#c8d6e8; white-space:nowrap}
+.rc-tf .tf i{display:block; font-style:normal; font-size:7px; font-weight:700; color:var(--dim2); letter-spacing:0}
+.rc-tf .num{font-variant-numeric:tabular-nums; font-weight:800; color:#dbe6f5; white-space:nowrap}
+.rc-tf .tr,.rc-tf .vd{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dim2)}
+.rc-tf .tr.up{color:#7ee2a4} .rc-tf .tr.down{color:#ffb3c0}
+.rc-tf .vd{font-weight:700; color:#b3c2d6; text-align:right}
+.rc-tf .vd.long{color:#7ee2a4} .rc-tf .vd.short{color:#ffb3c0} .rc-tf .vd.neutral{color:#a9b8cc}
+.rc-tf-sub{font-size:8px; color:var(--dim2); line-height:1.4; margin-top:1px}
+.rc-ft{margin-top:5px; font-size:9px; line-height:1.5; color:var(--dim); word-break:keep-all}
+.rc-ft b{color:#dbe6f5; font-weight:800}
+.rc-ck{display:block; font-size:8.5px; line-height:1.42; margin-top:2px; color:var(--dim2); overflow-wrap:anywhere}
+.rc-ck b{color:#c8d6e8; font-weight:700}
+.rc-a1-top{display:flex; align-items:center; gap:5px; min-width:0; margin-top:3px}
+.rc-a1-top .rc-badge{flex:none; padding:1px 6px; font-size:8.6px}
+.rc-a1-top .rc-badge.blue{color:#bfd4ff; border-color:rgba(91,140,255,.55); background:rgba(91,140,255,.16)}
+.rc-a1-t{font-size:9px; font-weight:700; color:#dbe6f5; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.rc-px{display:grid; grid-template-columns:1fr 1fr; gap:0 8px; margin-top:3px; font-size:8.8px; line-height:1.5; color:var(--dim2); font-variant-numeric:tabular-nums}
+.rc-px b{color:#cfdcec; font-weight:700; white-space:nowrap}
+.rc-det{margin-top:4px; min-width:0}
+.rc-det>summary{list-style:none; cursor:pointer; display:flex; align-items:baseline; gap:4px; font-size:8.5px; font-weight:700; color:#9fb6d8; min-width:0}
+.rc-det>summary::-webkit-details-marker{display:none}
+.rc-det>summary::before{content:'\25B8'; flex:none; color:var(--dim2); font-size:8px}
+.rc-det[open]>summary::before{content:'\25BE'}
+.rc-det>summary .pv{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dim2); font-weight:500}
+.rc-scn{margin-top:4px; font-size:8.8px; line-height:1.6; color:var(--dim); overflow-wrap:anywhere; word-break:keep-all}
+.rc-rr{display:flex; gap:5px; margin-top:4px; min-width:0}
+.rc-rr .blk{flex:1 1 0; min-width:0; background:#0a1220; border:1px solid rgba(30,42,60,.9); border-radius:8px; padding:4px 6px}
+.rc-rr .blk label{display:block; font-size:7.4px; font-weight:700; color:var(--dim2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.rc-rr .blk b{display:block; font-size:12.5px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.4px; color:#dbe6f5; white-space:nowrap}
+.rc-rr .blk b.ok{color:#7ee2a4} .rc-rr .blk b.warn{color:#ffd79a} .rc-rr .blk b.bad{color:#ffb3c0}
+.rc-meta{display:flex; flex-wrap:wrap; gap:2px 8px; margin-top:4px; font-size:8.5px; color:var(--dim2); font-variant-numeric:tabular-nums; min-width:0}
+.rc-meta b{color:#c8d6e8; font-weight:700; white-space:nowrap}
+.rc-meta .badge{font-size:8px; padding:0 5px; white-space:nowrap}
+.rc-hint{font-size:8px; color:#66758a; line-height:1.45; margin-top:3px; word-break:keep-all}
 .j-acts .btn.jchart{border-color:rgba(91,140,255,.45); background:rgba(91,140,255,.12); color:#cfe0ff}
 
 /* ---------- 알림 ---------- */
@@ -6888,6 +6932,10 @@ function fillOrder(id){
     const snap = { at: at, price: o.price, bar: state.bar,
       plan: { side: o.side, entry: o.price, stop: o.stop, t1: o.t1, t2: o.t2, lev: o.lev, margin: o.margin },
       hyp: { title: '⏳ 예약주문 체결', kind: o.side, why: (o.kind === 'add' ? '물타기 ' : '') + '지정가 ' + pxOf(o.price, o.sym) + ' 예약주문이 체결된 것으로 기록했습니다.' },
+      /* 체결 시점의 «손익비 계산기» 값만 저장합니다 — 멀티 타임프레임·자동 1 판정은
+         주문을 넣은 때가 아니라 지금 화면 값이라 저장하지 않습니다(차트 보기에서 그렇게 안내). */
+      rr: rrEntrySnapshot({ side: o.side, entry: o.price, stop: o.stop, t1: o.t1, t2: o.t2,
+                            lev: o.lev, margin: o.margin, feeMode: 'maker' }, o.margin),
       order: { id: o.id, price: o.price, margin: o.margin, lev: o.lev, at: o.at } };
     tradeLog.unshift({ id: lid, sym: o.sym, code: o.code, side: o.side, lev: o.lev,
       entry: o.price, stop: o.stop, t1: o.t1, t2: o.t2, slot: '',
@@ -7909,6 +7957,81 @@ function autoSnapHtml(a, sym, opt){
   return h + '</div>';
 }
 
+/* ------------------------- 진입 근거 4종 스냅샷 (2026-11-29 · 이슈 #34) -------------------------
+   매매기록 «📈 차트 보기»에서 진입 당시 근거를 4가지로 다시 보여 주기 위해, 진입하는 순간의
+   화면 계산값을 그대로 복사해 둡니다(나중에 다시 계산하지 않음 — 4H 캔들은 계속 바뀌기 때문).
+     ① 멀티 타임프레임 판정 — 1D/4H/1H RSI·EMA 배열·거래량·다이버전스·TF 판정 + 근거 n/3
+     ② 자동 판정 — 자동 1(4H 모노웨이브 추세 재개)의 상태·타점 도달 여부·3중 점검·손익비
+     ③ 가설 카드 — 방향·진입·손절(무효화)·1차/2차 목표·핵심 시나리오
+     ④ 손익비 계산기 — 계산기 값 그대로의 R:R 1차/2차·레버리지·증거금·수수료
+   · 예전 기록(BASIS_VER 없는 스냅샷)은 저장된 hyp·plan·check·rsi·auto 로 되살릴 수 있는 것만
+     보여 주고, 없는 칸은 «진입 시점 기록 없음(이전 버전)»으로 남깁니다. 기록을 깨지 않습니다. */
+const BASIS_VER = 2;
+function mtfEntrySnapshot(a){
+  a = a || state.ana;
+  if (!a || !a.tfs) return null;
+  const items = [['1D', '1Dutc'], ['4H', '4H'], ['1H', '1H']].map(pair => {
+    const o = a.tfs[pair[1]];
+    const role = pair[1] === '1Dutc' ? '방향' : pair[1] === '4H' ? '파동' : '타점';
+    if (!o || !o.ok) return { bar: pair[0], role: role, ok: false };
+    const v = o.verdict || {};
+    const bull = !!(o.div && o.div.bull), bear = !!(o.div && o.div.bear);
+    return {
+      bar: pair[0], role: role, ok: true,
+      rsi: isNum(o.rsiNow) ? +o.rsiNow.toFixed(1) : null,
+      trend: o.trend === 'up' ? 'up' : o.trend === 'down' ? 'down' : 'mixed',
+      vol: (o.vol && isNum(o.vol.mult)) ? +o.vol.mult.toFixed(2) : null,
+      div: (bull && bear) ? '양방향 혼재' : bull ? '상승 다이버전스' : bear ? '하락 다이버전스' : '다이버전스 없음',
+      label: v.label || '', cls: v.cls || 'neutral'
+    };
+  });
+  const side = a.side === 'long' ? 'long' : 'short';
+  return {
+    at: isNum(state.mtfAt) ? state.mtfAt : 0,
+    items: items, side: side,
+    n: isNum(side === 'short' ? a.nS : a.nL) ? (side === 'short' ? a.nS : a.nL) : null,
+    otherN: isNum(side === 'short' ? a.nL : a.nS) ? (side === 'short' ? a.nL : a.nS) : null,
+    label: a.vLabel || ''
+  };
+}
+function auto1EntrySnapshot(a){
+  let v = null;
+  try { v = auto1Verdict(state, a || state.ana || null); } catch (e){ v = null; }
+  if (!v || !v.ok) return { ok: false, why: (v && v.why) || '자동 1 판정을 계산하지 못했습니다' };
+  const rd = x => isNum(x) ? Math.round(x * 1e8) / 1e8 : null;
+  return {
+    ok: true, side: v.side, label: v.label, cls: v.cls, reason: v.reason, title: v.title,
+    n: v.n, why: v.easy || '', rText: v.rText || '',
+    checks: (v.checks || []).map(c => ({ name: c.name, ok: !!c.ok, text: c.text || '' })),
+    gapPct: isNum(v.gapPct) ? +v.gapPct.toFixed(2) : null,
+    inZone: !!v.inZone, rrE1: isNum(v.rrE1) ? +v.rrE1.toFixed(2) : null,
+    rrE2: isNum(v.rrE2) ? +v.rrE2.toFixed(2) : null, rrOk: !!v.rrOk,
+    entry: v.h ? rd(v.h.entry) : null, stop: v.h ? rd(v.h.stop) : null,
+    t1: v.h ? rd(v.h.t1) : null, t2: v.h ? rd(v.h.t2) : null
+  };
+}
+/* 손익비 계산기 스냅샷 — 계산기(calcPlan)와 같은 식으로 R:R을 다시 계산해 값 그대로 남깁니다 */
+function rrEntrySnapshot(plan, margin){
+  const p = plan || {};
+  const lev = clamp(parseInt(p.lev, 10) || 5, 1, 50);
+  const mg = isNum(margin) && margin > 0 ? Math.round(margin * 100) / 100
+    : (isNum(p.margin) && p.margin > 0 ? Math.round(p.margin * 100) / 100 : null);
+  const side = p.side === 'long' ? 'long' : 'short';
+  const c = calcPlan({ side: side, entry: p.entry, stop: p.stop, t1: p.t1, t2: p.t2,
+                       lev: lev, margin: mg || 0, feeMode: feeModeOf(p.feeMode) });
+  return {
+    side: side,
+    entry: isNum(p.entry) ? p.entry : null, stop: isNum(p.stop) ? p.stop : null,
+    t1: isNum(p.t1) ? p.t1 : null, t2: isNum(p.t2) ? p.t2 : null,
+    lev: lev, margin: mg, feeMode: feeModeOf(p.feeMode),
+    r1: isNum(c.r1) ? Math.round(c.r1 * 100) / 100 : null,
+    r2: isNum(c.r2) ? Math.round(c.r2 * 100) / 100 : null,
+    riskPct: isNum(c.riskPct) ? +c.riskPct.toFixed(2) : null,
+    status: { big: c.status ? c.status.big : '', cls: c.status ? c.status.cls : '' },
+    fee: isNum(c.fee) ? c.fee : null
+  };
+}
+
 /* 진입 시점 근거 스냅샷 */
 function entrySnapshot(planArg){
   const a = state.ana;
@@ -7927,10 +8050,11 @@ function entrySnapshot(planArg){
   }
   const evs = a ? ((a.ev && a.ev[side]) || []) : [];
   return {
+    v: BASIS_VER,
     price: currentPrice(),
     bar: barLab,
     at: Date.now(),
-    hyp: hp ? { slot: state.activeSlot, title: hp.title, kind: hp.kind, why: hp.why || '',
+    hyp: hp ? { slot: state.activeSlot, title: hp.title, kind: hp.kind, why: hp.why || '', tag: hp.tag || '',
                 entry: plan.entry, stop: plan.stop, t1: plan.t1, t2: plan.t2 } : null,
     plan: { side: side, entry: plan.entry, stop: plan.stop, t1: plan.t1, t2: plan.t2, lev: isNum(plan.lev) ? plan.lev : parseLev(), feeMode: feeModeOf(plan.feeMode) },
     check: a ? {
@@ -7948,7 +8072,12 @@ function entrySnapshot(planArg){
       n: (mw.waves || []).length, bar: barLab
     } : null,
     rsi: rsi,
-    auto: autoEntrySnapshot()
+    auto: autoEntrySnapshot(),
+    /* 2026-11-29 이슈 #34 — 차트 보기의 «진입 근거 4종»
+       ① 멀티 타임프레임 판정 ② 자동 판정 ③ 가설 카드(hyp) ④ 손익비 계산기 */
+    mtf: mtfEntrySnapshot(a),
+    a1: auto1EntrySnapshot(a),
+    rr: rrEntrySnapshot(plan, plan.margin)
   };
 }
 
@@ -8045,6 +8174,9 @@ function doOpenPosition(plan, memo, snap, margin, atArg){
   const side = plan.side === 'long' ? 'long' : 'short';
   const mg = isNum(margin) && margin > 0 ? margin
     : (isNum(plan.margin) && plan.margin > 0 ? plan.margin : defaultMargin());
+  /* 진입 근거 스냅샷의 손익비 계산기 값은 «실제로 넣은 증거금» 기준으로 다시 채움니다 */
+  const sn = snap || entrySnapshot(plan);
+  if (sn && sn.rr) sn.rr = rrEntrySnapshot(plan, mg);   /* lev·수수료 모드도 함께 확정 */
   state.pos = state.pos || {};
   state.pos[state.sym] = { side: side, entry: plan.entry, stop: plan.stop, t1: plan.t1, t2: plan.t2,
     lev: levNow, slot: state.activeSlot, at: at, half: false, logId: id };
@@ -8053,7 +8185,7 @@ function doOpenPosition(plan, memo, snap, margin, atArg){
     lev: levNow, entry: plan.entry, stop: plan.stop, t1: plan.t1, t2: plan.t2, slot: state.activeSlot,
     margin: Math.round(mg * 100) / 100,
     feeMode: feeModeOf(plan.feeMode), feeRate: feeRateOfMode(plan.feeMode),
-    at: at, status: 'open', memo: memo || '', snap: snap || entrySnapshot(plan) });
+    at: at, status: 'open', memo: memo || '', snap: sn });
   saveTradeLog();
   renderChips();                       /* 매매 중 종목을 탭 맨 앞으로 — 진입 즉시 재정렬 */
   renderPbarSyms();
@@ -9192,41 +9324,174 @@ function rplSheetHtml(e){
     rplReasonHtml(e) +
     '<button class="btn ghost sh-cancel" data-rplclose="1" type="button">닫기</button>';
 }
-/* 매매근거 — 진입 시점에 저장한 스냅샷을 시트 안에서 그대로 보여 줍니다 */
+/* 매매근거 — 진입 시점에 저장한 근거를 네 가지로 보여 줍니다 (이슈 #34 · 2026-11-29)
+   ① 멀티 타임프레임 판정 ② 자동 판정 ③ 가설 카드 ④ 손익비 계산기
+   · 모든 값은 기록에 저장된 스냅샷을 그대로 읽습니다(지금 4H로 다시 계산하지 않음).
+   · 스냅샷이 없는 예전 기록은 저장된 진입·손절·목표로 ④만 확인해 보여 주고,
+     나머지 칸은 «이전 버전에서 저장» 안내로 남깁니다 — 기록을 깨지 않습니다. */
+function rcTrendKr(t){ return t === 'up' ? '상승 배열' : t === 'down' ? '하락 배열' : '혼재'; }
+function rcToneColor(n){ return n >= 3 ? '#7ee2a4' : n === 2 ? '#ffd79a' : '#b3c2d6'; }
+function rcA1Badge(cls){ return cls === 'a1-hit' ? 'blue' : cls === 'long' ? 'long' : cls === 'short' ? 'short' : cls === 'warn' ? 'warn' : 'neutral'; }
+function rcCkLines(items){
+  return (items || []).map(it => '<span class="rc-ck"><b style="color:' + (it.ok ? '#7ee2a4' : '#9aa9bd') + '">' +
+    (it.ok ? '✓' : '✕') + ' ' + escHtml(it.name) + '</b> — ' + escHtml(it.text || '') + '</span>').join('');
+}
+/* ① 멀티 타임프레임 판정 — TF별 RSI·EMA 배열·TF 판정 + 근거 n/3 + 3중 점검 */
+function rcMtfHtml(e, s){
+  const m = s.mtf;
+  const sideKr = m && m.side === 'long' ? '롱' : '숏';
+  let h = '<div class="rc-bd"><div class="rc-bd-h">① 멀티 타임프레임 판정' +
+    (m && isNum(m.at) && m.at > 0 ? '<span>' + kst(m.at, true) + ' 기준</span>' : '<span>1D · 4H · 1H</span>') + '</div>';
+  if (m && m.items && m.items.length){
+    h += '<div class="rc-tf-he"><span>TF</span><span>RSI</span><span>배열</span><span>TF 판정</span></div>';
+    h += m.items.map(it => it.ok
+      ? '<div class="rc-tf"><span class="tf">' + escHtml(it.bar) + '<i>' + escHtml(it.role || '') + '</i></span>' +
+        '<span class="num">' + (isNum(it.rsi) ? it.rsi.toFixed(1) : '—') + '</span>' +
+        '<span class="tr ' + escHtml(it.trend || 'mixed') + '">' + rcTrendKr(it.trend) + '</span>' +
+        '<span class="vd ' + escHtml(it.cls || 'neutral') + '">' + escHtml(it.label || '—') + '</span></div>' +
+        (it.div && it.div !== '다이버전스 없음'
+          ? '<div class="rc-tf-sub">' + escHtml(it.div) + (isNum(it.vol) ? ' · 거래량 ' + it.vol.toFixed(2) + '×' : '') + '</div>'
+          : (isNum(it.vol) ? '<div class="rc-tf-sub">거래량 ' + it.vol.toFixed(2) + '×</div>' : ''))
+      : '<div class="rc-tf"><span class="tf">' + escHtml(it.bar) + '</span><span class="num">—</span><span class="tr">데이터 부족</span><span class="vd neutral">—</span></div>'
+    ).join('');
+    h += '<div class="rc-ft">종합 <b style="color:' + rcToneColor(m.n) + '">' + sideKr + ' ' + (isNum(m.n) ? m.n : '—') + '/3</b>' +
+      (isNum(m.otherN) ? ' · 반대 ' + (sideKr === '롱' ? '숏' : '롱') + ' ' + m.otherN + '/3' : '') +
+      (m.label ? ' · ' + escHtml(m.label) : '') + '</div>';
+  } else if (s.rsi && ['1D', '4H', '1H'].some(k => isNum(s.rsi[k]))){
+    h += '<div class="rc-bd-none">이 기록은 TF별 배열·판정을 저장하지 않았습니다(이전 버전) — 당시 RSI만 ' +
+      ['1D', '4H', '1H'].map(k => k + ' <b>' + (isNum(s.rsi[k]) ? s.rsi[k].toFixed(1) : '—') + '</b>').join(' · ') + '</div>';
+  } else {
+    h += '<div class="rc-bd-none">이 기록은 멀티 타임프레임 판정을 저장하지 않았습니다(이전 버전에서 저장).</div>';
+  }
+  const ck = s.check;
+  if (ck) h += rcCkLines(ck.items) +
+    /* mtf 종합이 있으면 같은 판정을 두 번 쓰지 않습니다 */ (!(m && m.items) && ck.label
+      ? '<div class="rc-hint">종합 판정 — ' + escHtml(ck.label) +
+        (isNum(ck.otherN) && ck.otherN > 0 ? ' · 반대(' + (ck.side === 'short' ? '롱' : '숏') + ') ' + ck.otherN + '/3' : '') + '</div>' : '') +
+    (ck.basis ? '<div class="rc-hint">' + escHtml(ck.basis) + '</div>' : '');
+  return h + '</div>';
+}
+/* ② 자동 판정 — 자동 1 상태·타점 도달 여부·3중 점검·자동 후보 저장값 */
+function rcA1Html(e, s){
+  const a = s.a1;
+  let h = '<div class="rc-bd"><div class="rc-bd-h">② 자동 판정<span>자동 1 · 4H 모노웨이브 · 참고용</span></div>';
+  if (a && a.ok){
+    h += '<div class="rc-a1-top"><span class="rc-badge ' + rcA1Badge(a.cls) + '">' + escHtml(a.label) + ' ' + (isNum(a.n) ? a.n : '—') + '/3</span>' +
+      '<span class="rc-a1-t">' + escHtml(a.title || '') + '</span></div>';
+    if (isNum(a.entry)) h += '<div class="rc-px">' +
+      '<span>진입 <b>' + pxOf(a.entry, e.sym) + '</b></span><span>손절 <b>' + pxOf(a.stop, e.sym) + '</b></span>' +
+      '<span>1차 <b>' + pxOf(a.t1, e.sym) + '</b></span><span>2차 <b>' + pxOf(a.t2, e.sym) + '</b></span></div>';
+    h += rcCkLines(a.checks);
+    h += '<div class="rc-meta"><span>진입가 기준 손익비 <b>1차 ' + (isNum(a.rrE1) ? a.rrE1.toFixed(2) : '—') + ':1</b> / <b>2차 ' +
+      (isNum(a.rrE2) ? a.rrE2.toFixed(2) : '—') + ':1</b></span>' +
+      (isNum(a.gapPct) ? '<span>현재가와 진입가 <b>' + (a.gapPct > 0 ? '+' : '') + a.gapPct.toFixed(2) + '%</b> 차이</span>' : '') + '</div>';
+    if (a.why) h += '<div class="rc-hint">' + escHtml(a.why) + '</div>';
+  } else if (a){
+    h += '<div class="rc-bd-none">진입 시점 자동 1 판정 — ' + escHtml(a.why || '계산하지 못했습니다') + '</div>';
+  } else {
+    h += '<div class="rc-bd-none">이 기록은 자동 1 판정을 저장하지 않았습니다(이전 버전에서 저장).</div>';
+  }
+  if (s.auto && Array.isArray(s.auto.list) && s.auto.list.length){
+    h += '<details class="rc-det"><summary><span>자동 후보 1·2·3 저장값</span><span class="pv">' + s.auto.list.length + '건 · 펼쳐 보기</span></summary>' +
+      autoSnapHtml(s.auto, e.sym, { title: '🤖 자동 후보', sub: '진입 시점 계산값' }) + '</details>';
+  }
+  return h + '</div>';
+}
+/* ③ 가설 카드 — 방향·진입·손절(무효화)·1차/2차 목표·핵심 시나리오 */
+function rcHypHtml(e, s){
+  const hyp = s.hyp || null, p = s.plan || {};
+  const pick = (a, b, c) => isNum(a) ? a : (isNum(b) ? b : c);
+  const entry = pick(hyp && hyp.entry, p.entry, e.entry);
+  const stop = pick(hyp && hyp.stop, p.stop, e.stop);
+  const t1 = pick(hyp && hyp.t1, p.t1, e.t1);
+  const t2 = pick(hyp && hyp.t2, p.t2, e.t2);
+  let h = '<div class="rc-bd"><div class="rc-bd-h">③ 가설 카드' +
+    (hyp && hyp.slot ? '<span>' + escHtml(slotLabel(hyp.slot, e.sym)) + '</span>' : '') + '</div>';
+  if (hyp){
+    h += '<div class="rc-a1-top"><span class="rc-badge ' + (hyp.kind === 'long' ? 'long' : 'short') + '">' +
+      (hyp.kind === 'long' ? '롱' : '숏') + (hyp.tag ? ' · ' + escHtml(hyp.tag) : '') + '</span>' +
+      '<span class="rc-a1-t">' + escHtml(hyp.title || '') + '</span></div>';
+  } else {
+    h += '<div class="rc-bd-none">연결된 가설 없음 — 내 타점(직접 입력)으로 기록한 매매입니다.</div>';
+  }
+  h += '<div class="rc-px">' +
+    '<span>진입 <b>' + pxOf(entry, e.sym) + '</b></span>' +
+    '<span>손절·무효화 <b>' + pxOf(stop, e.sym) + '</b></span>' +
+    '<span>1차 목표 <b>' + pxOf(t1, e.sym) + '</b></span>' +
+    '<span>2차 목표 <b>' + pxOf(t2, e.sym) + '</b></span></div>';
+  if (hyp && hyp.why){
+    const why = String(hyp.why), flat = why.replace(/\s+/g, ' ');
+    h += '<details class="rc-det"><summary><span>핵심 시나리오</span><span class="pv">' +
+      escHtml(flat.slice(0, 44) + (flat.length > 44 ? '…' : '')) + '</span></summary>' +
+      '<div class="rc-scn">' + escHtml(why) + '</div></details>';
+  } else if (s.order){
+    h += '<div class="rc-hint">⏳ 예약주문 체결 기록 — 주문을 낼 때의 가설 설명문은 저장되지 않았습니다.</div>';
+  }
+  return h + '</div>';
+}
+/* ④ 손익비 계산기 — 진입가·손절가·목표가·R:R 1차/2차·레버리지·증거금·수수료 */
+function rcRrHtml(e, s){
+  const live = s ? s.rr : null;
+  const mg = marginOf(e);
+  const rr = live || rrEntrySnapshot({ side: e.side, entry: e.entry, stop: e.stop, t1: e.t1, t2: e.t2,
+                                       lev: parseInt(e.lev, 10) || 5, margin: mg, feeMode: e.feeMode || 'taker' }, mg);
+  if (!rr) return '';
+  const r1ok = isNum(rr.r1) && rr.r1 >= 3, r2ok = isNum(rr.r2) && rr.r2 >= 3;
+  const stCls = rr.status && rr.status.cls === 'ok' ? 'ok' : rr.status && rr.status.cls === 'warn' ? 'warn' : 'bad';
+  let h = '<div class="rc-bd"><div class="rc-bd-h">④ 손익비 계산기<span>' +
+    (live ? '진입 시점 계산기 값' : '기록된 진입·손절·목표로 계산') + '</span></div>';
+  h += '<div class="rc-px"><span>진입 <b>' + pxOf(rr.entry, e.sym) + '</b></span><span>손절 <b>' + pxOf(rr.stop, e.sym) + '</b></span>' +
+    '<span>1차 <b>' + pxOf(rr.t1, e.sym) + '</b></span><span>2차 <b>' + pxOf(rr.t2, e.sym) + '</b></span></div>';
+  h += '<div class="rc-rr"><div class="blk"><label>1차 손익비</label><b class="' + (r1ok ? 'ok' : 'warn') + '">' +
+    (isNum(rr.r1) ? rr.r1.toFixed(2) : '—') + ':1</b></div>' +
+    '<div class="blk"><label>2차 손익비</label><b class="' + (r2ok ? 'ok' : 'warn') + '">' +
+    (isNum(rr.r2) ? rr.r2.toFixed(2) : '—') + ':1</b></div>' +
+    '<div class="blk"><label>3:1 판정</label><b class="' + stCls + '" style="font-size:10px;line-height:1.4;padding-top:2px">' +
+    escHtml(rr.status && rr.status.big ? rr.status.big : '—') + '</b></div></div>';
+  h += '<div class="rc-meta"><span>레버리지 <b>' + (rr.lev || 5) + '배</b></span>' +
+    (isNum(rr.margin) ? '<span>증거금 <b>' + rr.margin.toFixed(2) + ' USDT</b></span>' : '<span>증거금 미지정</span>') +
+    (isNum(rr.riskPct) ? '<span>손절 폭 <b>' + rr.riskPct.toFixed(2) + '%</b></span>' : '') +
+    (isNum(rr.fee) ? '<span>예상 왕복 수수료 <b>-' + rr.fee.toFixed(2) + '</b></span>' : '') +
+    '<span>' + escHtml(FEE_MODE_LABEL[feeModeOf(rr.feeMode)] || '') + ' 왕복</span></div>';
+  if (live && isNum(rr.entry) && isNum(e.entry) && Math.abs(rr.entry - e.entry) > 1e-9)
+    h += '<div class="rc-hint">계산기 진입가와 기록 진입가가 다릅니다 — 기록 진입 <b>' + pxOf(e.entry, e.sym) + '</b>(수정하거나 물타기한 기록)</div>';
+  return h + '</div>';
+}
+/* 🌊 NEoWave 참고 — 기존 스냅샷이 있을 때만 */
+function rcNwHtml(s){
+  const nw = s.nw;
+  if (!nw) return '';
+  return '<div class="rc-bd"><div class="rc-bd-h">🌊 NEoWave 참고<span>판정에는 반영하지 않음</span></div>' +
+    '<div class="rc-ft"><b>' + escHtml(nw.pattern) + '</b> · 되돌림 ' +
+    (isNum(nw.retrace) ? nw.retrace.toFixed(1) + '%' : '—') + ' (' + escHtml(nw.ruleId || '—') + ') · ' + escHtml(nw.integ || '—') + '</div>' +
+    '<div class="rc-hint">시간 ' + (isNum(nw.time) ? nw.time.toFixed(0) + '%' : '—') + ' · 속도 ' +
+    (isNum(nw.slope) ? nw.slope.toFixed(2) + '배' : '—') + ' · 모노웨이브 ' + (nw.n || 0) + '개</div></div>';
+}
+/* 스냅샷이 아예 없는 기록 — 기존 reason/basis/hyp 필드가 있으면 그대로 활용 */
+function rcLegacyHtml(e){
+  const rows = [];
+  const hyp = e.hyp ? (typeof e.hyp === 'string' ? e.hyp : (e.hyp.title || '')) : '';
+  if (hyp) rows.push(['가설', hyp]);
+  if (e.reason) rows.push(['사유', String(e.reason)]);
+  if (e.basis) rows.push(['기준', String(e.basis)]);
+  if (!rows.length) return '';
+  return '<div class="rc-bd"><div class="rc-bd-h">🗂 기록에 남은 근거<span>스냅샷 이전 형식</span></div>' +
+    rows.map(r => '<div class="rc-ft"><b>' + escHtml(r[0]) + '</b> — ' + escHtml(r[1]) + '</div>').join('') + '</div>';
+}
 function rplReasonHtml(e){
   const s = e.snap;
-  let h = '<div class="rc-reason"><div class="rc-rs-h">📌 매매근거' +
-    (s && s.bar ? ' · ' + escHtml(s.bar) + ' 기준' : '') + '<span>진입 시점 저장값</span></div>';
+  const old = !!(s && !(isNum(s.v) && s.v >= BASIS_VER));
+  let h = '<div class="rc-reason"><div class="rc-rs-h">📌 진입 근거' +
+    (s && s.bar ? ' · ' + escHtml(s.bar) + ' 기준' : '') +
+    '<span>' + (!s ? '스냅샷 없음' : old ? '이전 버전 저장값' : '진입 시점 저장값') + '</span></div>';
   if (!s){
     h += '<div class="rc-rs-none">이 매매는 근거 스냅샷 없이 기록되었습니다 — 진입가·손절·목표가는 위 차트와 카드에 남아 있습니다.</div>';
+    h += rcLegacyHtml(e);
   } else {
-    const hyp = s.hyp, ck = s.check, nw = s.nw, rsi = s.rsi || {};
-    const miss = e.seed ? '기록 없음 · 시드로 직접 등록한 매매' : '진입 시점 기록 없음';
-    h += '<div class="rc-rs-row"><span class="rc-rs-k">가설</span><span class="rc-rs-v">' +
-      (hyp ? '<b>' + escHtml(hyp.title) + '</b>' + (hyp.kind ? ' · ' + (hyp.kind === 'long' ? '롱' : '숏') + ' 기준' : '') +
-        (hyp.why ? '<span class="rc-rs-why">' + escHtml(hyp.why) + '</span>' : '')
-        : '연결된 가설 없음(내 타점 기준)') + '</span></div>';
-    h += '<div class="rc-rs-row"><span class="rc-rs-k">3중 점검</span><span class="rc-rs-v">' + (ck
-      ? '<b style="color:' + (ck.n >= 3 ? '#7ee2a4' : ck.n === 2 ? '#ffd79a' : '#b3c2d6') + '">' +
-        (ck.side === 'short' ? '숏' : '롱') + ' ' + ck.n + '/3</b>' +
-        (ck.items || []).map(it => '<span class="j-ck ' + (it.ok ? 'y' : 'n') + '">' + (it.ok ? '✓' : '✕') + ' ' + escHtml(it.name) + '</span>').join('') +
-        (ck.items || []).map(it => '<span class="rc-rs-line">' + (it.ok ? '✓' : '✕') + ' ' + escHtml(it.name) + ' — ' + escHtml(it.text || '') + '</span>').join('') +
-        (ck.label ? '<span class="rc-rs-line">종합 판정 — ' + escHtml(ck.label) +
-          (isNum(ck.otherN) && ck.otherN > 0 ? ' · 반대(' + (ck.side === 'short' ? '롱' : '숏') + ') ' + ck.otherN + '/3' : '') + '</span>' : '') +
-        (ck.basis ? '<span class="rc-rs-line">' + escHtml(ck.basis) + '</span>' : '')
-      : miss) + '</span></div>';
-    h += '<div class="rc-rs-row"><span class="rc-rs-k">NEoWave</span><span class="rc-rs-v">' + (nw
-      ? '<b>' + escHtml(nw.pattern) + '</b> · 되돌림 ' + (isNum(nw.retrace) ? nw.retrace.toFixed(1) + '%' : '—') +
-        ' (' + escHtml(nw.ruleId || '—') + ') · ' + escHtml(nw.integ || '—') +
-        '<span class="rc-rs-line">시간 ' + (isNum(nw.time) ? nw.time.toFixed(0) + '%' : '—') + ' · 속도 ' +
-        (isNum(nw.slope) ? nw.slope.toFixed(2) + '배' : '—') + ' · 모노웨이브 ' + (nw.n || 0) + '개</span>'
-      : miss) + '</span></div>';
-    h += '<div class="rc-rs-row"><span class="rc-rs-k">RSI</span><span class="rc-rs-v">' +
-      (['1D', '4H', '1H'].some(k => isNum(rsi[k]))
-        ? ['1D', '4H', '1H'].map(k => k + ' <b>' + (isNum(rsi[k]) ? rsi[k].toFixed(1) : '—') + '</b>').join(' · ') + ' · ' + escHtml(s.bar || '') + ' 기준'
-        : miss) + '</span></div>';
-    if (s.auto) h += autoSnapHtml(s.auto, e.sym);
+    h += rcMtfHtml(e, s) + rcA1Html(e, s) + rcHypHtml(e, s);
   }
+  h += rcRrHtml(e, s);
+  if (s && s.nw) h += rcNwHtml(s);
   h += '<div class="rc-rs-memo"><span class="rc-rs-k">메모</span><span class="rc-rs-v">' +
     (e.memo ? escHtml(e.memo) : '<span class="rc-rs-none">메모 없음</span>') + '</span></div>';
   return h + '</div>';
