@@ -17,7 +17,7 @@
 - `.github/workflows/coin-alert.yml` — 15분마다 위 스크립트를 실행하는 GitHub Actions 워크플로 (`actions/cache`에 60분 쿨다운 상태 저장)
 - `scripts/apps-script-sync.gs` — 구글 시트 동기화 서버 코드(Apps Script V8). v2부터 매매기록·자산과 **분리해 예약주문**도 저장합니다(`예약주문`·`_OrdersJSON` 탭). 예약주문 시트에 `감시 기준`(가설 / 🤖 자동 1 / 직접 입력) 칸이 있습니다. 시트 배포 방법은 파일 머리말 참고.
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
-- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산) 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절) 테스트(모두 가짜 서버·가짜 네트워크).
 
 ## 매매기록 · 바이낸스 수수료
 

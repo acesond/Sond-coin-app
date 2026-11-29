@@ -8078,6 +8078,25 @@ function exitQuote(e){
     manual: { px: cur,     roe: roe(cur) }
   };
 }
+/* 청산 가격 표기 — 「1차 익절 · 본절 종료(tp1be)」는 절반씩 다른 두 가격에서 정리되므로
+   1차 목표가와 본절가를 함께 보여 줍니다(청산 모달·매매기록 카드·복기 시트 공통).
+   tp1be 의 청산 계산·순손익은 그대로(px = e.entry) 두고 표기만 나눕니다. */
+function exitPxLabel(k, e, px){
+  const sym = e.sym;
+  const p = isNum(px) ? px : (k === 'tp1be' ? e.entry : k === 'tp2' ? e.t2 : k === 'stop' ? e.stop : NaN);
+  if (k === 'tp1be'){
+    return isNum(e.t1)
+      ? '1차 ' + pxOf(e.t1, sym) + ' · 본절 ' + pxOf(e.entry, sym)
+      : '본절 ' + pxOf(p, sym);
+  }
+  if (k === 'tp2'){
+    const t2 = isNum(e.t2) ? e.t2 : p;
+    return (isNum(e.t1) && isNum(t2))
+      ? '1차 ' + pxOf(e.t1, sym) + ' · 2차 ' + pxOf(t2, sym)
+      : '2차 ' + pxOf(t2, sym);
+  }
+  return (k === 'stop' ? '손절' : '현재가') + ' ' + pxOf(p, sym);
+}
 function ensureOpenRecord(sym){
   let e = tradeLog.find(x => x.status === 'open' && x.sym === sym);
   if (e) return e;
@@ -8112,7 +8131,7 @@ function openExitSheet(sym){
     return '<button class="sh-opt" data-exit="' + k + '" type="button">' +
       '<span class="sh-opt-l"><b>' + r.kr + '</b><span>' + r.desc + '</span></span>' +
       '<span class="sh-opt-r"><b class="' + cls + '">' + roeTxt(v.roe) + '</b>' +
-      '<span>청산 ' + pxOf(v.px, sym) + (isNum(netU) ? ' · 순 ' + (netU > 0 ? '+' : '') + netU.toFixed(2) + ' U' : '') + '</span></span></button>';
+      '<span>' + exitPxLabel(k, e, v.px) + (isNum(netU) ? ' · 순 ' + (netU > 0 ? '+' : '') + netU.toFixed(2) + ' U' : '') + '</span></span></button>';
   };
   const cur = livePriceOf(sym);
   openSheet(
@@ -8805,13 +8824,12 @@ function jCard(e){
   const roe = open ? roeOf(e.entry, cur, e.side, lev) : e.roe;
   const rc = !isNum(roe) ? 'flat' : roe > 0 ? 'up' : roe < 0 ? 'down' : 'flat';
   const rr = EXIT_REASON[e.exitReason];
-  const pxLab = e.exitReason === 'tp1be' ? '본절' : e.exitReason === 'tp2' ? '2차' : e.exitReason === 'stop' ? '손절' : '현재가';
   const reason = open
     ? '진행 중 · 보유 ' + heldTime(e.at) + (isNum(cur) ? '' : ' · 현재가 확인 대기')
     : e.exitNote
     ? '사유 ' + e.exitNote + ' · ' + kst(e.exitAt, true) + ' KST'
     : '사유 ' + (rr ? rr.kr : '청산') + (e.exitReason === 'tp2' ? ' (1차 50% + 2차 50% 가중)' : e.exitReason === 'tp1be' ? ' (절반 1차 익절 + 절반 본절 가중)' : '') +
-      ' · ' + pxLab + ' ' + pxOf(e.exitPrice, e.sym) + ' · ' + kst(e.exitAt, true) + ' KST';
+      ' · ' + exitPxLabel(e.exitReason, e, e.exitPrice) + ' · ' + kst(e.exitAt, true) + ' KST';
   const memoHtml = e.memo
     ? '<div class="j-memo"><span class="j-memo-t"><b>메모</b> ' + escHtml(e.memo) + '</span><button class="j-mini" data-jmemo="' + e.id + '" type="button">수정</button></div>'
     : '<div class="j-memo"><span class="j-memo-t" style="color:var(--dim2)">메모 없음</span><button class="j-mini" data-jmemo="' + e.id + '" type="button">메모 추가</button></div>';
@@ -9161,7 +9179,7 @@ function rplSheetHtml(e){
     '</div>' +
     '<div class="sh-sub">진입 <b>' + kst(e.at, true) + '</b> → ' + (open ? '보유 중' : '청산 <b>' + kst(to, true) + '</b>') +
       ' · ' + rplDur(e.at, to) + (open ? ' 경과' : ' 보유') + ' · ' + escHtml(rplExitKr(e)) +
-      (open ? '' : ' · 청산가 <b>' + pxOf(e.exitPrice, e.sym) + '</b>') + '</div>' +
+      (open ? '' : ' · 청산가 <b>' + escHtml(exitPxLabel(e.exitReason, e, e.exitPrice)) + '</b>') + '</div>' +
     '<div class="rc-tabs" role="tablist" aria-label="봉 주기">' + RPL_BARS.map(b =>
       '<button class="rc-tab' + (b[0] === rpl.bar ? ' on' : '') + '" data-rplbar="' + b[0] + '" type="button" role="tab" aria-selected="' + (b[0] === rpl.bar ? 'true' : 'false') + '">' + b[1] + '</button>').join('') + '</div>' +
     '<div class="rc-wrap"><canvas id="rplCanvas" aria-label="매매 복기 캔들 차트"></canvas></div>' +
