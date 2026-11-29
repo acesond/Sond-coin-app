@@ -33,7 +33,7 @@
 const W = (new URLSearchParams(location.search).get('w') || '390');
 const f = document.getElementById('fr');
 f.width = W;
-f.src = 'https://acesond.github.io/Sond-coin-app/index.html?v=57c';
+f.src = 'https://acesond.github.io/Sond-coin-app/index.html?v=' + Date.now();
 document.getElementById('ttl').textContent = '#57 라이브 검증 — ' + W + 'px';
 const out = t => { document.getElementById('st').textContent = t; };
 function win(){ return f.contentWindow; }
