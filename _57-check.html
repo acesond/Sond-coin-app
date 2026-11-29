@@ -3,124 +3,92 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>[검증용] #57 가로 줌·과거 팬 — 390px / 데스크톱</title>
+<title>[검증용] #57 가로 줌·과거 팬</title>
 <style>
-  body{margin:0;padding:10px;background:#0b1017;color:#dbe6f5;font:12px/1.5 -apple-system,system-ui,sans-serif}
-  h1{font-size:13px;margin:0 0 3px}
-  p.note{margin:0 0 8px;color:#8fa2bb;font-size:10.5px}
-  .row{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
-  .col{background:#101a29;border:1px solid #23324a;border-radius:10px;padding:8px}
-  .col h2{font-size:11.5px;margin:0 0 6px;color:#cfe0ff}
-  iframe{border:0;background:#0b1017;display:block}
-  .btns{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
-  button{font:inherit;font-size:10.5px;padding:5px 8px;border-radius:7px;border:1px solid #2a4a78;background:#16263d;color:#d7e6ff;cursor:pointer}
+  html,body{margin:0;background:#0b1017;color:#dbe6f5;font:12px/1.4 -apple-system,system-ui,sans-serif}
+  body{padding:6px 8px}
+  h1{font-size:12px;margin:0 0 4px;color:#cfe0ff}
+  iframe{border:0;background:#0b1017;display:block;outline:1px solid #23324a}
+  .btns{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0}
+  button{font:inherit;font-size:10.5px;padding:4px 7px;border-radius:7px;border:1px solid #2a4a78;background:#16263d;color:#d7e6ff;cursor:pointer}
   button:active{background:#1f3450}
-  pre{margin:0;font:10px/1.4 ui-monospace,Menlo,monospace;color:#9fb3cd;white-space:pre-wrap;width:390px;max-height:120px;overflow:auto}
-  .w900 pre{width:900px}
+  pre{margin:0;font:10px/1.35 ui-monospace,Menlo,monospace;color:#9fb3cd;white-space:pre-wrap;max-height:126px;overflow:auto}
 </style>
 </head>
 <body>
-<h1>#57 코인웹앱 가로 줌 · 좌우 드래그 과거 팬 — 라이브 검증</h1>
-<p class="note">라이브 index.html 을 390px·900px iframe 으로 띄우고 실제 WheelEvent·PointerEvent 를 그 좌표로 보냅니다. 순수 함수·이벤트 경로를 그대로 탑니다. 확인 후 삭제합니다.</p>
-<div class="row">
-  <div class="col w390">
-    <h2>모바일 390px</h2>
-    <iframe id="f390" src="https://acesond.github.io/Sond-coin-app/index.html?v=57b" width="390" height="600"></iframe>
-    <div class="btns" data-frame="f390">
-      <button data-act="zoomIn">②휠 확대</button>
-      <button data-act="zoomOut">①휠 축소</button>
-      <button data-act="panBack">③과거로 끌기</button>
-      <button data-act="pinchOut">핀치 확대</button>
-      <button data-act="loadOld">④과거 로드(2초 지연)</button>
-      <button data-act="latest">⑤최신 복귀</button>
-      <button data-act="wait">⏱ 20초 대기</button>
-      <button data-act="status">상태</button>
-    </div>
-    <pre id="s390">—</pre>
-  </div>
-  <div class="col w900">
-    <h2>데스크톱 900px</h2>
-    <iframe id="f900" src="https://acesond.github.io/Sond-coin-app/index.html?v=57b" width="900" height="600"></iframe>
-    <div class="btns" data-frame="f900">
-      <button data-act="zoomIn">②휠 확대</button>
-      <button data-act="zoomOut">①휠 축소</button>
-      <button data-act="panBack">③과거로 끌기</button>
-      <button data-act="pinchOut">핀치 확대</button>
-      <button data-act="loadOld">④과거 로드(2초 지연)</button>
-      <button data-act="latest">⑤최신 복귀</button>
-      <button data-act="wait">⏱ 20초 대기</button>
-      <button data-act="status">상태</button>
-    </div>
-    <pre id="s900">—</pre>
-  </div>
+<h1 id="ttl">#57 라이브 검증</h1>
+<iframe id="fr" height="500"></iframe>
+<div class="btns">
+  <button data-act="zoomOut">①휠 축소</button>
+  <button data-act="zoomIn">②휠 확대</button>
+  <button data-act="pinchOut">핀치 확대</button>
+  <button data-act="panBack">③과거로 끌기</button>
+  <button data-act="loadOld">④과거 로드(4초 지연)</button>
+  <button data-act="latest">⑤최신 복귀</button>
+  <button data-act="wait">⏱ 20초 대기</button>
+  <button data-act="status">상태</button>
 </div>
+<pre id="st">—</pre>
 <script>
-function fr(fid){ return document.getElementById(fid); }
-function win(fid){ return fr(fid).contentWindow; }
-function out(fid, txt){ document.getElementById(fid.replace('f','s')).textContent = txt; }
-/* index.html 의 state·chart 는 최상위 const 라 window 속성이 아닙니다 — 프레임 안에서 eval 로 읽습니다 */
-function ev(fid, code){ return win(fid).eval(code); }
+const W = (new URLSearchParams(location.search).get('w') || '390');
+const f = document.getElementById('fr');
+f.width = W;
+f.src = 'https://acesond.github.io/Sond-coin-app/index.html?v=57c';
+document.getElementById('ttl').textContent = '#57 라이브 검증 — ' + W + 'px';
+const out = t => { document.getElementById('st').textContent = t; };
+function win(){ return f.contentWindow; }
+function ev(code){ return win().eval(code); }
 const STATUS = `(function(){
   const g = chart.geo, cs = state.candles || [], b = document.getElementById('toLatest');
   const k = t => new Date(t + 9*3600*1000).toISOString().slice(5,16).replace('T',' ');
   return JSON.stringify({
     zoom: state.zoom,
     viewEndT: state.viewEndT == null ? null : k(state.viewEndT),
-    pastLoad: state.pastLoad,
-    geo: g ? {start:g.start, end:g.end, vis:g.end-g.start, step:+g.step.toFixed(3)} : null,
+    pastLoad: state.pastLoad && {loading:state.pastLoad.loading, done:state.pastLoad.done, endTime:state.pastLoad.endTime},
+    geo: g ? {start:g.start, end:g.end, vis:g.end-g.start, step:+g.step.toFixed(2)} : null,
     n: cs.length,
     first: cs.length ? k(cs[0].t) : null,
     winEnd: g && cs[g.end-1] ? k(cs[g.end-1].t) : null,
     last: cs.length ? k(cs[cs.length-1].t) : null,
     atLatest: g ? g.end >= cs.length : null,
-    toLatest: b ? {hidden:b.hidden, text:b.textContent, title:b.title} : null,
-    hint: (document.querySelector('#chartSec .hint')||{}).textContent || ''
+    toLatest: b ? {hidden:b.hidden, shown: !!(b.offsetWidth||b.offsetHeight), title:b.title} : null
   });
 })()`;
-function status(fid){ try{ return ev(fid, STATUS); }catch(e){ return 'ERR ' + e.message; } }
-function geoOf(fid){
-  const w = win(fid), c = w.document.getElementById('chart');
-  const g = JSON.parse(ev(fid, 'JSON.stringify(chart.geo||null)'));
+const status = () => { try { return ev(STATUS); } catch(e){ return 'ERR ' + e.message; } };
+function geo(){
+  const c = win().document.getElementById('chart');
+  const g = JSON.parse(ev('JSON.stringify(chart.geo||null)'));
   if (!c || !g) return null;
-  return { w, c, g, r: c.getBoundingClientRect() };
+  return { c, g, r: c.getBoundingClientRect(), w: win() };
 }
 function pe(w, c, type, x, y, id, touch){
-  c.dispatchEvent(new w.PointerEvent(type, {
-    clientX:x, clientY:y, pointerId:id, pointerType:touch ? 'touch' : 'mouse',
-    isPrimary:id === 11, button:0, buttons: type === 'pointerup' ? 0 : 1,
-    bubbles:true, cancelable:true
-  }));
+  c.dispatchEvent(new w.PointerEvent(type, { clientX:x, clientY:y, pointerId:id,
+    pointerType: touch ? 'touch' : 'mouse', isPrimary:id === 11, button:0,
+    buttons: type === 'pointerup' ? 0 : 1, bubbles:true, cancelable:true }));
 }
-function barAt(g, x){ return g.start + Math.floor((x - g.padL) / g.step); }
-/* 휠 — 캔들 영역 안쪽에서 deltaY */
-function wheel(fid, deltaY, fx){
-  const o = geoOf(fid); if (!o) return '차트 준비 안 됨';
-  const x = o.r.left + o.g.padL + o.g.areaW * (fx == null ? 0.62 : fx);
-  const y = o.r.top + o.g.yP + o.g.hPrice * 0.5;
+const barAt = (g, x) => g.start + Math.floor((x - g.padL) / g.step);
+function wheel(deltaY){
+  const o = geo(); if (!o) return '차트 준비 안 됨';
+  const x = o.r.left + o.g.padL + o.g.areaW * 0.62, y = o.r.top + o.g.yP + o.g.hPrice * 0.5;
   const before = barAt(o.g, x - o.r.left);
-  o.c.dispatchEvent(new o.w.WheelEvent('wheel', { deltaY:deltaY, deltaX:0, clientX:x, clientY:y,
-    bubbles:true, cancelable:true, deltaMode:0 }));
-  const g2 = JSON.parse(ev(fid, 'JSON.stringify(chart.geo)'));
-  return '커서 아래 봉 ' + before + ' → ' + barAt(g2, x - o.r.left) +
+  o.c.dispatchEvent(new o.w.WheelEvent('wheel', { deltaY, deltaX:0, clientX:x, clientY:y, bubbles:true, cancelable:true, deltaMode:0 }));
+  const g2 = JSON.parse(ev('JSON.stringify(chart.geo)'));
+  return '휠 ' + deltaY + ' — 커서 아래 봉 ' + before + ' → ' + barAt(g2, x - o.r.left) +
          ' · 창 ' + g2.start + '~' + g2.end + ' (vis ' + (g2.end-g2.start) + ')';
 }
-/* 드래그 팬 — 오른쪽(+dx)이면 과거로 */
-function drag(fid, dx, touch){
-  const o = geoOf(fid); if (!o) return '차트 준비 안 됨';
-  const x0 = o.r.left + o.g.padL + o.g.areaW * 0.55;
-  const y0 = o.r.top + o.g.yP + o.g.hPrice * 0.5;
+function drag(dx, touch){
+  const o = geo(); if (!o) return '차트 준비 안 됨';
+  const x0 = o.r.left + o.g.padL + o.g.areaW * 0.55, y0 = o.r.top + o.g.yP + o.g.hPrice * 0.5;
   pe(o.w, o.c, 'pointerdown', x0, y0, 11, touch);
   for (let k = 1; k <= 20; k++) pe(o.w, o.c, 'pointermove', x0 + dx * k / 20, y0 + 1, 11, touch);
   pe(o.w, o.c, 'pointerup', x0 + dx, y0 + 1, 11, touch);
-  const g2 = JSON.parse(ev(fid, 'JSON.stringify(chart.geo)'));
-  const st = JSON.parse(ev(fid, 'JSON.stringify({n:(state.candles||[]).length, viewEndT:state.viewEndT})'));
-  return '끌기 ' + dx + 'px → 창 ' + g2.start + '~' + g2.end + ' · 최신 ' + (g2.end >= st.n);
+  const g2 = JSON.parse(ev('JSON.stringify(chart.geo)'));
+  const n = JSON.parse(ev('(state.candles||[]).length'));
+  return '끌기 ' + dx + 'px → 창 ' + g2.start + '~' + g2.end + ' · 최신 ' + (g2.end >= n);
 }
-/* 두 손가락 핀치 — 벌리면 확대 */
-function pinch(fid, from, to){
-  const o = geoOf(fid); if (!o) return '차트 준비 안 됨';
-  const cx = o.r.left + o.g.padL + o.g.areaW * 0.5;
-  const cy = o.r.top + o.g.yP + o.g.hPrice * 0.5;
+function pinch(from, to){
+  const o = geo(); if (!o) return '차트 준비 안 됨';
+  const cx = o.r.left + o.g.padL + o.g.areaW * 0.5, cy = o.r.top + o.g.yP + o.g.hPrice * 0.5;
   pe(o.w, o.c, 'pointerdown', cx - from, cy, 11, true);
   pe(o.w, o.c, 'pointerdown', cx + from, cy, 12, true);
   for (let k = 1; k <= 12; k++){
@@ -130,57 +98,44 @@ function pinch(fid, from, to){
   }
   pe(o.w, o.c, 'pointerup', cx - to, cy, 11, true);
   pe(o.w, o.c, 'pointerup', cx + to, cy, 12, true);
-  const g2 = JSON.parse(ev(fid, 'JSON.stringify(chart.geo)'));
+  const g2 = JSON.parse(ev('JSON.stringify(chart.geo)'));
   return '핀치 ' + from + '→' + to + ' → 창 ' + g2.start + '~' + g2.end + ' (vis ' + (g2.end-g2.start) + ')';
 }
-/* 과거 봉 로딩 — 응답을 2초 늦춰 «불러오는 중» 을 화면에 남깁니다 */
-function loadOld(fid){
-  const w = win(fid);
+function loadOld(){
+  const w = win();
   if (!w.__patched){
     const orig = w.fetchCandles;
-    w.fetchCandles = function(inst, bar, limit, endTime){
-      return new Promise(res => setTimeout(() => res(orig(inst, bar, limit, endTime)), 2000));
-    };
+    w.fetchCandles = (inst, bar, limit, endTime) =>
+      new Promise(res => setTimeout(() => res(orig(inst, bar, limit, endTime)), 4000));
     w.__patched = true;
   }
-  const a = drag(fid, 900, false), b = drag(fid, 900, false);
+  const a = drag(900, false), b = drag(900, false);
   w.loadOlderCandles();
-  return a + ' | ' + b + ' | 로딩 ' + ev(fid, 'JSON.stringify(state.pastLoad)') +
-         ' · 봉 ' + ev(fid, '(state.candles||[]).length');
+  return a + ' | ' + b + ' | 로딩 중 ' + ev('JSON.stringify(state.pastLoad)') + ' · 봉 ' + ev('(state.candles||[]).length');
 }
-function act(fid, a){
-  if (a === 'zoomIn') return out(fid, wheel(fid, -120, 0.62));
-  if (a === 'zoomOut') return out(fid, wheel(fid, 120, 0.62));
-  if (a === 'panBack') return out(fid, drag(fid, 300, false));
-  if (a === 'pinchOut') return out(fid, pinch(fid, 60, 150));
-  if (a === 'loadOld') return out(fid, loadOld(fid));
-  if (a === 'latest'){
-    win(fid).document.getElementById('toLatest').click();
-    return out(fid, '최신 버튼 → ' + status(fid));
-  }
-  if (a === 'status') return out(fid, status(fid));
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'zoomOut') return out(wheel(120));
+  if (a === 'zoomIn') return out(wheel(-120));
+  if (a === 'pinchOut') return out(pinch(55, 150));
+  if (a === 'panBack') return out(drag(300, false));
+  if (a === 'loadOld') return out(loadOld());
+  if (a === 'latest'){ win().document.getElementById('toLatest').click(); return out('최신 버튼 → ' + status()); }
+  if (a === 'status') return out(status());
   if (a === 'wait'){
-    out(fid, '대기 전: ' + status(fid));
-    setTimeout(() => out(fid, '20초 후: ' + status(fid)), 20000);
+    const before = status();
+    out('대기 전: ' + before + '\n');
+    setTimeout(() => out('대기 전: ' + before + '\n20초 후: ' + status()), 20000);
     return;
   }
-}
-document.querySelectorAll('.btns').forEach(box => {
-  box.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    act(box.dataset.frame, b.dataset.act);
-  });
 });
-/* iframe 준비되면 차트 카드가 보이게 스크롤 */
-['f390','f900'].forEach(fid => {
-  fr(fid).addEventListener('load', () => {
-    setTimeout(() => {
-      const w = win(fid);
-      const sec = w.document.getElementById('chartSec');
-      if (sec) w.scrollTo(0, Math.max(0, sec.offsetTop - 4));
-      out(fid, status(fid));
-    }, 1800);
-  });
+f.addEventListener('load', () => {
+  setTimeout(() => {
+    const sec = win().document.getElementById('chartSec');
+    if (sec) win().scrollTo(0, Math.max(0, sec.offsetTop - 4));
+    out(status());
+  }, 1800);
 });
 </script>
 </body>
