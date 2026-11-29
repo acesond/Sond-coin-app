@@ -24,7 +24,7 @@
 <div class="row">
   <div class="col">
     <h2>모바일 390px</h2>
-    <iframe id="f390" src="./index.html" width="390" height="860"></iframe>
+    <iframe id="f390" src="./index.html" width="390" height="620"></iframe>
     <div class="btns" data-frame="f390">
       <button data-act="up">위로 90px (확대)</button>
       <button data-act="down">아래로 90px (축소)</button>
@@ -35,7 +35,7 @@
   </div>
   <div class="col">
     <h2>데스크톱 900px</h2>
-    <iframe id="f900" src="./index.html" width="900" height="860"></iframe>
+    <iframe id="f900" src="./index.html" width="900" height="620"></iframe>
     <div class="btns" data-frame="f900">
       <button data-act="up">위로 90px (확대)</button>
       <button data-act="down">아래로 90px (축소)</button>
@@ -48,18 +48,19 @@
 <script>
 function win(fid){ return document.getElementById(fid).contentWindow; }
 function out(fid, txt){ document.getElementById(fid.replace('f','s')).textContent = txt; }
+function axisPoint(c){
+  /* 오른쪽 가격축: 캔들 영역 오른쪽 끝 = right - padR. y = 가격 패널(yP~yP+hPrice) 세로 가운데 */
+  const r = c.getBoundingClientRect();
+  const H = r.height;
+  const padR = 58;
+  return { x: r.right - padR + 24, y: r.top + 6 + 0.3 * (H - 21) };
+}
 function status(fid){
   const w = win(fid);
   try{
-    const g = w.chart && w.chart.geo;
-    const b = w.document.getElementById('yAutoBtn');
-    return JSON.stringify({
-      yscale: w.state.yscale,
-      min: g && Math.round(g.min*100)/100, max: g && Math.round(g.max*100)/100,
-      autoMin: g && Math.round(g.autoMin*100)/100, autoMax: g && Math.round(g.autoMax*100)/100,
-      yScale: g && Math.round(g.yScale*1000)/1000,
-      autoBtn: b ? { hidden:b.hidden, text:b.textContent, title:b.title, shown: !!(b.offsetWidth||b.offsetHeight) } : null
-    });
+    const d = w.document, b = d.getElementById('yAutoBtn');
+    const btn = b ? { hidden:b.hidden, shown: !!(b.offsetWidth || b.offsetHeight), text:b.textContent, title:b.title } : null;
+    return JSON.stringify({ yAutoBtn: btn, canvas: (function(){ const c=d.getElementById('chart'); const r=c.getBoundingClientRect(); return {w:Math.round(r.width), h:Math.round(r.height)}; })() });
   }catch(e){ return 'ERR ' + e.message; }
 }
 function fire(w, c, type, x, y){
@@ -70,27 +71,21 @@ function fire(w, c, type, x, y){
 }
 function drag(fid, dy){
   const w = win(fid), c = w.document.getElementById('chart');
-  const g = w.chart && w.chart.geo;
-  if (!c || !g) return out(fid, '차트 준비 안 됨');
-  const r = c.getBoundingClientRect();
-  const x = r.left + g.padL + g.areaW + 24;      /* 오른쪽 가격축 */
-  const y0 = r.top + g.yP + g.hPrice * 0.5;       /* 가격 패널 세로 가운데 */
-  fire(w, c, 'pointerdown', x, y0);
-  for (let k = 1; k <= 12; k++) fire(w, c, 'pointermove', x, y0 + dy * k / 12);
-  fire(w, c, 'pointerup', x, y0 + dy);
+  if (!c) return out(fid, '차트 없음');
+  const p = axisPoint(c);
+  fire(w, c, 'pointerdown', p.x, p.y);
+  for (let k = 1; k <= 12; k++) fire(w, c, 'pointermove', p.x, p.y + dy * k / 12);
+  fire(w, c, 'pointerup', p.x, p.y + dy);
   out(fid, status(fid));
 }
 function dbltap(fid){
   const w = win(fid), c = w.document.getElementById('chart');
-  const g = w.chart && w.chart.geo;
-  if (!c || !g) return out(fid, '차트 준비 안 됨');
-  const r = c.getBoundingClientRect();
-  const x = r.left + g.padL + g.areaW + 24;
-  const y0 = r.top + g.yP + g.hPrice * 0.5;
-  fire(w, c, 'pointerdown', x, y0); fire(w, c, 'pointerup', x, y0);
+  if (!c) return out(fid, '차트 없음');
+  const p = axisPoint(c);
+  fire(w, c, 'pointerdown', p.x, p.y); fire(w, c, 'pointerup', p.x, p.y);
   setTimeout(function(){
-    fire(w, c, 'pointerdown', x, y0); fire(w, c, 'pointerup', x, y0);
-    setTimeout(function(){ out(fid, status(fid)); }, 120);
+    fire(w, c, 'pointerdown', p.x, p.y); fire(w, c, 'pointerup', p.x, p.y);
+    setTimeout(function(){ out(fid, status(fid)); }, 150);
   }, 90);
 }
 document.querySelectorAll('.btns').forEach(function(box){
