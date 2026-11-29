@@ -24,7 +24,7 @@
 <div class="row">
   <div class="col">
     <h2>모바일 390px</h2>
-    <iframe id="f390" src="./index.html?v=57" width="390" height="600"></iframe>
+    <iframe id="f390" src="./index.html?v=58" width="390" height="600"></iframe>
     <div class="btns" data-frame="f390">
       <button data-act="up">위로 90px (확대)</button>
       <button data-act="down">아래로 90px (축소)</button>
@@ -35,7 +35,7 @@
   </div>
   <div class="col">
     <h2>데스크톱 900px</h2>
-    <iframe id="f900" src="./index.html?v=57" width="880" height="600"></iframe>
+    <iframe id="f900" src="./index.html?v=58" width="880" height="600"></iframe>
     <div class="btns" data-frame="f900">
       <button data-act="up">위로 90px (확대)</button>
       <button data-act="down">아래로 90px (축소)</button>
@@ -53,7 +53,7 @@ function toChart(fid){
   if (!c) return false;
   const card = c.closest('.chart-card') || c;
   const top = card.getBoundingClientRect().top + w.scrollY;
-  w.scrollTo(0, Math.max(0, top - 6));
+  w.scrollTo(0, Math.max(0, top - 150));
   return true;
 }
 function axisPoint(c){
