@@ -228,7 +228,7 @@ body{
 .chart-wrap{position:relative; height:376px; width:100%; touch-action:pan-y}
 #chart{display:block; width:100%; height:100%}
 .chart-foot{padding:6px 3px 1px; font-size:10.5px; color:var(--dim2); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
-.cf-tg{display:flex; align-items:center; gap:11px; margin-left:auto}
+.cf-tg{display:flex; align-items:center; gap:11px; row-gap:6px; margin-left:auto; min-width:0; flex-wrap:wrap; justify-content:flex-end}
 button.toggle{border:0; background:transparent; padding:0; font-family:inherit; font-size:10.5px; font-weight:600; color:var(--dim2); line-height:1; cursor:pointer}
 button.toggle.on{color:#c8d6e8}
 button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:800; letter-spacing:-.1px}
@@ -1180,6 +1180,10 @@ table.tbl td:last-child{color:var(--dim)}
 .nav-top:active{background:rgba(91,140,255,.14)}
 section{scroll-margin-top:calc(var(--hdrH) + 20px)}
 
+@media (max-width:420px){
+  .cf-tg{gap:7px; row-gap:7px}
+  button.toggle{font-size:10px}
+}
 @media (min-width:640px){
   .app{max-width:620px}
   .topbar-in{max-width:620px}
@@ -1300,10 +1304,11 @@ section{scroll-margin-top:calc(var(--hdrH) + 20px)}
       <div class="hyp-src" id="hypSrc"></div>
       <div class="line-legend" id="lineLegend"></div>
       <div class="chart-foot">
-        <span id="lineHint">청록 = 모노웨이브</span>
+        <span id="lineHint">보조선 숨김</span>
         <span class="cf-tg">
-          <button class="toggle on" id="mwToggle" type="button" aria-pressed="true"><span class="sw"></span>모노웨이브 <b id="mwCount">—</b></button>
-          <button class="toggle on" id="lineToggle" type="button"><span class="sw"></span>가설선</button>
+          <button class="toggle" id="channelToggle" type="button" aria-pressed="false"><span class="sw"></span>NEoWave 채널</button>
+          <button class="toggle" id="mwToggle" type="button" aria-pressed="false"><span class="sw"></span>모노웨이브 <b id="mwCount">—</b></button>
+          <button class="toggle" id="lineToggle" type="button" aria-pressed="false"><span class="sw"></span>가설선</button>
           <button class="toggle" id="fibToggle" type="button" aria-pressed="false"><span class="sw"></span>피보나치</button>
         </span>
       </div>
@@ -1849,9 +1854,11 @@ const state = {
   loading: false,
   error: '',
   zoom: 90,
-  showLines: true,
+  /* 차트 오버레이는 기본값 off — 사용자가 토글 칩을 누를 때만 그립니다(이슈 #52) */
+  showLines: false,
   fibOn: false,
-  showMonowave: true,
+  showMonowave: false,
+  channelOn: false,
   marginAuto: true,          /* 계산기 증거금을 자산 기준으로 자동 입력 (수동 수정 시 false) */
   feeMode: 'taker',          /* 바이낸스 선물 수수료 — taker(시장가 0.10% 왕복) / maker(지정가 0.04% 왕복) */
   mw: null,
@@ -3537,6 +3544,7 @@ function updateChartHint(){
   const el = $('#lineHint');
   if (!el) return;
   const on = [];
+  if (state.channelOn) on.push('하늘 실선 = NEoWave 채널');
   if (state.showMonowave) on.push('청록 = 모노웨이브');
   if (state.showLines) on.push('점선 = 가설선');
   if (state.showLines && extraChartLevels().length) on.push('보라 = 평단 · 금 = 물타기 · 하늘 = 예약');
@@ -5825,6 +5833,114 @@ function boundLabelHtml(b){
     '<b class="hs-t">' + b.h.title + '</b>' +
     '<span class="hs-d">현재가와 가장 가까운 대기 가설 기준 · 15초 자동</span>';
 }
+/* ------------------- 차트 오버레이 — 채널링 · 모노웨이브 · 가설선 -------------------
+   세 오버레이는 기본값 off — 차트 아래 토글 칩을 눌렀을 때만 그립니다(2026-11-29 · 이슈 #52).
+   켠 상태는 localStorage에 남겨 종목·타임프레임을 바꾸거나 새로 열어도 그대로 유지합니다.
+   좌표 계산은 순수 함수라 scripts/test-chart-overlays.py 가 직접 호출합니다. */
+const CHANNEL_ON_KEY = 'maeyo.channel.on.v1';
+const MW_ON_KEY = 'maeyo.mw.on.v1';
+const LINES_ON_KEY = 'maeyo.lines.on.v1';
+const CHART_OVERLAYS = ['channel', 'monowave', 'lines'];   /* 그리는 순서(뒤 → 앞) */
+/* 저장값 → 표시 상태. 저장이 없거나 true 가 아니면 off (기본값 off) */
+function overlaySettingsFrom(saved){
+  const out = {};
+  CHART_OVERLAYS.forEach(k => { out[k] = !!(saved && saved[k] === true); });
+  return out;
+}
+/* 토글 한 번 — 원본을 바꾸지 않고 새 상태를 돌려줍니다 */
+function overlayToggle(settings, name){
+  const out = Object.assign({}, overlaySettingsFrom(settings));
+  if (CHART_OVERLAYS.indexOf(name) < 0) return out;
+  out[name] = !out[name];
+  return out;
+}
+/* 켜진 오버레이 이름 목록 — 힌트 문구·테스트용 */
+function overlayOnList(settings){
+  return CHART_OVERLAYS.filter(k => !!(settings && settings[k]));
+}
+/* NEoWave 채널링 — 모노웨이브 파동의 고점·저점으로 상단·하단 추세선을 긋습니다.
+   상승: 최근 저점 2개를 잇는 하단선 + 같은 기울기로 가장 높은 고점을 지나는 상단선
+   하락: 최근 고점 2개를 잇는 상단선 + 같은 기울기로 가장 낮은 저점을 지나는 하단선
+   캔들이 24봉 미만이거나 피벗이 모자라면 아무것도 그리지 않습니다(빈 결과, NaN 없음). */
+function neowaveChannel(cs, start, end){
+  const empty = { ok:false, dir:0, lines:[], pivots:0 };
+  if (!cs || !cs.length) return empty;
+  const a = Math.max(0, start | 0);
+  const b = Math.min(cs.length, (end == null ? cs.length : end) | 0);
+  if (b - a < 24) return empty;
+  const seg = cs.slice(a, b);
+
+  /* 피벗 — 모노웨이브 파동 끝(고점·저점)이 3개 이상이면 그것을, 아니면 스윙(앞뒤 3봉)으로 */
+  let piv = [];
+  let waves = (typeof mwAtr === 'function' && typeof extractMonowaves === 'function')
+    ? extractMonowaves(seg, mwAtr(seg)) : [];
+  /* 마지막 봉에서 끝나는 파동은 «현재가» 라서 확정 스윙이 아닙니다 — 채널 피벗에서 제외 */
+  if (waves.length && waves[waves.length - 1].endIdx >= seg.length - 1) waves = waves.slice(0, -1);
+  if (waves.length >= 2){
+    piv.push({ i: waves[0].startIdx, p: waves[0].startPrice, hi: waves[0].dir < 0 });
+    waves.forEach(w => piv.push({ i: w.endIdx, p: w.endPrice, hi: w.dir > 0 }));
+  } else if (typeof swings === 'function'){
+    const sw = swings(seg, 3, 3);
+    piv = sw.highs.map(q => ({ i:q.i, p:q.p, hi:true }))
+      .concat(sw.lows.map(q => ({ i:q.i, p:q.p, hi:false })))
+      .sort((u, v) => u.i - v.i);
+  }
+  piv = piv.filter(q => isNum(q.i) && isNum(q.p) && q.p > 0);
+  const highs = piv.filter(q => q.hi), lows = piv.filter(q => !q.hi);
+  if (lows.length < 2) return empty;
+
+  const l1 = lows[lows.length - 2], l2 = lows[lows.length - 1];
+  const h1 = highs.length >= 2 ? highs[highs.length - 2] : (highs[0] || null);
+  const h2 = highs.length ? highs[highs.length - 1] : null;
+  const upL = l2.p > l1.p, dnH = !!(h1 && h2 && h2.p < h1.p);
+  let dir = (upL && !dnH) ? 1 : (dnH && !upL) ? -1 : (upL && dnH) ? (l2.i >= (h2 ? h2.i : l2.i) ? 1 : -1) : 0;
+  if (!dir) dir = (seg[seg.length - 1].c >= seg[0].c) ? 1 : -1;
+  if (dir < 0 && !(h1 && h2)) dir = 1;      /* 고점 피벗이 모자라면 상승 채널로 대체 */
+
+  const base1 = dir > 0 ? l1 : h1, base2 = dir > 0 ? l2 : h2;
+  if (!base1 || !base2 || !(base2.i - base1.i > 0)) return empty;
+  const slope = (base2.p - base1.p) / (base2.i - base1.i);
+  if (!isNum(slope)) return empty;
+  /* 평행선을 지나게 할 반대 극값 — 상승은 가장 높은 고점, 하락은 가장 낮은 저점 */
+  const pool = dir > 0 ? highs : lows;
+  if (!pool.length) return empty;
+  const anchor = pool.reduce((m, q) => (dir > 0 ? (q.p > m.p ? q : m) : (q.p < m.p ? q : m)), pool[0]);
+  const off = anchor.p - (base1.p + slope * (anchor.i - base1.i));
+  if (!isNum(off) || (dir > 0 ? off <= 0 : off >= 0)) return empty;
+
+  const last = seg.length - 1;
+  const at = (i, extra) => base1.p + slope * (i - base1.i) + (extra || 0);
+  const upper = { kind:'upper', i1:0, p1:at(0, dir > 0 ? off : 0), i2:last, p2:at(last, dir > 0 ? off : 0) };
+  const lower = { kind:'lower', i1:0, p1:at(0, dir > 0 ? 0 : off), i2:last, p2:at(last, dir > 0 ? 0 : off) };
+  if (![upper.p1, upper.p2, lower.p1, lower.p2].every(isNum)) return empty;
+  if (!(upper.p1 > lower.p1 && upper.p2 > lower.p2)) return empty;
+  return { ok:true, dir:dir, slope:slope, lines:[upper, lower], pivots:piv.length };
+}
+/* 토글 칩 표시를 현재 상태에 맞춥니다 */
+function applyChartOverlayUi(){
+  [['channel', '#channelToggle', 'channelOn'], ['monowave', '#mwToggle', 'showMonowave'], ['lines', '#lineToggle', 'showLines']]
+    .forEach(row => {
+      const el = $(row[1]); if (!el) return;
+      const on = !!state[row[2]];
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+}
+function chartOverlayState(){
+  return { channel: !!state.channelOn, monowave: !!state.showMonowave, lines: !!state.showLines };
+}
+/* 칩 클릭 — 즉시 다시 그립니다(재로딩 없음). 켠 상태는 저장해 종목·타임프레임 변경에도 유지 */
+function toggleChartOverlay(name){
+  const next = overlayToggle(chartOverlayState(), name);
+  if (name === 'channel'){ state.channelOn = next.channel; store(CHANNEL_ON_KEY, next.channel); }
+  else if (name === 'monowave'){ state.showMonowave = next.monowave; store(MW_ON_KEY, next.monowave); }
+  else if (name === 'lines'){ state.showLines = next.lines; store(LINES_ON_KEY, next.lines); }
+  else return;
+  applyChartOverlayUi();
+  updateChartHint();
+  if (name === 'lines') renderLineLegend();
+  drawChart();
+}
 function chartInit(){
   chart.canvas = $('#chart');
   chart.ctx = chart.canvas.getContext('2d');
@@ -5935,6 +6051,33 @@ function drawChart(){
     ctx.beginPath(); ctx.moveTo(padL, y + .5); ctx.lineTo(padL + areaW, y + .5); ctx.stroke();
     const clash = labelLevels.some(l => Math.abs(Y(l.p) - y) < 10.5);
     if (!clash){ ctx.fillStyle = '#55647a'; ctx.fillText(fmtN(p, d), padL + areaW + 6, y); }
+  }
+
+  /* NEoWave 채널링 — 토글을 켰을 때만 캔들 뒤에 얇게 (기본 off) */
+  if (state.channelOn){
+    const ch = neowaveChannel(cs, start, end);
+    if (ch.ok){
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, yP, areaW, hPrice); ctx.clip();
+      const lns = ch.lines.map(l => ({ kind:l.kind, x1:X(start + l.i1), y1:Y(l.p1), x2:X(start + l.i2), y2:Y(l.p2) }));
+      const upL = lns.filter(l => l.kind === 'upper')[0];
+      const loL = lns.filter(l => l.kind === 'lower')[0];
+      if (upL && loL){
+        ctx.beginPath();
+        ctx.moveTo(upL.x1, upL.y1); ctx.lineTo(upL.x2, upL.y2);
+        ctx.lineTo(loL.x2, loL.y2); ctx.lineTo(loL.x1, loL.y1);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(56,189,248,.045)';
+        ctx.fill();
+      }
+      lns.forEach(l => {
+        ctx.strokeStyle = l.kind === 'upper' ? 'rgba(125,211,252,.60)' : 'rgba(56,189,248,.52)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+      });
+      ctx.restore();
+    }
   }
 
   /* 캔들 */
@@ -10069,13 +10212,8 @@ function bindMisc(){
   $('#refreshBtn').addEventListener('click', () => { state.countdown = 15; refreshTick(true); });
   $('#zoomIn').addEventListener('click', () => { state.zoom = clamp((state.zoom || 90) + 20, 20, (state.candles || []).length || 200); drawChart(); });
   $('#zoomOut').addEventListener('click', () => { state.zoom = clamp((state.zoom || 90) - 20, 20, (state.candles || []).length || 200); drawChart(); });
-  $('#lineToggle').addEventListener('click', () => {
-    state.showLines = !state.showLines;
-    $('#lineToggle').classList.toggle('on', state.showLines);
-    updateChartHint();
-    renderLineLegend();
-    drawChart();
-  });
+  $('#lineToggle').addEventListener('click', () => toggleChartOverlay('lines'));
+  $('#channelToggle').addEventListener('click', () => toggleChartOverlay('channel'));
   const fb = $('#fibToggle');
   if (fb){
     fb.classList.toggle('on', !!state.fibOn);
@@ -10089,13 +10227,7 @@ function bindMisc(){
       drawChart();
     });
   }
-  $('#mwToggle').addEventListener('click', () => {
-    state.showMonowave = !state.showMonowave;
-    $('#mwToggle').classList.toggle('on', state.showMonowave);
-    $('#mwToggle').setAttribute('aria-pressed', state.showMonowave ? 'true' : 'false');
-    updateChartHint();
-    drawChart();
-  });
+  $('#mwToggle').addEventListener('click', () => toggleChartOverlay('monowave'));
   const ab = $('#alertBtn');
   if (ab) ab.addEventListener('click', toggleAlerts);
   const abm = $('#alertBtnMini');
@@ -10205,6 +10337,16 @@ function init(){
   startFxUpdates();
   syncInit();
   state.fibOn = store(FIB_ON_KEY) === true;
+  /* 차트 오버레이(채널링·모노웨이브·가설선) — 저장된 상태 복원, 없으면 기본 off */
+  const savedOverlays = overlaySettingsFrom({
+    channel: store(CHANNEL_ON_KEY),
+    monowave: store(MW_ON_KEY),
+    lines: store(LINES_ON_KEY)
+  });
+  state.channelOn = savedOverlays.channel;
+  state.showMonowave = savedOverlays.monowave;
+  state.showLines = savedOverlays.lines;
+  applyChartOverlayUi();
   state.alertOn = !!store(ALERT_ON_KEY);
   setAlertBtn();
   updateChartHint();
