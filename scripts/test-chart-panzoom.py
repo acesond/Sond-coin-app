@@ -37,7 +37,7 @@ INIT = block('function chartInit(){', 'function drawChart(){', 'chartInit')
 FLOW = block('/* ------------------------- data flow', '/* ------------------------- 진입 기록', 'data flow')
 
 # ---- 구조(계약) 확인: 고친 자리가 실제로 그 자리에 있는지 ----
-for fn in ('xzoomMaxBars', 'xwindow', 'xviewEndT', 'xviewEndIdx', 'xatLatest', 'xzoomAt',
+for fn in ('xzoomMaxBars', 'xwindow', 'xviewEndT', 'xviewEndIdx', 'xatLatest', 'xzoomAt', 'xzoomWindow',
            'xzoomWheel', 'xpanBy', 'xgestureMode', 'xmergeCandles', 'xloadPlan'):
     assert 'function ' + fn + '(' in XW, '순수 함수 %s 가 없습니다' % fn
 assert 'function xsetWindow(' in XW and 'function applyPanUi(' in XW and 'function xtoLatest(' in XW, \
@@ -64,7 +64,7 @@ assert '과거 불러오는 중' in DRAW, '과거 로딩 표시가 없습니다'
 DOWN = INIT[INIT.find("canvas.addEventListener('pointerdown'"):INIT.find("canvas.addEventListener('pointermove'")]
 assert 'pick(' not in DOWN, 'pointerdown 에서 곧바로 pick 을 부릅니다(짧은 탭·팬 구분 없음)'
 assert "canvas.addEventListener('wheel'" in INIT and "{ passive: false }" in INIT, '휠 핸들러가 없습니다'
-assert 'xzoomWheel(' in INIT and 'xzoomAt(' in INIT and 'xpanBy(' in INIT, '휠이 줌·팬 순수 함수를 쓰지 않습니다'
+assert 'xzoomWheel(' in INIT and 'xzoomWindow(' in INIT and 'xpanBy(' in INIT, '휠이 줌·팬 순수 함수를 쓰지 않습니다'
 assert 'xgestureMode(' in INIT and 'XPAN_THRESHOLD' in INIT, '팬 임계값 판정이 없습니다'
 assert 'pinch' in INIT and 'pinchInfo' in INIT, '두 손가락 핀치가 없습니다'
 assert "ev.pointerType !== 'mouse'" in INIT, '터치/마우스 구분이 없습니다'
@@ -185,6 +185,19 @@ __run = function(){
   ok('4-9 봉 없음 → 빈 창', same(xzoomAt(0, 90, 0, 45, 0), 0, 0, 0));
   ok('4-10 newVis 0 은 무시', xzoomAt(110, 90, 150, 0, 200).vis === 90);
   ok('4-11 앵커가 창 밖이면 창 안으로 clamp', (() => { const w = xzoomAt(110, 90, 5, 45, 200); return w.start <= 110 && w.end >= 111; })(), JSON.stringify(xzoomAt(110, 90, 5, 45, 200)));
+
+  /* 4b) 줌 결과 창 — 최신이면 오른쪽 끝 고정, 과거면 앵커 */
+  const zw1 = xzoomWindow(110, 90, 150, 45, 200);
+  ok('4b-1 최신에서 줌인 — 오른쪽 끝 유지', zw1.end === 200 && zw1.vis === 45, JSON.stringify(zw1));
+  const zw2 = xzoomWindow(110, 90, 150, 180, 200);
+  ok('4b-2 최신에서 줌아웃 — 오른쪽 끝 유지', zw2.end === 200 && zw2.vis === 180 && zw2.start === 20, JSON.stringify(zw2));
+  const zw3 = xzoomWindow(20, 90, 60, 45, 200);       /* 창 20~110 = 과거 */
+  const fr0 = (60 - 20 + 0.5) / 90;
+  ok('4b-3 과거에서 줌인 — 앵커 봉 제자리', Math.abs((60 - zw3.start + 0.5) / zw3.vis - fr0) <= 1 / (2 * 45) + 1e-9,
+     JSON.stringify(zw3) + ' frac=' + fr0.toFixed(4));
+  ok('4b-4 과거에서 줌인 — 최신으로 안 튀어오름', zw3.end < 200, zw3.end);
+  ok('4b-5 봉 없음', same(xzoomWindow(0, 90, 0, 45, 0), 0, 0, 0));
+  ok('4b-6 start NaN 이면 최신 기준', xzoomWindow(NaN, 90, 150, 45, 200).end === 200);
 
   /* 5) 휠 */
   ok('5-1 위로 굴리면 확대(봉 수 ↓)', xzoomWheel(90, -100, 20, 185) === 72, xzoomWheel(90, -100, 20, 185));
