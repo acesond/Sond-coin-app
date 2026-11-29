@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>[검증용] #56 가격축 세로 드래그 — 390px / 데스크톱</title>
+<style>
+  body{margin:0;padding:14px;background:#0b1017;color:#dbe6f5;font:12px/1.5 -apple-system,system-ui,sans-serif}
+  h1{font-size:14px;margin:0 0 4px}
+  p.note{margin:0 0 12px;color:#8fa2bb;font-size:11px}
+  .row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .col{background:#101a29;border:1px solid #23324a;border-radius:10px;padding:10px}
+  .col h2{font-size:12px;margin:0 0 8px;color:#cfe0ff}
+  iframe{border:0;background:#0b1017;display:block}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  button{font:inherit;font-size:11px;padding:6px 9px;border-radius:8px;border:1px solid #2a4a78;background:#16263d;color:#d7e6ff;cursor:pointer}
+  button:active{background:#1f3450}
+  pre{margin:0;font:10.5px/1.45 ui-monospace,Menlo,monospace;color:#9fb3cd;white-space:pre-wrap;max-width:390px}
+</style>
+</head>
+<body>
+<h1>#56 오른쪽 가격축 세로 드래그 — 검증용 페이지</h1>
+<p class="note">index.html 을 390px(모바일) · 900px(데스크톱) iframe 으로 띄우고, 오른쪽 가격축 위에서 pointerdown→pointermove→pointerup 을 실제 좌표로 보냅니다. 확인 후 삭제합니다.</p>
+<div class="row">
+  <div class="col">
+    <h2>모바일 390px</h2>
+    <iframe id="f390" src="./index.html" width="390" height="860"></iframe>
+    <div class="btns" data-frame="f390">
+      <button data-act="up">위로 90px (확대)</button>
+      <button data-act="down">아래로 90px (축소)</button>
+      <button data-act="dbltap">더블탭 (자동 복귀)</button>
+      <button data-act="status">상태 읽기</button>
+    </div>
+    <pre id="s390">—</pre>
+  </div>
+  <div class="col">
+    <h2>데스크톱 900px</h2>
+    <iframe id="f900" src="./index.html" width="900" height="860"></iframe>
+    <div class="btns" data-frame="f900">
+      <button data-act="up">위로 90px (확대)</button>
+      <button data-act="down">아래로 90px (축소)</button>
+      <button data-act="dbltap">더블탭 (자동 복귀)</button>
+      <button data-act="status">상태 읽기</button>
+    </div>
+    <pre id="s900">—</pre>
+  </div>
+</div>
+<script>
+function win(fid){ return document.getElementById(fid).contentWindow; }
+function out(fid, txt){ document.getElementById(fid.replace('f','s')).textContent = txt; }
+function status(fid){
+  const w = win(fid);
+  try{
+    const g = w.chart && w.chart.geo;
+    const b = w.document.getElementById('yAutoBtn');
+    return JSON.stringify({
+      yscale: w.state.yscale,
+      min: g && Math.round(g.min*100)/100, max: g && Math.round(g.max*100)/100,
+      autoMin: g && Math.round(g.autoMin*100)/100, autoMax: g && Math.round(g.autoMax*100)/100,
+      yScale: g && Math.round(g.yScale*1000)/1000,
+      autoBtn: b ? { hidden:b.hidden, text:b.textContent, title:b.title, shown: !!(b.offsetWidth||b.offsetHeight) } : null
+    });
+  }catch(e){ return 'ERR ' + e.message; }
+}
+function fire(w, c, type, x, y){
+  c.dispatchEvent(new w.PointerEvent(type, {
+    clientX:x, clientY:y, pointerId:11, pointerType:'touch', isPrimary:true,
+    bubbles:true, cancelable:true, button:0, buttons:1
+  }));
+}
+function drag(fid, dy){
+  const w = win(fid), c = w.document.getElementById('chart');
+  const g = w.chart && w.chart.geo;
+  if (!c || !g) return out(fid, '차트 준비 안 됨');
+  const r = c.getBoundingClientRect();
+  const x = r.left + g.padL + g.areaW + 24;      /* 오른쪽 가격축 */
+  const y0 = r.top + g.yP + g.hPrice * 0.5;       /* 가격 패널 세로 가운데 */
+  fire(w, c, 'pointerdown', x, y0);
+  for (let k = 1; k <= 12; k++) fire(w, c, 'pointermove', x, y0 + dy * k / 12);
+  fire(w, c, 'pointerup', x, y0 + dy);
+  out(fid, status(fid));
+}
+function dbltap(fid){
+  const w = win(fid), c = w.document.getElementById('chart');
+  const g = w.chart && w.chart.geo;
+  if (!c || !g) return out(fid, '차트 준비 안 됨');
+  const r = c.getBoundingClientRect();
+  const x = r.left + g.padL + g.areaW + 24;
+  const y0 = r.top + g.yP + g.hPrice * 0.5;
+  fire(w, c, 'pointerdown', x, y0); fire(w, c, 'pointerup', x, y0);
+  setTimeout(function(){
+    fire(w, c, 'pointerdown', x, y0); fire(w, c, 'pointerup', x, y0);
+    setTimeout(function(){ out(fid, status(fid)); }, 120);
+  }, 90);
+}
+document.querySelectorAll('.btns').forEach(function(box){
+  const fid = box.dataset.frame;
+  box.querySelectorAll('button').forEach(function(b){
+    b.addEventListener('click', function(){
+      const a = b.dataset.act;
+      if (a === 'up') drag(fid, -90);
+      else if (a === 'down') drag(fid, 90);
+      else if (a === 'dbltap') dbltap(fid);
+      else out(fid, status(fid));
+    });
+  });
+});
+</script>
+</body>
+</html>
