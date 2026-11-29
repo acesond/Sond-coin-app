@@ -24,7 +24,7 @@
 <div class="row">
   <div class="col">
     <h2>모바일 390px</h2>
-    <iframe id="f390" src="./index.html?v=56" width="390" height="600"></iframe>
+    <iframe id="f390" src="./index.html?v=57" width="390" height="600"></iframe>
     <div class="btns" data-frame="f390">
       <button data-act="up">위로 90px (확대)</button>
       <button data-act="down">아래로 90px (축소)</button>
@@ -35,7 +35,7 @@
   </div>
   <div class="col">
     <h2>데스크톱 900px</h2>
-    <iframe id="f900" src="./index.html?v=56" width="880" height="600"></iframe>
+    <iframe id="f900" src="./index.html?v=57" width="880" height="600"></iframe>
     <div class="btns" data-frame="f900">
       <button data-act="up">위로 90px (확대)</button>
       <button data-act="down">아래로 90px (축소)</button>
@@ -51,8 +51,9 @@ function out(fid, txt){ document.getElementById(fid.replace('f','s')).textConten
 function toChart(fid){
   const w = win(fid), d = w.document, c = d.getElementById('chart');
   if (!c) return false;
-  const top = c.getBoundingClientRect().top + w.scrollY;
-  w.scrollTo(0, Math.max(0, top - 108));
+  const card = c.closest('.chart-card') || c;
+  const top = card.getBoundingClientRect().top + w.scrollY;
+  w.scrollTo(0, Math.max(0, top - 6));
   return true;
 }
 function axisPoint(c){
@@ -119,7 +120,14 @@ function play(){
   setTimeout(function(){ drag('f900', -90); }, 8500);
   setTimeout(function(){ dbltap('f900'); }, 12000);
 }
-if (location.search.indexOf('play=1') >= 0) setTimeout(play, 2600);
+if (location.search.indexOf('play=both') >= 0){
+  setTimeout(function(){
+    drag('f390', -90);
+    setTimeout(function(){ dbltap('f390'); }, 3000);
+    setTimeout(function(){ drag('f900', -90); }, 6000);
+    setTimeout(function(){ dbltap('f900'); }, 9000);
+  }, 10000);
+} else if (location.search.indexOf('play=1') >= 0) setTimeout(play, 2600);
 /* 두 iframe 모두 차트 위치로 미리 스크롤해 둡니다 */
 ['f390','f900'].forEach(function(fid){
   const f = document.getElementById(fid);
