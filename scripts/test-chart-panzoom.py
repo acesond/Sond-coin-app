@@ -269,6 +269,10 @@ __run = function(){
   ok('9-6 과거 없음(done) 이면 안 보냄', xloadPlan(CS, 0, { done:true }).need === false);
   ok('9-7 같은 endTime 재요청 금지', xloadPlan(CS, 0, { endTime:999 }).need === false && xloadPlan(CS, 0, { endTime:999 }).reason === 'tried');
   ok('9-8 더 과거 endTime 이면 다시 요청', xloadPlan(CS, 0, { endTime:900 }).need === true);
+  /* 과거를 500봉 더 받으면 첫 봉이 더 과거로 가고 endTime 은 작아집니다 — 앞선(큰) endTime 기록이 다음 로딩을 막으면 안 됩니다 */
+  const CS2 = mk(200, 500, 1);                 /* t = 500…699 → endTime 499 */
+  ok('9-8b 앞선 성공 기록(큰 endTime)은 다음 로딩을 막지 않음', xloadPlan(CS2, 0, { endTime:999 }).need === true,
+     JSON.stringify(xloadPlan(CS2, 0, { endTime:999 })));
   ok('9-9 실패 후 endTime 비우면 재시도', xloadPlan(CS, 0, { endTime:null, loading:false }).need === true);
   ok('9-10 봉 없음', xloadPlan([], 0, null).need === false && xloadPlan([], 0, null).reason === 'empty');
   ok('9-11 시간 없는 봉', xloadPlan([{t:NaN}], 0, null).need === false && xloadPlan([{t:NaN}], 0, null).reason === 'notime');
