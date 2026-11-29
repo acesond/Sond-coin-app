@@ -240,6 +240,9 @@ button.bar-edit.on{background:#1d2c45; color:#fff; border-color:rgba(91,140,255,
 .mini.ylab{width:auto; min-width:34px; padding:0 7px; font-size:10.5px; font-weight:700; letter-spacing:-.01em}
 .mini.ylab.on{background:#16263d; border-color:#2a4a78; color:#d7e6ff}
 .mini.ylab[hidden]{display:none}
+.mini.xlab{width:auto; min-width:32px; padding:0 6px; font-size:11px; font-weight:800; letter-spacing:-.02em}
+.mini.xlab.on{background:#16263d; border-color:#2a4a78; color:#d7e6ff}
+.mini.xlab[hidden]{display:none}
 .chart-legend{display:flex; align-items:center; gap:9px; flex-wrap:wrap; font-size:10.5px; color:var(--dim2); padding:8px 3px 4px; min-height:20px}
 .chart-legend b{color:var(--dim); font-weight:600}
 .chart-legend .lg{display:inline-flex; gap:4px; align-items:center}
@@ -1308,7 +1311,7 @@ section{scroll-margin-top:calc(var(--hdrH) + 20px)}
 
   <!-- ===== 차트 ===== -->
   <section id="chartSec">
-    <div class="sec-title"><h2><i></i>차트 · 거래량 · RSI(14)</h2><span class="hint">탭=캔들 값 · 가격축 끌기=확대</span></div>
+    <div class="sec-title"><h2><i></i>차트 · 거래량 · RSI(14)</h2><span class="hint">탭=캔들 값 · 가격축 끌기=확대 · 휠=가로 확대 · 끌기=과거</span></div>
     <div class="card chart-card">
       <div class="card-head">
         <div class="bar-head">
@@ -1318,6 +1321,7 @@ section{scroll-margin-top:calc(var(--hdrH) + 20px)}
         <div class="chart-actions">
           <button class="mini" id="zoomOut" aria-label="축소">−</button>
           <button class="mini" id="zoomIn" aria-label="확대">+</button>
+          <button class="mini xlab" id="toLatest" type="button" aria-label="최신 봉으로" title="최신 봉으로" hidden>▶|</button>
           <button class="mini ylab" id="yAutoBtn" type="button" aria-label="세로 가격 범위 자동" title="세로 가격 범위를 자동으로" hidden>자동</button>
         </div>
       </div>
@@ -1937,6 +1941,10 @@ const state = {
   loading: false,
   error: '',
   zoom: 90,
+  /* 가로 창 오른쪽 끝 — 보고 있는 봉의 open time. null 이면 최신을 따라갑니다(이슈 #57) */
+  viewEndT: null,
+  /* 과거 봉 추가 로딩 상태 { loading, endTime, done } — null 이면 아직 시도 없음 (이슈 #57) */
+  pastLoad: null,
   /* 세로 가격 배율 — 오른쪽 가격축 드래그로 정한 {min,max}. null 이면 자동(이슈 #56) */
   yscale: null,
   /* 표시할 봉 — 숨긴 봉 키 목록. 판정 봉(MTF)과 분리, 저장값은 init 에서 복원 (이슈 #55) */
@@ -2141,11 +2149,13 @@ async function fetchTicker(inst){
   };
 }
 /* 캔들 — /fapi/v1/klines. 배열 [openTime, 시, 고, 저, 종, 거래량, closeTime, 거래대금, ...]
-   conf = 그 봉의 closeTime이 지났는지(마감 여부). 1Dutc는 바이낸스 1d(UTC 00:00 시작)입니다. */
+   conf = 그 봉의 closeTime이 지났는지(마감 여부). 1Dutc는 바이낸스 1d(UTC 00:00 시작)입니다.
+   endTime 을 주면 그 시각 «이전» 봉을 받습니다 — 과거 봉 더 받기가 이 경로를 씁니다(이슈 #57). */
 const BN_IV = { '5m':'5m', '30m':'30m', '15m':'15m', '1H':'1h', '4H':'4h', '1Dutc':'1d', '1W':'1w' };   /* 모르는 키는 아래에서 1h 로 떨어집니다(오타 방어) */
-async function fetchCandles(inst, bar, limit){
+async function fetchCandles(inst, bar, limit, endTime){
   const iv = BN_IV[bar] || '1h';
-  const d = await apiGet('/fapi/v1/klines?symbol=' + encodeURIComponent(inst) + '&interval=' + iv + '&limit=' + Math.min(limit || 200, 500));
+  const d = await apiGet('/fapi/v1/klines?symbol=' + encodeURIComponent(inst) + '&interval=' + iv + '&limit=' + Math.min(limit || 200, 500) +
+                         (isNum(endTime) && endTime > 0 ? '&endTime=' + Math.floor(endTime) : ''));
   const now = Date.now();
   return (Array.isArray(d) ? d : [])
           .map(a => ({ t:+a[0], o:+a[1], h:+a[2], l:+a[3], c:+a[4], v:+a[5], vq:+a[7], conf: +a[6] < now }))
@@ -3249,6 +3259,8 @@ function selectSymbol(id){
   state.sym = id;
   state.activeSlot = 'h1';
   state.zoom = 90;
+  state.viewEndT = null;            /* 종목을 갈아탈 때는 가로 창도 최신부터 (이슈 #57) */
+  state.pastLoad = null;
   state.yscale = null;              /* 종목을 갈아탈 때는 세로 배율도 자동에서 시작 (이슈 #56) */
   state.ana = null;
   state.mtf = { '1Dutc':[], '4H':[], '1H':[] };
@@ -3366,6 +3378,7 @@ function closeCustomSymbol(){
     state.mtf = { '1Dutc':[], '4H':[], '1H':[] };
     state.sym = SYMBOLS[0].id;
     state.activeSlot = 'h1';
+    state.viewEndT = null; state.pastLoad = null;   /* 6종목 화면으로 돌아오면 최신부터 (이슈 #57) */
     wdLoad(state.sym);
     fillPlanForm(planFor('h1'));
     wdRenderRows();
@@ -3592,6 +3605,8 @@ function renderTabs(){
       if (b.dataset.bar === state.bar) return;
       state.bar = b.dataset.bar;
       state.zoom = defaultZoomFor(state.bar);
+      state.viewEndT = null;         /* 봉을 바꾸면 가로 창도 최신부터 (이슈 #57) */
+      state.pastLoad = null;
       state.yscale = null;           /* 봉을 바꾸면 세로 배율은 자동으로 (이슈 #56) */
       saveBarSel();
       renderTabs();
@@ -3645,6 +3660,8 @@ function applyBarVisible(key, on){
   renderTabs();
   if (state.bar !== before){
     state.zoom = defaultZoomFor(state.bar);
+    state.viewEndT = null;           /* 표시 봉 숨김으로 봉이 바뀌면 가로 창도 최신부터 (이슈 #57) */
+    state.pastLoad = null;
     state.yscale = null;             /* 표시 봉 숨김으로 봉이 바뀌면 세로 배율도 자동으로 (이슈 #56) */
     loadBar();
   } else {
@@ -6180,6 +6197,196 @@ function yzoomClear(){
   applyYScaleUi();
   drawChart();
 }
+/* ------------------- 가로 창 · 과거 팬 · 앵커 줌 (이슈 #57) -------------------
+   state.zoom = 화면에 보이는 봉 수, state.viewEndT = 오른쪽 끝 봉의 open time.
+   viewEndT 가 null 이면 «최신»을 따라갑니다 — 15초 갱신으로 새 봉이 와도 오른쪽 끝에 붙어 있습니다.
+   null 이 아니면 그 봉에 창이 붙어 있어, 새 봉이 와도 보던 자리가 그대로입니다(open time 기준).
+   계산은 아래 순수 함수가 전담하고, 포인터·휠·핀치·버튼은 이 함수들만 부릅니다. */
+const XZOOM_MIN_BARS = 20;      /* 가장 좁게 = 20봉 */
+const XPAN_THRESHOLD = 7;       /* 이 px 이상 가로로 끌어야 팬 (짧은 탭은 캔들 값) */
+const XLOAD_EDGE = 20;          /* 왼쪽 끝 20봉 이내면 과거 봉을 더 받습니다 */
+const XLOAD_LIMIT = 500;        /* 한 번에 500봉(바이낸스 klines 최대) */
+const XCANDLE_CAP = 3000;       /* 보관 상한 — RSI·모노웨이브 계산 비용 */
+const XWHEEL_SENS = 0.0022;     /* 휠 deltaY 100 당 약 1.25배 */
+
+/* 줌 상한 — 불러온 전체 봉 수, 그리고 봉 폭이 1px 아래로 뭉개지지 않는 수 */
+function xzoomMaxBars(n, areaW, fut){
+  const cnt = isNum(n) && n > 0 ? Math.round(n) : 0;
+  const w = isNum(areaW) && areaW > 0 ? areaW : 320;
+  const fit = Math.floor(w / 1.62) - (isNum(fut) ? Math.max(0, Math.round(fut)) : 0);
+  return Math.max(1, Math.min(cnt, Math.max(fit, XZOOM_MIN_BARS)));
+}
+/* 창 — n봉 중 vis봉, 오른쪽 끝(배타) end. [0, n] 밖으로 나가지 않습니다 */
+function xwindow(n, vis, end){
+  const cnt = isNum(n) && n > 0 ? Math.round(n) : 0;
+  if (!cnt) return { start: 0, end: 0, vis: 0 };
+  const bars = clamp(Math.round(isNum(vis) && vis > 0 ? vis : 90), 1, cnt);
+  let e = isNum(end) ? Math.round(end) : cnt;
+  e = clamp(e, Math.min(bars, cnt), cnt);
+  const s = clamp(e - bars, 0, Math.max(0, cnt - bars));
+  return { start: s, end: s + bars, vis: bars };
+}
+/* 보고 있는 오른쪽 끝 봉의 open time — 최신을 따라가는 중이면 null */
+function xviewEndT(cs, end){
+  if (!Array.isArray(cs) || !cs.length) return null;
+  if (!isNum(end) || end >= cs.length) return null;
+  const i = Math.round(end) - 1;
+  return i >= 0 && cs[i] && isNum(cs[i].t) ? cs[i].t : null;
+}
+/* open time → 오른쪽 끝 인덱스(배타). 못 찾으면 최신(n) — 사라진 봉이면 최신으로 돌아갑니다 */
+function xviewEndIdx(cs, t){
+  const n = Array.isArray(cs) ? cs.length : 0;
+  if (!n) return 0;
+  if (!isNum(t)) return n;
+  for (let i = n - 1; i >= 0; i--) if (cs[i] && cs[i].t === t) return i + 1;
+  return n;
+}
+/* 최신을 보고 있는지 — 창 오른쪽 끝이 마지막 봉인가 */
+function xatLatest(end, n){ return isNum(end) && isNum(n) && end >= n; }
+/* 앵커 줌 — anchorIdx 봉(커서·핀치 중점 아래)의 화면 위치를 유지하며 봉 수를 newVis 로 */
+function xzoomAt(start, vis, anchorIdx, newVis, n){
+  const cnt = isNum(n) && n > 0 ? Math.round(n) : 0;
+  if (!cnt) return { start: 0, end: 0, vis: 0 };
+  const v = clamp(Math.round(isNum(vis) && vis > 0 ? vis : 90), 1, cnt);
+  const v2 = clamp(Math.round(isNum(newVis) && newVis > 0 ? newVis : v), 1, cnt);
+  const s = clamp(isNum(start) ? Math.round(start) : 0, 0, Math.max(0, cnt - v));
+  const a = clamp(isNum(anchorIdx) ? Math.floor(anchorIdx) : s + Math.floor(v / 2), s, s + v - 1);
+  const frac = (a - s + 0.5) / v;                 /* 창 안에서 그 봉이 놓인 위치 비율 */
+  const s2 = Math.round(a + 0.5 - frac * v2);
+  return xwindow(cnt, v2, clamp(s2, 0, Math.max(0, cnt - v2)) + v2);
+}
+/* 휠 deltaY → 새 봉 수 (위로 굴리면 확대 = 봉 수 감소) */
+function xzoomWheel(vis, deltaY, minV, maxV){
+  const v = isNum(vis) && vis > 0 ? vis : 90;
+  const d = isNum(deltaY) ? clamp(deltaY, -240, 240) : 0;
+  const lo = isNum(minV) && minV > 0 ? minV : 1;
+  const hi = isNum(maxV) && maxV >= lo ? maxV : Math.max(lo, v);
+  return clamp(Math.round(v * Math.exp(d * XWHEEL_SENS)), lo, hi);
+}
+/* 끈 px → 새 창. 오른쪽으로 끌면(+dx) 과거로, 왼쪽으로 끌면 최신 쪽으로 */
+function xpanBy(start, vis, n, dPx, step){
+  const cnt = isNum(n) && n > 0 ? Math.round(n) : 0;
+  if (!cnt) return { start: 0, end: 0, vis: 0 };
+  const v = clamp(Math.round(isNum(vis) && vis > 0 ? vis : 90), 1, cnt);
+  const s = clamp(isNum(start) ? Math.round(start) : 0, 0, Math.max(0, cnt - v));
+  const st = isNum(step) && step > 0 ? step : 0;
+  const bars = st ? Math.round((isNum(dPx) ? dPx : 0) / st) : 0;
+  return xwindow(cnt, v, clamp(s - bars, 0, Math.max(0, cnt - v)) + v);
+}
+/* 포인터 이동 → 'pan' | 'hover' | ''. 가로 우세만 팬, 세로는 모바일 페이지 스크롤에 맡김 */
+function xgestureMode(dx, dy, opts){
+  const o = opts || {};
+  const t = isNum(o.thresh) && o.thresh > 0 ? o.thresh : XPAN_THRESHOLD;
+  const ax = Math.abs(isNum(dx) ? dx : 0), ay = Math.abs(isNum(dy) ? dy : 0);
+  if (ax >= t && ax >= ay) return 'pan';
+  if (ay >= t) return o.touch ? '' : 'hover';
+  return '';
+}
+/* t 기준 병합 — 겹치는 봉은 새 값으로, 오름차순 정렬, 오래된 쪽부터 잘라 cap 개 유지 */
+function xmergeCandles(a, b, cap){
+  const oldA = Array.isArray(a) ? a : [], oldB = Array.isArray(b) ? b : [];
+  const lim = isNum(cap) && cap > 0 ? Math.round(cap) : XCANDLE_CAP;
+  const map = new Map();
+  oldA.forEach(c => { if (c && isNum(c.t)) map.set(c.t, c); });
+  oldB.forEach(c => { if (c && isNum(c.t)) map.set(c.t, c); });
+  const out = Array.from(map.values()).sort((x, y) => x.t - y.t);
+  return out.length > lim ? out.slice(out.length - lim) : out;
+}
+/* 과거 봉 로딩 판정 — 왼쪽 끝 20봉 이내 && 요청 중 아님 && 같은 endTime 재요청 아님 */
+function xloadPlan(cs, start, st){
+  const n = Array.isArray(cs) ? cs.length : 0;
+  const s = st || {};
+  if (!n) return { need: false, endTime: null, reason: 'empty' };
+  const first = cs[0] && isNum(cs[0].t) ? cs[0].t : null;
+  if (!isNum(first)) return { need: false, endTime: null, reason: 'notime' };
+  const endTime = first - 1;
+  if (s.done) return { need: false, endTime: null, reason: 'done' };
+  if (s.loading) return { need: false, endTime: null, reason: 'loading' };
+  if (!isNum(start) || start > XLOAD_EDGE) return { need: false, endTime: null, reason: 'far' };
+  if (isNum(s.endTime) && s.endTime >= endTime) return { need: false, endTime: endTime, reason: 'tried' };
+  return { need: true, endTime: endTime, reason: 'edge' };
+}
+
+/* 창을 화면 상태에 반영하고 다시 그립니다 — 팬·줌·핀치·버튼의 공통 출구 */
+function xsetWindow(win){
+  const cs = state.candles || [];
+  state.zoom = win && isNum(win.vis) && win.vis > 0 ? win.vis : (state.zoom || 90);
+  state.viewEndT = win ? xviewEndT(cs, win.end) : null;
+  applyPanUi();
+  drawChart();
+}
+/* 지금 창 — geo 가 아직 없으면 최신 기준 */
+function xwinNow(){
+  const cs = state.candles || [];
+  const g = chart.geo;
+  const end = g && isNum(g.end) ? g.end : xviewEndIdx(cs, state.viewEndT);
+  const vis = g && isNum(g.end) && isNum(g.start) && g.end > g.start ? g.end - g.start : (state.zoom || 90);
+  return xwindow(cs.length, vis, end);
+}
+/* `최신` 복귀 — 팬 위치만 되돌립니다(가로·세로 배율 유지) */
+function xtoLatest(){
+  state.viewEndT = null;
+  state.pastLoad = null;
+  applyPanUi();
+  drawChart();
+}
+/* `−`/`+` — 최신을 보고 있으면 오른쪽 끝, 과거면 창 가운데를 앵커로 ±봉 */
+function xzoomButton(delta){
+  const cs = state.candles || [];
+  const n = cs.length;
+  if (!n) return;
+  const w = xwinNow();
+  const g = chart.geo;
+  const vis = w.end - w.start;
+  const maxB = xzoomMaxBars(n, g && isNum(g.areaW) ? g.areaW : 320, 0);
+  const nv = clamp(vis + (isNum(delta) ? delta : 0), Math.min(XZOOM_MIN_BARS, n), maxB);
+  if (nv === vis){ applyPanUi(); return; }
+  const anchor = w.end >= n ? n - 1 : w.start + Math.floor(vis / 2);
+  xsetWindow(xzoomAt(w.start, vis, anchor, nv, n));
+  loadOlderCandles();
+}
+/* `최신` 버튼 — 과거를 보고 있을 때만 보입니다 */
+function applyPanUi(){
+  const b = $('#toLatest');
+  if (!b) return;
+  const cs = state.candles || [];
+  const g = chart.geo;
+  const end = g && isNum(g.end) ? g.end : xviewEndIdx(cs, state.viewEndT);
+  const atLatest = xatLatest(end, cs.length);
+  b.hidden = atLatest;
+  b.classList.toggle('on', !atLatest);
+  if (atLatest){ b.title = '최신 봉으로'; b.setAttribute('aria-label', '최신 봉으로'); return; }
+  const t = end >= 1 && cs[end - 1] ? kst(cs[end - 1].t, true) + ' KST' : '';
+  const txt = '과거 보는 중' + (t ? ' · 창 끝 ' + t : '') + ' — 눌러서 최신 봉으로';
+  b.title = txt; b.setAttribute('aria-label', txt);
+}
+/* 과거 봉 더 받기 — 왼쪽 끝에 닿았을 때 500봉. 요청 중·같은 endTime 재요청은 xloadPlan 이 막습니다 */
+async function loadOlderCandles(){
+  const cs = state.candles || [];
+  const g = chart.geo;
+  const plan = xloadPlan(cs, g ? g.start : 0, state.pastLoad);
+  if (!plan.need) return false;
+  const sym = state.sym, bar = state.bar;
+  state.pastLoad = { loading: true, endTime: plan.endTime, done: false, err: '' };
+  drawChart();
+  let add = null, err = '';
+  try { add = await fetchCandles(sym, bar, XLOAD_LIMIT, plan.endTime); }
+  catch (e) { err = safeMsg(e); }
+  if (state.sym !== sym || state.bar !== bar){ state.pastLoad = null; return false; }  /* 그 사이 종목·봉이 바뀜 */
+  if (add && add.length){
+    const before = (state.candles || []).length;
+    state.candles = xmergeCandles(state.candles || [], add, XCANDLE_CAP);   /* t 기준 병합 — 보던 창은 viewEndT 가 지킵니다 */
+    /* 과거는 배열 «앞»에 붙어 인덱스가 밀립니다 — 잡고 있던 캔들 값이 다른 봉을 가리키지 않게 */
+    const added = state.candles.length - before;
+    if (added > 0 && state.hover && isNum(state.hover.i)) state.hover = { i: state.hover.i + added };
+    state.pastLoad = { loading: false, endTime: plan.endTime, done: false, err: '' };
+  } else {
+    /* 빈 응답 = 더 이상 과거 없음 / 실패 = 조용히 멈춤(다음에 또 끌면 재시도) */
+    state.pastLoad = { loading: false, endTime: err ? null : plan.endTime, done: !err, err: err };
+  }
+  drawChart();
+  return true;
+}
 function chartInit(){
   chart.canvas = $('#chart');
   chart.ctx = chart.canvas.getContext('2d');
@@ -6187,8 +6394,11 @@ function chartInit(){
   window.addEventListener('resize', () => drawChart());
 
   const canvas = chart.canvas;
-  let dragging = false, hideTimer = null;
+  let hideTimer = null;
   let ydrag = null, lastTap = null;      /* 가격축 세로 드래그 상태 · 더블탭 판정 */
+  let pdrag = null;                      /* 캔들 영역 한 손가락·마우스 — 임계값 전엔 탭, 넘으면 팬 */
+  let pinch = null;                      /* 두 손가락 핀치 확대·축소 */
+  const ptrs = new Map();                /* 지금 눌린 포인터 — 핀치 거리 계산 */
   const pt = ev => { const r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
   const pick = ev => {
     const g = chart.geo; if (!g) return;
@@ -6196,7 +6406,7 @@ function chartInit(){
     const idx = g.start + Math.floor((p.x - g.padL) / g.step);
     if (idx >= g.start && idx < g.end && p.y > 0 && p.y < g.H){ state.hover = { i: idx }; drawChart(); }
   };
-  /* 가격축에서 시작하면 세로 배율 드래그 — 시작 시점의 범위·자동 범위·기준 y를 고정합니다 */
+  /* 가격축에서 시작하면 세로 배율 드래그 — 시작 시점의 범위·자동 범위·기준 y를 고정합니다 (#56) */
   const yStart = ev => {
     const g = chart.geo; if (!g) return false;
     const p = pt(ev);
@@ -6217,6 +6427,34 @@ function chartInit(){
     canvas.style.cursor = '';
     canvas.style.touchAction = '';
   };
+  /* 지금 눌린 두 손가락의 거리·중점 */
+  const pinchInfo = () => {
+    const arr = Array.from(ptrs.values());
+    if (arr.length < 2) return null;
+    const a = arr[0], b = arr[1];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2 };
+  };
+  /* pointerdown 시점의 창 — 끄는 동안 이 값에서 dx 만큼만 옮깁니다(누적 오차 없음) */
+  const winAt = () => {
+    const g = chart.geo; if (!g) return null;
+    return { start: g.start, vis: g.end - g.start, step: g.step };
+  };
+  /* 두 손가락 — 중점 아래 봉을 앵커로 확대·축소 */
+  const pinchMove = () => {
+    const g = chart.geo;
+    const info = pinchInfo();
+    if (!g || !pinch || !info || !(info.d > 4) || !(pinch.d0 > 4)) return true;
+    const n = (state.candles || []).length;
+    if (!n) return true;
+    const vis = g.end - g.start;
+    const nv = clamp(Math.round(pinch.vis0 * (pinch.d0 / info.d)), Math.min(XZOOM_MIN_BARS, n), xzoomMaxBars(n, g.areaW, 0));
+    if (nv !== vis){
+      const anchor = g.start + Math.floor((info.x - g.padL) / g.step);
+      xsetWindow(xzoomAt(g.start, vis, anchor, nv, n));
+      loadOlderCandles();
+    }
+    return true;
+  };
   canvas.addEventListener('pointerdown', ev => {
     if (hideTimer) clearTimeout(hideTimer);
     if (yStart(ev)){
@@ -6227,29 +6465,80 @@ function chartInit(){
       canvas.style.touchAction = 'none';
       return;
     }
-    dragging = true;
+    ptrs.set(ev.pointerId, pt(ev));
+    if (ptrs.size >= 2){
+      /* 두 손가락 — 팬 대신 핀치. 한 손가락 팬은 취소합니다 */
+      pdrag = null;
+      state.hover = null;
+      const g = chart.geo, info = pinchInfo();
+      if (g && info) pinch = { d0: info.d, vis0: g.end - g.start };
+      canvas.style.touchAction = 'none';
+      if (canvas.setPointerCapture) { try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} }
+      drawChart();
+      return;
+    }
+    const p = pt(ev);
+    pdrag = { id: ev.pointerId, x: p.x, y: p.y, mode: '', win: winAt(), touch: ev.pointerType !== 'mouse' };
     if (canvas.setPointerCapture) { try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} }
-    pick(ev);
   });
   canvas.addEventListener('pointermove', ev => {
+    if (ptrs.has(ev.pointerId)) ptrs.set(ev.pointerId, pt(ev));
+    if (pinch){ if (pinchMove()) { ev.preventDefault(); return; } }
     if (yMove(ev)) { ev.preventDefault(); return; }
-    if (dragging) { ev.preventDefault(); pick(ev); return; }
+    if (pdrag && ev.pointerId === pdrag.id){
+      const p = pt(ev);
+      const dx = p.x - pdrag.x, dy = p.y - pdrag.y;
+      if (!pdrag.mode){
+        const m = xgestureMode(dx, dy, { touch: pdrag.touch, thresh: XPAN_THRESHOLD });
+        if (!m) return;                 /* 임계값 전 — hover 도 팬도 아직 시작하지 않습니다 */
+        pdrag.mode = m;
+        if (m === 'pan'){ state.hover = null; canvas.style.cursor = 'grabbing'; drawChart(); }
+      }
+      if (pdrag.mode === 'pan'){
+        const w = pdrag.win;
+        if (w){
+          xsetWindow(xpanBy(w.start, w.vis, (state.candles || []).length, p.x - pdrag.x, w.step));
+          loadOlderCandles();
+        }
+        ev.preventDefault();
+        return;
+      }
+      pick(ev);                         /* 마우스 세로 이동 — hover 따라가기 */
+      return;
+    }
     const g = chart.geo;
     if (g){ const p = pt(ev); canvas.style.cursor = yzoomAxisHit(g, p.x, p.y) ? 'ns-resize' : ''; }
   });
   const endDrag = ev => {
+    if (ev && ev.pointerId != null) ptrs.delete(ev.pointerId);
+    if (pinch){
+      /* 두 손가락이 다 떼질 때까지 팬·탭 없음 */
+      if (ptrs.size < 2){ pinch = null; pdrag = null; canvas.style.touchAction = ''; canvas.style.cursor = ''; drawChart(); }
+      return;
+    }
     if (ydrag){
       /* 모바일 더블탭 — 같은 자리에서 330ms 안에 두 번이면 자동 복귀 */
       const p = ev && ev.clientX != null ? pt(ev) : { x: NaN, y: NaN };
       const now = Date.now();
-      const twice = lastTap && (now - lastTap.t) < 330 && Math.abs(p.x - lastTap.x) < 26 && Math.abs(p.y - lastTap.y) < 26;
-      lastTap = twice ? null : { t: now, x: p.x, y: p.y };
+      const twice = lastTap && lastTap.where === 'axis' && (now - lastTap.t) < 330 && Math.abs(p.x - lastTap.x) < 26 && Math.abs(p.y - lastTap.y) < 26;
+      lastTap = twice ? null : { t: now, x: p.x, y: p.y, where: 'axis' };
       yEnd();
       if (twice) yzoomClear();
       return;
     }
-    if (!dragging) return;
-    dragging = false;
+    if (!pdrag) return;
+    if (ev && ev.pointerId != null && ev.pointerId !== pdrag.id) return;
+    const moved = !!pdrag.mode;
+    const p = ev && ev.clientX != null ? pt(ev) : { x: NaN, y: NaN };
+    pdrag = null;
+    canvas.style.cursor = '';
+    if (moved){ if (state.hover){ state.hover = null; drawChart(); } return; }
+    /* 짧은 탭 — 캔들 값(2.6초). 같은 자리 두 번이면 최신 복귀 (모바일 더블탭) */
+    const now = Date.now();
+    const twice = lastTap && lastTap.where === 'candle' && (now - lastTap.t) < 330 && Math.abs(p.x - lastTap.x) < 26 && Math.abs(p.y - lastTap.y) < 26;
+    lastTap = twice ? null : { t: now, x: p.x, y: p.y, where: 'candle' };
+    if (twice){ state.hover = null; xtoLatest(); return; }
+    pick(ev);
     if (hideTimer) clearTimeout(hideTimer);
     hideTimer = setTimeout(() => { state.hover = null; drawChart(); }, 2600);
   };
@@ -6257,19 +6546,41 @@ function chartInit(){
   canvas.addEventListener('pointercancel', endDrag);
   canvas.addEventListener('pointerleave', () => {
     if (!ydrag) canvas.style.cursor = '';
-    if (!dragging && state.hover) { state.hover = null; drawChart(); }
+    if (!pdrag && state.hover) { state.hover = null; drawChart(); }
   });
-  /* 데스크톱 더블클릭 — 가격축 위에서만 자동 복귀 */
+  /* 마우스 휠 — 캔들 영역은 가로 확대·축소, 트랙패드 가로 스크롤(deltaX)은 팬 (이슈 #57) */
+  canvas.addEventListener('wheel', ev => {
+    const g = chart.geo; if (!g) return;
+    const p = pt(ev);
+    if (yzoomAxisHit(g, p.x, p.y)) return;          /* 오른쪽 가격축은 세로 배율 자리(#56) */
+    const n = (state.candles || []).length;
+    if (!n) return;
+    const dx = ev.deltaX || 0, dy = ev.deltaY || 0;
+    if (Math.abs(dx) > Math.abs(dy)){
+      ev.preventDefault();
+      xsetWindow(xpanBy(g.start, g.end - g.start, n, -dx, g.step));
+      loadOlderCandles();
+      return;
+    }
+    if (!dy) return;
+    ev.preventDefault();
+    const vis = g.end - g.start;
+    const nv = xzoomWheel(vis, dy, Math.min(XZOOM_MIN_BARS, n), xzoomMaxBars(n, g.areaW, 0));
+    if (nv === vis) return;
+    const anchor = g.start + Math.floor((p.x - g.padL) / g.step);
+    xsetWindow(xzoomAt(g.start, vis, anchor, nv, n));
+    loadOlderCandles();
+  }, { passive: false });
+  /* 데스크톱 더블클릭 — 가격축은 세로 자동 복귀(#56), 캔들 영역은 최신 복귀(#57) */
   canvas.addEventListener('dblclick', ev => {
     const g = chart.geo; if (!g) return;
     const p = pt(ev);
-    if (!yzoomAxisHit(g, p.x, p.y)) return;
     ev.preventDefault();
-    yEnd();
-    yzoomClear();
+    if (yzoomAxisHit(g, p.x, p.y)){ yEnd(); yzoomClear(); return; }
+    xtoLatest();
   });
-  /* 터치: 축 드래그 중에는 브라우저 세로 스크롤을 막습니다(pointercancel 방지) */
-  canvas.addEventListener('touchmove', ev => { if (ydrag) ev.preventDefault(); }, { passive: false });
+  /* 터치: 축 드래그·핀치 중에는 브라우저 세로 스크롤을 막습니다(pointercancel 방지) */
+  canvas.addEventListener('touchmove', ev => { if (ydrag || pinch) ev.preventDefault(); }, { passive: false });
   drawChart();
 }
 function drawChart(){
@@ -6302,14 +6613,22 @@ function drawChart(){
     ctx.fillText(state.error ? '데이터 연결 실패' : '캔들 불러오는 중…', W/2, H/2);
     chart.geo = null;
     applyYScaleUi();
+    applyPanUi();
     return;
   }
 
-  const vis = Math.max(20, Math.min(state.zoom || 90, cs.length));
-  const start = Math.max(0, cs.length - vis), end = cs.length;
+  /* 가로 창 — 오른쪽 끝은 state.viewEndT(보고 있는 봉의 open time), null 이면 최신 (이슈 #57) */
+  const endIdx = xviewEndIdx(cs, state.viewEndT);
+  if (state.viewEndT != null && endIdx >= cs.length) state.viewEndT = null;   /* 없는 봉이면 최신으로 */
   const bound = state.showLines ? hypBound() : null;
   const proj = projFor(bound);
-  const FUT = (proj && state.showLines) ? 28 : 0;   /* 오른쪽에 가설 예상경로를 그릴 미래 칸 */
+  const atLatest = xatLatest(endIdx, cs.length);
+  const FUT = (proj && state.showLines && atLatest) ? 28 : 0;   /* 과거를 볼 때는 미래 예상 칸을 비웁니다 */
+  const visBars = clamp(Math.round(state.zoom || 90), Math.min(XZOOM_MIN_BARS, cs.length), xzoomMaxBars(cs.length, areaW, FUT));
+  const win = xwindow(cs.length, visBars, endIdx);
+  const start = win.start, end = win.end, vis = win.vis;
+  /* 실제 최신가(cs[cs.length-1])와 창 끝(cs[end-1])은 다릅니다 — 가장 최근 봉은 늘 cs.length-1 (이슈 #57) */
+  const lastIdx = atLatest ? cs.length - 1 : end - 1;
   const step = areaW / (vis + FUT);
   let min = Infinity, max = -Infinity, maxVol = 0;
   for (let i = start; i < end; i++){
@@ -6547,7 +6866,7 @@ function drawChart(){
   if (state.showLines && bound){
     const lv = drawLevels.slice().sort((a, b) => Y(a.p) - Y(b.p));
     const offTop = [], offBot = [];
-    const priceY = Y(cs[end-1].c);   /* 현재가 표가 차지하는 자리 — 그 자리에 선 가설선은 이름표 대신 점으로 */
+    const priceY = Y(cs[lastIdx].c);   /* 현재가 표가 차지하는 자리 — 그 자리에 선 가설선은 이름표 대신 점으로 */
     lv.forEach(l => {
       const rc = roleColor(l);
       if (l.p > max){ if (offTop.length < 2) offTop.push(l); return; }
@@ -6652,9 +6971,9 @@ function drawChart(){
     });
   }
 
-  /* 가설 예상 경로 — 오른쪽 미래 칸으로 이어지는 점선 */
-  if (proj && state.showLines){
-    const lastC = cs[end-1].c;
+  /* 가설 예상 경로 — 오른쪽 미래 칸으로 이어지는 점선 (최신을 볼 때만 · 과거를 보면 FUT=0) */
+  if (proj && state.showLines && atLatest){
+    const lastC = cs[lastIdx].c;
     const x0 = X(end-1), xr = padL + areaW - 3;
     const fx = f => x0 + (xr - x0) * f;
     const pcol = proj.kind === 'short' ? 'rgba(244,63,94,.95)' : proj.kind === 'long' ? 'rgba(34,197,94,.95)' : 'rgba(245,158,11,.95)';
@@ -6678,8 +6997,9 @@ function drawChart(){
     /* 경로 위 글자는 찍지 않습니다 — 4개 선이 이미 진입·손절·1차·2차 이름과 가격을 달고 있습니다 */
   }
 
-  /* 마지막 가격 — 확대해 화면 밖으로 나가면 패널 가장자리에 붙여 가격은 그대로 보입니다 */
-  const last = cs[end-1];
+  /* 마지막 가격 — 최신을 볼 때는 현재가, 과거를 볼 때는 창 끝 봉의 종가.
+     확대해 화면 밖으로 나가면 패널 가장자리에 붙여 가격은 그대로 보입니다 */
+  const last = cs[lastIdx];
   const ly = clamp(Y(last.c), yP + 7, yP + hPrice - 7);
   const lcol = last.c >= last.o ? UP : DOWN;
   ctx.strokeStyle = lcol; ctx.globalAlpha = .55; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
@@ -6692,6 +7012,23 @@ function drawChart(){
   roundRect(ctx, padL + areaW + 2, ly - 7, Math.min(padR - 3, ltw + 8), 14, 3); ctx.fill();
   ctx.fillStyle = '#04120a'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(ltag, padL + areaW + 5, ly);
+
+  /* 과거를 보고 있을 때 · 과거 봉을 불러오는 중 — 작은 글씨로만 알립니다 (이슈 #57) */
+  const pl = state.pastLoad;
+  if (!atLatest || (pl && pl.loading)){
+    ctx.font = '8.5px -apple-system, sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    let py = yP + hPrice - 8;
+    if (pl && pl.loading){
+      ctx.fillStyle = 'rgba(125,211,252,.95)';
+      ctx.fillText('↺ 과거 불러오는 중…', padL + 4, py);
+      py -= 11;
+    }
+    if (!atLatest){
+      ctx.fillStyle = 'rgba(148,163,184,.92)';
+      ctx.fillText('◀ 과거 · ' + kst(cs[end - 1].t, true) + ' KST', padL + 4, py);
+    }
+  }
 
   /* 시간축 */
   ctx.font = '9px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#55647a';
@@ -6741,6 +7078,7 @@ function drawChart(){
     });
   }
   applyYScaleUi();
+  applyPanUi();
 }
 
 /* ------------------------- data flow ------------------------- */
@@ -6754,7 +7092,9 @@ async function loadAll(){
   const r = await Promise.allSettled(jobs);
   let err = '';
   if (r[0].status === 'fulfilled') state.ticker = r[0].value; else err = safeMsg(r[0].reason);
-  if (r[1].status === 'fulfilled') state.candles = r[1].value; else err = err || safeMsg(r[1].reason);
+  /* 종목·봉이 바뀐 로딩은 새로 200봉으로 교체 — 과거 봉·보던 창도 초기화(최신) */
+  if (r[1].status === 'fulfilled'){ state.candles = r[1].value; state.viewEndT = null; state.pastLoad = null; }
+  else err = err || safeMsg(r[1].reason);
   MTF.forEach((b, i) => {
     const x = r[2 + i];
     if (x.status === 'fulfilled') state.mtf[b] = x.value;
@@ -6772,6 +7112,7 @@ async function loadBar(){
   spin(true);
   try {
     state.candles = await fetchCandles(state.sym, state.bar, 200);
+    state.viewEndT = null; state.pastLoad = null;    /* 봉을 바꾸면 최신부터 (이슈 #57) */
     state.error = '';
   } catch (e) { state.error = safeMsg(e); }
   spin(false);
@@ -6787,7 +7128,9 @@ async function refreshTick(force){
   const r = await Promise.allSettled(jobs);
   let err = '';
   if (r[0].status === 'fulfilled') state.ticker = r[0].value; else err = safeMsg(r[0].reason);
-  if (r[1].status === 'fulfilled') state.candles = r[1].value; else err = err || safeMsg(r[1].reason);
+  /* 15초 갱신 — 새 200봉을 기존 과거 봉과 t 기준으로 병합합니다(과거 봉·보던 창 유지, 이슈 #57) */
+  if (r[1].status === 'fulfilled') state.candles = xmergeCandles(state.candles || [], r[1].value, XCANDLE_CAP);
+  else err = err || safeMsg(r[1].reason);
   if (doMtf){
     MTF.forEach((b, i) => {
       const x = r[2 + i];
@@ -10520,8 +10863,10 @@ function bindMisc(){
   const a1Go = $('#evA1Go');
   if (a1Go) a1Go.addEventListener('click', () => loadAuto1ToPlan());
   $('#refreshBtn').addEventListener('click', () => { state.countdown = 15; refreshTick(true); });
-  $('#zoomIn').addEventListener('click', () => { state.zoom = clamp((state.zoom || 90) + 20, 20, (state.candles || []).length || 200); drawChart(); });
-  $('#zoomOut').addEventListener('click', () => { state.zoom = clamp((state.zoom || 90) - 20, 20, (state.candles || []).length || 200); drawChart(); });
+  $('#zoomIn').addEventListener('click', () => xzoomButton(20));
+  $('#zoomOut').addEventListener('click', () => xzoomButton(-20));
+  /* 최신 복귀 — 과거를 보고 있을 때만 보이는 `▶|` 버튼 (이슈 #57) */
+  if ($('#toLatest')) $('#toLatest').addEventListener('click', xtoLatest);
   /* 세로 배율 `자동` — 가로 봉 개수(state.zoom)와는 별개입니다 (이슈 #56) */
   if ($('#yAutoBtn')) $('#yAutoBtn').addEventListener('click', yzoomClear);
   $('#lineToggle').addEventListener('click', () => toggleChartOverlay('lines'));
@@ -10666,6 +11011,8 @@ function init(){
   state.barsHidden = savedBarSel.hidden;
   state.bar = savedBarSel.bar;
   state.zoom = defaultZoomFor(state.bar);
+  state.viewEndT = null;
+  state.pastLoad = null;
   state.alertOn = !!store(ALERT_ON_KEY);
   setAlertBtn();
   updateChartHint();
