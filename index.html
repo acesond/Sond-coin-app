@@ -236,6 +236,10 @@ button.bar-edit.on{background:#1d2c45; color:#fff; border-color:rgba(91,140,255,
 .chart-actions{display:flex; gap:4px}
 .mini{width:29px;height:29px;border-radius:9px; background:#101a29; border:1px solid var(--line); color:var(--dim); font-size:15px; font-weight:700; cursor:pointer; display:grid;place-items:center; font-family:inherit; line-height:1}
 .mini:active{background:#1a2740}
+/* 세로 배율 `자동` 리셋 버튼 — 수동일 때만 보입니다 (이슈 #56) */
+.mini.ylab{width:auto; min-width:34px; padding:0 7px; font-size:10.5px; font-weight:700; letter-spacing:-.01em}
+.mini.ylab.on{background:#16263d; border-color:#2a4a78; color:#d7e6ff}
+.mini.ylab[hidden]{display:none}
 .chart-legend{display:flex; align-items:center; gap:9px; flex-wrap:wrap; font-size:10.5px; color:var(--dim2); padding:8px 3px 4px; min-height:20px}
 .chart-legend b{color:var(--dim); font-weight:600}
 .chart-legend .lg{display:inline-flex; gap:4px; align-items:center}
@@ -1304,7 +1308,7 @@ section{scroll-margin-top:calc(var(--hdrH) + 20px)}
 
   <!-- ===== 차트 ===== -->
   <section id="chartSec">
-    <div class="sec-title"><h2><i></i>차트 · 거래량 · RSI(14)</h2><span class="hint">탭해서 캔들 값 보기</span></div>
+    <div class="sec-title"><h2><i></i>차트 · 거래량 · RSI(14)</h2><span class="hint">탭=캔들 값 · 가격축 끌기=확대</span></div>
     <div class="card chart-card">
       <div class="card-head">
         <div class="bar-head">
@@ -1314,6 +1318,7 @@ section{scroll-margin-top:calc(var(--hdrH) + 20px)}
         <div class="chart-actions">
           <button class="mini" id="zoomOut" aria-label="축소">−</button>
           <button class="mini" id="zoomIn" aria-label="확대">+</button>
+          <button class="mini ylab" id="yAutoBtn" type="button" aria-label="세로 가격 범위 자동" title="세로 가격 범위를 자동으로" hidden>자동</button>
         </div>
       </div>
       <div class="bar-pick" id="barPick" hidden>
@@ -1932,6 +1937,8 @@ const state = {
   loading: false,
   error: '',
   zoom: 90,
+  /* 세로 가격 배율 — 오른쪽 가격축 드래그로 정한 {min,max}. null 이면 자동(이슈 #56) */
+  yscale: null,
   /* 표시할 봉 — 숨긴 봉 키 목록. 판정 봉(MTF)과 분리, 저장값은 init 에서 복원 (이슈 #55) */
   barsHidden: [],
   /* 차트 오버레이는 기본값 off — 사용자가 토글 칩을 누를 때만 그립니다(이슈 #52) */
@@ -3242,6 +3249,7 @@ function selectSymbol(id){
   state.sym = id;
   state.activeSlot = 'h1';
   state.zoom = 90;
+  state.yscale = null;              /* 종목을 갈아탈 때는 세로 배율도 자동에서 시작 (이슈 #56) */
   state.ana = null;
   state.mtf = { '1Dutc':[], '4H':[], '1H':[] };
   state.candles = [];
@@ -3584,6 +3592,7 @@ function renderTabs(){
       if (b.dataset.bar === state.bar) return;
       state.bar = b.dataset.bar;
       state.zoom = defaultZoomFor(state.bar);
+      state.yscale = null;           /* 봉을 바꾸면 세로 배율은 자동으로 (이슈 #56) */
       saveBarSel();
       renderTabs();
       await loadBar();
@@ -3636,6 +3645,7 @@ function applyBarVisible(key, on){
   renderTabs();
   if (state.bar !== before){
     state.zoom = defaultZoomFor(state.bar);
+    state.yscale = null;             /* 표시 봉 숨김으로 봉이 바뀌면 세로 배율도 자동으로 (이슈 #56) */
     loadBar();
   } else {
     renderLegend();
@@ -6084,6 +6094,90 @@ function toggleChartOverlay(name){
   if (name === 'lines') renderLineLegend();
   drawChart();
 }
+/* ------------------- 세로 가격축 드래그 줌 (이슈 #56) -------------------
+   오른쪽 가격축을 위아래로 끌면 세로 가격 범위를 늘렸다 줄입니다.
+   위로 끌면 확대(가격 폭 ↓), 아래로 끌면 축소(가격 폭 ↑).
+   state.yscale = { min, max } | null — null 이면 자동(화면에 보이는 봉 기준 계산) */
+const YZOOM_MAX = 20;        /* 자동 범위 대비 최대 확대 배율 */
+const YZOOM_MIN = 1 / 20;    /* 자동 범위 대비 최대 축소 배율 */
+const YZOOM_SENS = 1.15;     /* 감도 — 가격 패널 높이만큼 끌면 약 3.2배 */
+
+/* 가격축 히트 판정 — 캔들 영역 오른쪽(가격 눈금·현재가 배지 자리), 가격 패널 높이 안 */
+function yzoomAxisHit(geo, x, y){
+  if (!geo || !isNum(x) || !isNum(y)) return false;
+  if (!isNum(geo.padL) || !isNum(geo.areaW)) return false;
+  if (!isNum(geo.yP) || !isNum(geo.hPrice) || geo.hPrice <= 0) return false;
+  const ax = geo.padL + geo.areaW;                       /* 축 왼쪽 경계 = 캔들 영역 오른쪽 끝 */
+  const xr = isNum(geo.W) ? geo.W + 2 : ax + (isNum(geo.padR) ? geo.padR : 58) + 2;
+  return x >= ax - 3 && x <= xr && y >= geo.yP && y <= geo.yP + geo.hPrice;
+}
+
+/* 유효한 수동 범위면 그 값을, 아니면 자동값을 씁니다(NaN·0폭 방지) */
+function yzoomRange(autoMin, autoMax, manual){
+  if (!isNum(autoMin) || !isNum(autoMax) || !(autoMax > autoMin))
+    return { min: autoMin, max: autoMax, manual: false };
+  if (!manual || !isNum(manual.min) || !isNum(manual.max) || !(manual.max > manual.min))
+    return { min: autoMin, max: autoMax, manual: false };
+  return { min: manual.min, max: manual.max, manual: true };
+}
+
+/* 드래그 px → 새 min/max.
+   drag = { min, max, autoMin, autoMax, yP, hPrice, anchorY } — 드래그 시작 시점에 고정한 값
+   dyPx = 지금 y − 시작 y (아래로 +, 위로 −)
+   기준점(anchorY 의 가격)은 화면 제자리에 둡니다 — 손가락 밑 가격이 따라 움직이지 않습니다. */
+function yzoomFromDrag(drag, dyPx, opts){
+  const o = opts || {};
+  if (!drag || !isNum(dyPx)) return null;
+  const sMin = drag.min, sMax = drag.max;
+  if (!isNum(sMin) || !isNum(sMax)) return null;
+  const range = sMax - sMin;
+  if (!(range > 0)) return null;
+  const h = drag.hPrice;
+  if (!isNum(h) || !(h > 0)) return null;
+  const autoMin = isNum(drag.autoMin) ? drag.autoMin : sMin;
+  const autoMax = isNum(drag.autoMax) ? drag.autoMax : sMax;
+  const autoRange = autoMax - autoMin;
+  if (!(autoRange > 0)) return null;
+  const sens = isNum(o.sensitivity) ? o.sensitivity : YZOOM_SENS;
+  const kMax = isNum(o.maxScale) ? o.maxScale : YZOOM_MAX;
+  const kMin = isNum(o.minScale) ? o.minScale : YZOOM_MIN;
+  /* 아래로(+) 끌면 폭이 늘고, 위로(−) 끌면 폭이 줄어듭니다 */
+  const k = Math.exp(clamp(dyPx / h, -6, 6) * sens);
+  /* 배율 제한 — 단, 이미 한도를 벗어난 시작값은 되돌아올 수 있게 둡니다 */
+  const lo = Math.min(autoRange * kMin, range), hi = Math.max(autoRange * kMax, range);
+  const newRange = clamp(range * k, lo, hi);
+  if (!(newRange > 0) || !isFinite(newRange)) return null;
+  const yP = isNum(drag.yP) ? drag.yP : 0;
+  const anchorY = isNum(drag.anchorY) ? drag.anchorY : yP + h / 2;
+  const t = clamp((anchorY - yP) / h, 0, 1);     /* 기준점의 세로 위치 비율(위 0 ~ 아래 1) */
+  const anchorP = sMax - t * range;              /* 그 자리의 가격 — 고정 */
+  const max = anchorP + t * newRange;
+  const min = max - newRange;
+  if (!isNum(min) || !isNum(max) || !(max > min)) return null;
+  return { min: min, max: max, range: newRange, scale: newRange / autoRange };
+}
+
+/* `자동` 리셋 버튼 — 수동 세로 배율일 때만 보입니다 */
+function applyYScaleUi(){
+  const b = $('#yAutoBtn');
+  if (!b) return;
+  const on = !!state.yscale;
+  b.hidden = !on;
+  b.classList.toggle('on', on);
+  if (!on){ b.title = '세로 가격 범위를 자동으로'; return; }
+  const g = chart.geo;
+  const sc = g && isNum(g.yScale) && g.yScale > 0 ? g.yScale : null;
+  const txt = '세로 ' + (sc == null ? '수동' : sc >= 1 ? '확대 ×' + sc.toFixed(1) : '축소 ×' + sc.toFixed(1)) +
+              ' — 눌러서 자동 범위로';
+  b.title = txt; b.setAttribute('aria-label', txt);
+}
+/* 자동 스케일 복귀 — 더블클릭(데스크톱)·더블탭(모바일)·`자동` 버튼 */
+function yzoomClear(){
+  if (!state.yscale){ applyYScaleUi(); return; }
+  state.yscale = null;
+  applyYScaleUi();
+  drawChart();
+}
 function chartInit(){
   chart.canvas = $('#chart');
   chart.ctx = chart.canvas.getContext('2d');
@@ -6092,6 +6186,7 @@ function chartInit(){
 
   const canvas = chart.canvas;
   let dragging = false, hideTimer = null;
+  let ydrag = null, lastTap = null;      /* 가격축 세로 드래그 상태 · 더블탭 판정 */
   const pt = ev => { const r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
   const pick = ev => {
     const g = chart.geo; if (!g) return;
@@ -6099,13 +6194,58 @@ function chartInit(){
     const idx = g.start + Math.floor((p.x - g.padL) / g.step);
     if (idx >= g.start && idx < g.end && p.y > 0 && p.y < g.H){ state.hover = { i: idx }; drawChart(); }
   };
+  /* 가격축에서 시작하면 세로 배율 드래그 — 시작 시점의 범위·자동 범위·기준 y를 고정합니다 */
+  const yStart = ev => {
+    const g = chart.geo; if (!g) return false;
+    const p = pt(ev);
+    if (!yzoomAxisHit(g, p.x, p.y)) return false;
+    ydrag = { id: ev.pointerId, y: p.y, anchorY: p.y, min: g.min, max: g.max,
+              autoMin: g.autoMin, autoMax: g.autoMax, yP: g.yP, hPrice: g.hPrice };
+    return true;
+  };
+  const yMove = ev => {
+    if (!ydrag || (ev.pointerId != null && ev.pointerId !== ydrag.id)) return false;
+    const p = pt(ev);
+    const r = yzoomFromDrag(ydrag, p.y - ydrag.y);
+    if (r){ state.yscale = { min: r.min, max: r.max }; applyYScaleUi(); drawChart(); }
+    return true;
+  };
+  const yEnd = () => {
+    ydrag = null;
+    canvas.style.cursor = '';
+    canvas.style.touchAction = '';
+  };
   canvas.addEventListener('pointerdown', ev => {
-    dragging = true; if (hideTimer) clearTimeout(hideTimer);
+    if (hideTimer) clearTimeout(hideTimer);
+    if (yStart(ev)){
+      /* 축 드래그 — 페이지 스크롤·캔들 hover 를 막습니다 */
+      ev.preventDefault();
+      if (canvas.setPointerCapture) { try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} }
+      canvas.style.cursor = 'ns-resize';
+      canvas.style.touchAction = 'none';
+      return;
+    }
+    dragging = true;
     if (canvas.setPointerCapture) { try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} }
     pick(ev);
   });
-  canvas.addEventListener('pointermove', ev => { if (dragging) { ev.preventDefault(); pick(ev); } });
-  const endDrag = () => {
+  canvas.addEventListener('pointermove', ev => {
+    if (yMove(ev)) { ev.preventDefault(); return; }
+    if (dragging) { ev.preventDefault(); pick(ev); return; }
+    const g = chart.geo;
+    if (g){ const p = pt(ev); canvas.style.cursor = yzoomAxisHit(g, p.x, p.y) ? 'ns-resize' : ''; }
+  });
+  const endDrag = ev => {
+    if (ydrag){
+      /* 모바일 더블탭 — 같은 자리에서 330ms 안에 두 번이면 자동 복귀 */
+      const p = ev && ev.clientX != null ? pt(ev) : { x: NaN, y: NaN };
+      const now = Date.now();
+      const twice = lastTap && (now - lastTap.t) < 330 && Math.abs(p.x - lastTap.x) < 26 && Math.abs(p.y - lastTap.y) < 26;
+      lastTap = twice ? null : { t: now, x: p.x, y: p.y };
+      yEnd();
+      if (twice) yzoomClear();
+      return;
+    }
     if (!dragging) return;
     dragging = false;
     if (hideTimer) clearTimeout(hideTimer);
@@ -6113,7 +6253,21 @@ function chartInit(){
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
-  canvas.addEventListener('pointerleave', () => { if (!dragging && state.hover) { state.hover = null; drawChart(); } });
+  canvas.addEventListener('pointerleave', () => {
+    if (!ydrag) canvas.style.cursor = '';
+    if (!dragging && state.hover) { state.hover = null; drawChart(); }
+  });
+  /* 데스크톱 더블클릭 — 가격축 위에서만 자동 복귀 */
+  canvas.addEventListener('dblclick', ev => {
+    const g = chart.geo; if (!g) return;
+    const p = pt(ev);
+    if (!yzoomAxisHit(g, p.x, p.y)) return;
+    ev.preventDefault();
+    yEnd();
+    yzoomClear();
+  });
+  /* 터치: 축 드래그 중에는 브라우저 세로 스크롤을 막습니다(pointercancel 방지) */
+  canvas.addEventListener('touchmove', ev => { if (ydrag) ev.preventDefault(); }, { passive: false });
   drawChart();
 }
 function drawChart(){
@@ -6145,6 +6299,7 @@ function drawChart(){
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(state.error ? '데이터 연결 실패' : '캔들 불러오는 중…', W/2, H/2);
     chart.geo = null;
+    applyYScaleUi();
     return;
   }
 
@@ -6175,9 +6330,15 @@ function drawChart(){
   });
   const padY = (max - min) * 0.10 || max * 0.002;
   min -= padY; max += padY;
+  /* 세로 배율 — 유효한 수동 범위(state.yscale)가 있으면 그 범위로, 없으면 자동 (이슈 #56) */
+  const autoMin = min, autoMax = max;
+  const yr = yzoomRange(autoMin, autoMax, state.yscale);
+  if (!yr.manual && state.yscale) state.yscale = null;   /* 깨진 값은 조용히 버립니다 */
+  min = yr.min; max = yr.max;
   const Y = p => yP + (max - p) / (max - min) * hPrice;
   const X = i => padL + (i - start + 0.5) * step;
-  chart.geo = { padL, areaW, step, start, end, H, Y, X };
+  chart.geo = { padL, padR, areaW, W, yP, hPrice, step, start, end, H, Y, X,
+                min, max, autoMin, autoMax, yScale: (max - min) / ((autoMax - autoMin) || 1) };
 
   /* grid + 가격축 (가설선 라벨과 겹치면 축 숫자는 생략) */
   const drawLevels = bound ? hypLines(bound) : [];
@@ -6225,6 +6386,8 @@ function drawChart(){
 
   /* 캔들 */
   const bw = clamp(step * 0.62, 1, 13);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(padL, yP, areaW, hPrice); ctx.clip();   /* 확대해도 가격 패널 밖으로 캔들이 넘치지 않게 */
   for (let i = start; i < end; i++){
     const c = cs[i];
     const up = c.c >= c.o;
@@ -6237,6 +6400,7 @@ function drawChart(){
     ctx.fillStyle = col;
     ctx.fillRect(x - bw / 2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo)));
   }
+  ctx.restore();
 
   /* 거래량 */
   for (let i = start; i < end; i++){
@@ -6512,9 +6676,9 @@ function drawChart(){
     /* 경로 위 글자는 찍지 않습니다 — 4개 선이 이미 진입·손절·1차·2차 이름과 가격을 달고 있습니다 */
   }
 
-  /* 마지막 가격 */
+  /* 마지막 가격 — 확대해 화면 밖으로 나가면 패널 가장자리에 붙여 가격은 그대로 보입니다 */
   const last = cs[end-1];
-  const ly = Y(last.c);
+  const ly = clamp(Y(last.c), yP + 7, yP + hPrice - 7);
   const lcol = last.c >= last.o ? UP : DOWN;
   ctx.strokeStyle = lcol; ctx.globalAlpha = .55; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(padL, ly + .5); ctx.lineTo(padL + areaW, ly + .5); ctx.stroke();
@@ -6574,6 +6738,7 @@ function drawChart(){
       ctx.fillText(t, bx + 7, by + 8 + k * 11.5);
     });
   }
+  applyYScaleUi();
 }
 
 /* ------------------------- data flow ------------------------- */
@@ -10355,6 +10520,8 @@ function bindMisc(){
   $('#refreshBtn').addEventListener('click', () => { state.countdown = 15; refreshTick(true); });
   $('#zoomIn').addEventListener('click', () => { state.zoom = clamp((state.zoom || 90) + 20, 20, (state.candles || []).length || 200); drawChart(); });
   $('#zoomOut').addEventListener('click', () => { state.zoom = clamp((state.zoom || 90) - 20, 20, (state.candles || []).length || 200); drawChart(); });
+  /* 세로 배율 `자동` — 가로 봉 개수(state.zoom)와는 별개입니다 (이슈 #56) */
+  if ($('#yAutoBtn')) $('#yAutoBtn').addEventListener('click', yzoomClear);
   $('#lineToggle').addEventListener('click', () => toggleChartOverlay('lines'));
   $('#channelToggle').addEventListener('click', () => toggleChartOverlay('channel'));
   const fb = $('#fibToggle');
