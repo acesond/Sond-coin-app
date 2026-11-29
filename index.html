@@ -662,6 +662,15 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .ass-main .ass-u{font-size:9.5px; font-weight:700; color:var(--dim2)}
 .ass-main .ass-open{margin-left:auto; font-size:9.5px; font-weight:800; font-variant-numeric:tabular-nums; color:var(--dim2)}
 .ass-main .ass-open.up{color:var(--up)} .ass-main .ass-open.down{color:var(--down)}
+/* 총 자산 − 묶인 증거금 = 가용 자산 (진행 중 포지션 증거금 자동 차감 · 이슈 #36) */
+.ass-split{display:flex; align-items:baseline; gap:5px; flex-wrap:wrap; margin:-3px 0 8px; font-size:9px; color:var(--dim2); font-weight:700; font-variant-numeric:tabular-nums; line-height:1.55}
+.ass-split .ass-si{display:flex; align-items:baseline; gap:3px; white-space:nowrap}
+.ass-split .ass-si b{font-size:10px; font-weight:800; color:#dbe6f5}
+.ass-split .ass-si b.tied{color:#fde68a}
+.ass-split .ass-si.avail b{color:#cfe0ff}
+.ass-split .ass-si small{font-size:8px; color:var(--dim2); font-weight:700}
+.ass-split .ass-op{color:#5c6b80; font-weight:800}
+.ass-split .ass-none{font-size:8.5px; color:var(--dim2); font-weight:700}
 .ass-row{display:flex; gap:5px; align-items:center; flex-wrap:nowrap; margin-top:6px}
 .ass-f{display:flex; align-items:center; gap:4px; flex:1 1 auto; min-width:0}
 .ass-f label{font-size:8.5px; color:var(--dim2); font-weight:700; white-space:nowrap}
@@ -1450,10 +1459,10 @@ section{scroll-margin-top:calc(var(--hdrH) + 20px)}
       </div>
       <div class="mg-box">
         <div class="mg-head">
-          <span class="mg-lab">증거금 비중<span>자산 대비</span></span>
+          <span class="mg-lab">증거금 비중<span>가용 자산 대비</span></span>
           <span class="mg-pct" id="mgPctTxt">—<small>%</small></span>
         </div>
-        <input class="mg-range" id="fPctRange" type="range" min="0" max="100" step="1" value="0" aria-label="현재 자산 대비 증거금 비중">
+        <input class="mg-range" id="fPctRange" type="range" min="0" max="100" step="1" value="0" aria-label="가용 자산 대비 증거금 비중">
         <div class="mg-ticks" id="mgTicks" role="group" aria-label="비중 빠른 선택">
           <button type="button" data-pct="0">0%</button>
           <button type="button" data-pct="25">25%</button>
@@ -5320,7 +5329,9 @@ function loadPlanToForm(slot){
   drawChart();
 }
 /* ---------- 자산 대비 적정 증거금 (매억남 기본 2% 고정) ----------
-   권장 증거금 = (현재 자산 × 2%) / (손절폭 × 레버리지)
+   권장 증거금 = (가용 자산 × 2%) / (손절폭 × 레버리지)
+   · 가용 자산 = 총 자산 − 진행 중 포지션에 묶인 증거금 합계 (이슈 #36).
+     → 진행 중 포지션이 있으면 그만큼 리스크 금액·상한도 함께 줄어 과배팅을 막습니다.
    · 매억남 기본 원칙을 따라 리스크는 항상 표준 2% · 상한 자산 30%. NEoWave 파동 상태(겹침·조정)는
      판정도 리스크도 깎지 않고 ‘🌊 NEoWave 참고’ 줄로만 안내합니다(A급 3%·축소 1% 가산은 쓰지 않음).
    · 손절폭 = |진입가 − 손절가| / 진입가 (비율) · 최소 10 USDT · 정수 반올림
@@ -5342,7 +5353,7 @@ function riskTierFor(side){
   return { key: base.key, pct: base.pct, cap: base.cap, label: base.label, hint: h, n: n, check: !!a };
 }
 function riskMarginFor(p){
-  const asset = currentAsset();
+  const asset = availAsset();          /* 가용 = 총 자산 − 진행 중 증거금 (이슈 #36) */
   const width = stopWidthPct(p);
   const lev = clamp(parseInt(p.lev, 10) || 5, 1, 50);
   const tier = riskTierFor(p.side === 'long' ? 'long' : 'short');
@@ -5369,24 +5380,24 @@ function renderMarginNote(rm, manual){
   let txt;
   if (!isNum(rm.margin)){
     txt = isNum(rm.asset) && rm.asset > 0
-      ? '진입가·손절가를 넣으면 현재 자산 <b>' + Math.round(rm.asset) + '</b> USDT · <b>' + pctTxt + '</b> 리스크(' + t.label + ') 기준 증거금을 계산합니다.'
+      ? '진입가·손절가를 넣으면 가용 자산 <b>' + Math.round(rm.asset) + '</b> USDT · <b>' + pctTxt + '</b> 리스크(' + t.label + ') 기준 증거금을 계산합니다.'
       : '자산현황을 먼저 입력하면 증거금을 계산합니다.';
   } else if (manual){
-    txt = '직접 고른 증거금 사용 중' + (isNum(curPct) ? ' (자산 대비 <b>' + (Math.round(curPct * 10) / 10) + '%</b>)' : '') +
-          ' — 자산 <b>' + Math.round(rm.asset) + '</b> USDT · <b>' + pctTxt + '</b> 리스크(' + t.label + ') 기준 권장 <b>' + rm.margin + '</b> USDT';
+    txt = '직접 고른 증거금 사용 중' + (isNum(curPct) ? ' (가용 자산 대비 <b>' + (Math.round(curPct * 10) / 10) + '%</b>)' : '') +
+          ' — 가용 자산 <b>' + Math.round(rm.asset) + '</b> USDT · <b>' + pctTxt + '</b> 리스크(' + t.label + ') 기준 권장 <b>' + rm.margin + '</b> USDT';
   } else {
-    txt = '현재 자산 <b>' + Math.round(rm.asset) + '</b> USDT 대비 <b>' + pctTxt + '</b> 리스크(<b>' +
+    txt = '가용 자산 <b>' + Math.round(rm.asset) + '</b> USDT 대비 <b>' + pctTxt + '</b> 리스크(<b>' +
           escHtml(t.label) + '</b> · 손절 시 <b>' + (rm.risk > 0 ? '-' : '') + rm.risk.toFixed(1) + '</b> USDT) 기준 자동 입력' +
           (rm.capped ? ' · 상한 ' + Math.round(t.cap * 100) + '% 적용' : '');
   }
   el.innerHTML = '<span class="mg-t">' + txt + '</span>' +
-    '<button class="mg-btn" id="mRecalc" type="button" title="현재 자산 2% 리스크 기준으로 다시 계산">🔄 자동</button>';
+    '<button class="mg-btn" id="mRecalc" type="button" title="가용 자산 2% 리스크 기준으로 다시 계산">🔄 자동</button>';
   const b = $('#mRecalc');
   if (b) b.addEventListener('click', () => {
     state.marginAuto = true;
     renderPlanner();
     savePlanDebounced();
-    toast('증거금 재계산', '현재 자산 기준 ' + pctTxt + ' 리스크(' + t.label + ') 금액으로 다시 입력했습니다.');
+    toast('증거금 재계산', '가용 자산 기준 ' + pctTxt + ' 리스크(' + t.label + ') 금액으로 다시 입력했습니다.');
   });
 }
 function refreshAutoMargin(){
@@ -5396,9 +5407,10 @@ function refreshAutoMargin(){
   savePlanDebounced();
 }
 /* ---------- 증거금 비중(%) 슬라이더 ----------
-   슬라이더 → 증거금 = 현재 자산 × % / 100 (수동 고정)
-   증거금 직접 입력·[🔄 자동](2% 리스크) → 슬라이더 위치와 % 배지를 자산 대비 비율로 역산해 같이 움직입니다. */
-function assetNow(){ const a = currentAsset(); return isNum(a) && a > 0 ? a : NaN; }
+   슬라이더 → 증거금 = 가용 자산 × % / 100 (수동 고정)
+   · 가용 자산 = 총 자산 − 진행 중 포지션 증거금(이슈 #36) — 이미 들어간 포지션의 증거금은 빼고 계산합니다.
+   증거금 직접 입력·[🔄 자동](2% 리스크) → 슬라이더 위치와 % 배지를 가용 자산 대비 비율로 역산해 같이 움직입니다. */
+function assetNow(){ const a = availAsset(); return isNum(a) && a > 0 ? a : NaN; }
 function pctOfMargin(margin){
   const a = assetNow();
   return isNum(a) && isNum(margin) && margin > 0 ? margin / a * 100 : NaN;
@@ -5429,7 +5441,7 @@ function applyMarginPct(pct, opts){
   if (fm) fm.value = m === '' ? '' : String(m);
   renderPlanner();
   savePlanDebounced();
-  if (opts && opts.toast) toast('증거금 ' + v + '%', '자산 ' + Math.round(a) + ' USDT × ' + v + '% = ' + (m === '' ? '0' : m) + ' USDT');
+  if (opts && opts.toast) toast('증거금 ' + v + '%', '가용 자산 ' + Math.round(a) + ' USDT × ' + v + '% = ' + (m === '' ? '0' : m) + ' USDT');
 }
 /* 계산기 수수료 줄 — 주문 방식 토글과 예상 수수료 · 수수료 반영 순손익 */
 function renderFeeBox(c){
@@ -7079,7 +7091,7 @@ async function refreshFxRate(){
 /* 카드 전체를 다시 그리지 않고 원화 표시만 갱신합니다(입력 중인 칸을 건드리지 않음). */
 function updateFxDisplays(){
   const kv = $('#assKrw'), fb = $('#assFxBadge'), sb = $('#assKrwSub');
-  if (kv) kv.textContent = krwAmt(currentAsset());
+  if (kv) kv.textContent = krwAmt(availAsset());   /* 진행 중 증거금을 뺀 가용 자산 기준 */
   if (fb){ fb.textContent = fxBadgeTxt(); fb.className = fxBadgeCls(); }
   if (sb) sb.textContent = fxSubLine(realizedPnlUsd(), tradeLog.some(e => e.status === 'open') ? openPnlUsd() : NaN, totalCorrections());
 }
@@ -7095,7 +7107,11 @@ function startFxUpdates(){
 }
 
 /* ---------- 자산현황 (초기 금액 · 잔액 보정 · 출금 · 실현 손익) ----------
-   초기 금액(첫 시드) + 매매 실현 손익(USDT) + 잔액 보정 − 총 출금액 = 현재 자산
+   초기 금액(첫 시드) + 매매 실현 손익(USDT) + 잔액 보정 − 총 출금액 = 총 자산(= 실현 기준 현재 자산)
+   가용 자산 = 총 자산 − 진행 중(열린) 포지션에 투입한 증거금 합계   ← 이슈 #36
+   · 진행 중 포지션의 증거금은 «총 자산에는 그대로», «가용 자산에서만» 빠집니다. 청산(익절·손절·수동)하면
+     그 증거금은 가용으로 돌아오고, 부분 청산이면 남은 비중만큼만 계속 묶입니다.
+   · 증거금 비중(%) 슬라이더·권장 증거금·defaultMargin 은 모두 가용 자산 기준입니다.
    · 초기 금액/보정/출금 내역: localStorage 'maeyo.assetState.v1'
    · 실현 손익(USDT) = 각 기록의 투입 증거금 × 실현 ROE / 100
    · 잔액 보정(adjust): 바이낸스 앱에 찍힌 실제 자산과 맞추기 위해 넣은 차액입니다.
@@ -7166,9 +7182,26 @@ function openPnlUsd(){
   }, 0);
 }
 function currentAsset(){ return assetState.initial + realizedPnlUsd() - totalWithdrawals(); }
+/* 진행 중 포지션에 묶여 있는 증거금 합계 — 부분 청산한 기록은 줄어든 증거금(margin)만 남으므로
+   '지금 실제로 묶인 금액'이 그대로 나옵니다. */
+function tiedMarginUsd(){
+  return tradeLog.filter(e => e.status === 'open').reduce((a, e) => {
+    const m = marginOf(e);
+    return a + (isNum(m) ? m : 0);
+  }, 0);
+}
+function openCount(){ return tradeLog.filter(e => e.status === 'open').length; }
+/* 가용 자산 = 총 자산 − 묶인 증거금. 0 미만은 0으로 막고(음수 방어) 소수 둘째 자리에서 반올림합니다. */
+function availAsset(){
+  const cur = currentAsset();
+  if (!isNum(cur)) return NaN;
+  return Math.round(Math.max(0, cur - tiedMarginUsd()) * 100) / 100;
+}
+/* 기본 증거금도 가용 자산 기준 — 가용이 0이면 0(빈 칸)이고, 자산 데이터가 깨졌을 때만 옛 기본값을 씁니다. */
 function defaultMargin(){
-  const a = currentAsset();
-  return isNum(a) && a > 0 ? Math.round(a * 100) / 100 : ASSET_DEFAULT;
+  const a = availAsset();
+  if (isNum(a)) return Math.round(Math.max(0, a) * 100) / 100;
+  return ASSET_DEFAULT;
 }
 function usd2(v){ return (v >= 0 ? '+' : '') + (Math.round(v * 100) / 100).toFixed(2); }
 function setInitialAmount(v){
@@ -7183,19 +7216,20 @@ function setInitialAmount(v){
   toast('초기 금액 저장', n.toFixed(2) + ' USDT' + (Math.abs(adj) >= 0.005 ? ' + 보정 ' + usd2(adj) : '') +
     ' 기준으로 자산현황을 다시 계산했습니다.');
 }
-/* ---------- 잔액 맞추기 (바이낸스 실제 현재 자산으로) ----------
-   입력한 금액과 앱의 현재 자산 차이만큼을 '보정'으로 남기고 initial을 같은 만큼 옮깁니다.
-   → 현재 자산 = 입력값, 실현 손익·출금·매매기록은 그대로.
+/* ---------- 잔액 맞추기 (바이낸스 실제 «가용» 잔액으로) ----------
+   입력한 금액과 앱의 가용 자산(총 자산 − 진행 중 증거금) 차이만큼을 '보정'으로 남기고 initial을 같은 만큼 옮깁니다.
+   → 가용 자산 = 입력값, 실현 손익·출금·매매기록은 그대로.
+   · 진행 중 포지션이 있으면 바이낸스 앱의 «사용 가능(avail.)» 잔액, 없으면 «지갑 잔액»과 같은 숫자입니다.
    · initial이 함께 움직이므로 새로고침·구글 시트 왕복 뒤에도 맞춘 금액이 유지됩니다.
    · 시트의 '초기 금액' 칸에는 보정이 반영된 기준값이 올라갑니다(시트 서버 코드 수정 불필요). */
 function fixCurrentAsset(inp){
   const raw = (inp && inp.value !== undefined) ? inp.value : inp;
   const target = parseFloat(raw);
-  if (!isNum(target) || target < 0){ toast('현재 자산 확인', '0 이상의 USDT 금액을 입력하세요.'); return; }
-  const before = currentAsset();
+  if (!isNum(target) || target < 0){ toast('가용 자산 확인', '0 이상의 USDT 금액을 입력하세요.'); return; }
+  const before = availAsset();          /* 화면에 보이는 숫자(가용 자산)를 기준으로 차액을 냅니다 */
   const delta = Math.round((target - before) * 100) / 100;
   if (!isNum(delta) || Math.abs(delta) < 0.005){
-    toast('이미 맞습니다', '현재 자산 ' + before.toFixed(2) + ' USDT와 같은 금액입니다.');
+    toast('이미 맞습니다', '가용 자산 ' + before.toFixed(2) + ' USDT와 같은 금액입니다.');
     return;
   }
   assetState.initial = Math.round((assetState.initial + delta) * 100) / 100;
@@ -7205,8 +7239,8 @@ function fixCurrentAsset(inp){
   saveAssetState();
   renderJournal();
   refreshAutoMargin();
-  toast('잔액 맞춤', before.toFixed(2) + ' → ' + target.toFixed(2) + ' USDT · 보정 ' + usd2(delta) +
-    ' (실현 손익·출금은 그대로, 현재 자산 계산만 맞췄습니다)');
+  toast('잔액 맞춤', '가용 ' + before.toFixed(2) + ' → ' + target.toFixed(2) + ' USDT · 보정 ' + usd2(delta) +
+    ' (실현 손익·출금은 그대로, 가용 자산 계산만 맞췄습니다' + (tiedMarginUsd() > 0 ? ' · 묶인 증거금 ' + tiedMarginUsd().toFixed(2) + ' U는 그대로' : '') + ')');
 }
 function delCorrection(id){
   const list = Array.isArray(assetState.corr) ? assetState.corr : [];
@@ -7219,7 +7253,7 @@ function delCorrection(id){
   saveAssetState();
   renderJournal();
   refreshAutoMargin();
-  toast('보정 삭제', '잔액 보정 ' + usd2(+c.delta) + ' USDT를 지우고 현재 자산을 다시 계산했습니다.');
+  toast('보정 삭제', '잔액 보정 ' + usd2(+c.delta) + ' USDT를 지우고 가용 자산을 다시 계산했습니다.');
 }
 function addWithdrawal(inp, memoEl){
   const n = parseFloat(inp && inp.value);
@@ -7248,6 +7282,8 @@ function renderAssetCard(){
   const wd = totalWithdrawals(), real = realizedPnlUsd();
   const adj = totalCorrections(), base = baseAsset();
   const cur = currentAsset(), hasOpen = tradeLog.some(e => e.status === 'open'), op = hasOpen ? openPnlUsd() : NaN;
+  const tied = tiedMarginUsd(), avail = availAsset(), nOpen = openCount();
+  const availTxt = isNum(avail) ? avail : cur;
   const cls = v => !isNum(v) ? '' : v > 0 ? 'up' : v < 0 ? 'down' : '';
   const ws = assetState.withdrawals.slice().sort((a, b) => b.at - a.at);
   const cs = (Array.isArray(assetState.corr) ? assetState.corr : []).slice().sort((a, b) => b.at - a.at);
@@ -7257,13 +7293,20 @@ function renderAssetCard(){
     '<div class="ass-eq">초기 <b class="num">' + base.toFixed(2) + '</b> + 실현 손익 <b class="num ' + cls(real) + '">' + usd2(real) + '</b>' +
       (Math.abs(adj) >= 0.005 ? ' ' + (adj > 0 ? '+' : '−') + ' 보정 <b class="num ' + cls(adj) + '">' + Math.abs(adj).toFixed(2) + '</b>' : '') +
       ' − 총 출금 <b class="num">' + wd.toFixed(2) + '</b> =</div>' +
-    '<div class="ass-main"><span class="ass-l">현재 자산</span><span class="ass-v num">' + cur.toFixed(2) + '</span><span class="ass-u">USDT</span>' +
+    '<div class="ass-main"><span class="ass-l">' + (tied > 0 ? '가용 자산' : '현재 자산') + '</span><span class="ass-v num">' + availTxt.toFixed(2) + '</span><span class="ass-u">USDT</span>' +
       (hasOpen ? '<span class="ass-open ' + cls(op) + '">미실현 참고 ' + usd2(op) + '</span>' : '') + '</div>' +
-    '<div class="ass-krw"><span class="ass-krw-l">원화 환산</span><b class="ass-krw-v num" id="assKrw">' + krwAmt(cur) + '</b>' +
+    '<div class="ass-split">' +
+      '<span class="ass-si"><span>총 자산</span><b>' + cur.toFixed(2) + '</b></span>' +
+      (tied > 0
+        ? '<span class="ass-op">−</span><span class="ass-si"><span>묶인 증거금</span><b class="tied">' + tied.toFixed(2) + '</b><small>진행 ' + nOpen + '건</small></span>' +
+          '<span class="ass-op">=</span><span class="ass-si avail"><span>가용</span><b>' + availTxt.toFixed(2) + '</b></span>'
+        : '<span class="ass-none">진행 중 포지션 없음 — 전액 가용</span>') +
+    '</div>' +
+    '<div class="ass-krw"><span class="ass-krw-l">원화 환산</span><b class="ass-krw-v num" id="assKrw">' + krwAmt(availTxt) + '</b>' +
       '<span class="' + fxBadgeCls() + '" id="assFxBadge">' + fxBadgeTxt() + '</span></div>' +
     '<div class="ass-krw-sub" id="assKrwSub">' + fxSubLine(real, hasOpen ? op : NaN, adj) + '</div>' +
     '<div class="ass-row">' +
-      '<div class="ass-f"><label>잔액 맞추기</label><input class="ass-inp" id="assFix" type="number" inputmode="decimal" step="any" min="0" value="' + cur.toFixed(2) + '"><span class="ass-u">USDT</span></div>' +
+      '<div class="ass-f"><label>가용 잔액 맞추기</label><input class="ass-inp" id="assFix" type="number" inputmode="decimal" step="any" min="0" value="' + availTxt.toFixed(2) + '"><span class="ass-u">USDT</span></div>' +
       '<button class="ass-btn fix" id="assFixGo" type="button">맞추기</button>' +
     '</div>' +
     '<div class="ass-row">' +
@@ -7282,7 +7325,7 @@ function renderAssetCard(){
       ws.map(w => '<div class="ass-wd-i"><span class="ass-wd-t">' + kst(w.at, true) + ' · <span>' + escHtml(w.memo || '메모 없음') + '</span></span>' +
         '<span class="ass-wd-n">-' + (+w.usd).toFixed(2) + '</span>' +
         '<button class="j-mini warn" data-wdel="' + w.id + '" type="button">삭제</button></div>').join('') + '</div>' : '') +
-    '<div class="ass-note">현재 자산이 바이낸스 앱과 다르면 <b>잔액 맞추기</b>에 실제 자산을 넣고 [맞추기]를 누르세요 — 차액을 <b>보정</b>으로 남기고 현재 자산만 맞춥니다(실현 손익·출금 기록은 그대로). 초기 금액·보정·출금 내역은 ' + (syncEnabled() ? '구글 시트와 함께 저장됩니다.' : '이 기기에만 저장됩니다.') + ' 실현 손익은 기록마다 입력한 <b>투입 증거금 × 실현 ROE</b>에서 <b>왕복 수수료</b>를 뺀 순손익으로 계산하며, 진행 중 포지션의 미실현 손익은 현재가 기준 참고값(예상 수수료 차감)입니다.</div>';
+    '<div class="ass-note">현재 자산이 바이낸스 앱과 다르면 <b>가용 잔액 맞추기</b>에 실제 가용(사용 가능) 잔액을 넣고 [맞추기]를 누르세요 — 차액을 <b>보정</b>으로 남기고 가용 잔액만 맞춥니다(실현 손익·출금 기록은 그대로). <b>총 자산</b>은 초기 금액 + 실현 손익 − 출금이고, 진행 중 포지션에 투입한 <b>증거금</b>은 총 자산에는 그대로 있는 대신 <b>가용 자산에서만</b> 빠집니다 — 익절·손절·수동 청산(부분 청산은 남은 비중만큼 유지)하면 다시 가용으로 돌아오고 실현 손익도 함께 반영됩니다. 증거금 비중(%)·권장 증거금도 가용 자산 기준입니다. 초기 금액·보정·출금 내역은 ' + (syncEnabled() ? '구글 시트와 함께 저장됩니다.' : '이 기기에만 저장됩니다.') + ' 실현 손익은 기록마다 입력한 <b>투입 증거금 × 실현 ROE</b>에서 <b>왕복 수수료</b>를 뺀 순손익으로 계산하며, 진행 중 포지션의 미실현 손익은 현재가 기준 참고값(예상 수수료 차감)입니다.</div>';
   const initEl = $('#assInit'), saveEl = $('#assSave'), wdEl = $('#assWd'), wmEl = $('#assWdMemo'), addEl = $('#assWdAdd');
   const fixEl = $('#assFix'), fixGo = $('#assFixGo');
   if (saveEl) saveEl.addEventListener('click', () => setInitialAmount(initEl && initEl.value));
@@ -8174,6 +8217,11 @@ function doOpenPosition(plan, memo, snap, margin, atArg){
   const side = plan.side === 'long' ? 'long' : 'short';
   const mg = isNum(margin) && margin > 0 ? margin
     : (isNum(plan.margin) && plan.margin > 0 ? plan.margin : defaultMargin());
+  /* 가용 자산이 0이면 기본 증거금도 0 — 0으로 기록하면 자산현황·손익이 비므로 막고 직접 입력을 안내합니다 */
+  if (!isNum(mg) || mg <= 0){
+    toast('투입 증거금 확인', '가용 자산이 없거나 증거금이 0입니다 — 진입 시트에서 투입 증거금(USDT)을 직접 넣어 주세요.');
+    return;
+  }
   /* 진입 근거 스냅샷의 손익비 계산기 값은 «실제로 넣은 증거금» 기준으로 다시 채움니다 */
   const sn = snap || entrySnapshot(plan);
   if (sn && sn.rr) sn.rr = rrEntrySnapshot(plan, mg);   /* lev·수수료 모드도 함께 확정 */
