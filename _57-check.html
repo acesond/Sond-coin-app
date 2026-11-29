@@ -23,7 +23,7 @@
   <button data-act="zoomIn">②휠 확대</button>
   <button data-act="pinchOut">핀치 확대</button>
   <button data-act="panBack">③과거로 끌기</button>
-  <button data-act="loadOld">④과거 로드(4초 지연)</button>
+  <button data-act="loadOld">④과거 로드(20초 지연)</button>
   <button data-act="latest">⑤최신 복귀</button>
   <button data-act="wait">⏱ 20초 대기</button>
   <button data-act="status">상태</button>
@@ -106,7 +106,7 @@ function loadOld(){
   if (!w.__patched){
     const orig = w.fetchCandles;
     w.fetchCandles = (inst, bar, limit, endTime) =>
-      new Promise(res => setTimeout(() => res(orig(inst, bar, limit, endTime)), 4000));
+      new Promise(res => setTimeout(() => res(orig(inst, bar, limit, endTime)), 20000));
     w.__patched = true;
   }
   const a = drag(900, false), b = drag(900, false);
