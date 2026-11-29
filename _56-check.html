@@ -24,7 +24,7 @@
 <div class="row">
   <div class="col">
     <h2>모바일 390px</h2>
-    <iframe id="f390" src="./index.html" width="390" height="600"></iframe>
+    <iframe id="f390" src="./index.html?v=56" width="390" height="600"></iframe>
     <div class="btns" data-frame="f390">
       <button data-act="up">위로 90px (확대)</button>
       <button data-act="down">아래로 90px (축소)</button>
@@ -35,7 +35,7 @@
   </div>
   <div class="col">
     <h2>데스크톱 900px</h2>
-    <iframe id="f900" src="./index.html" width="880" height="600"></iframe>
+    <iframe id="f900" src="./index.html?v=56" width="880" height="600"></iframe>
     <div class="btns" data-frame="f900">
       <button data-act="up">위로 90px (확대)</button>
       <button data-act="down">아래로 90px (축소)</button>
@@ -52,7 +52,7 @@ function toChart(fid){
   const w = win(fid), d = w.document, c = d.getElementById('chart');
   if (!c) return false;
   const top = c.getBoundingClientRect().top + w.scrollY;
-  w.scrollTo(0, Math.max(0, top - 30));
+  w.scrollTo(0, Math.max(0, top - 108));
   return true;
 }
 function axisPoint(c){
@@ -111,6 +111,15 @@ document.querySelectorAll('.btns').forEach(function(box){
     });
   });
 });
+/* ?play=1 — 캡처용 자동 타임라인 (0s 자동 → 2.5s 390 확대 → 6s 390 더블탭 → 8.5s 900 확대 → 12s 900 더블탭) */
+function play(){
+  out('f390', status('f390')); out('f900', status('f900'));
+  setTimeout(function(){ drag('f390', -90); }, 2500);
+  setTimeout(function(){ dbltap('f390'); }, 6000);
+  setTimeout(function(){ drag('f900', -90); }, 8500);
+  setTimeout(function(){ dbltap('f900'); }, 12000);
+}
+if (location.search.indexOf('play=1') >= 0) setTimeout(play, 2600);
 /* 두 iframe 모두 차트 위치로 미리 스크롤해 둡니다 */
 ['f390','f900'].forEach(function(fid){
   const f = document.getElementById(fid);

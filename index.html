@@ -6167,8 +6167,10 @@ function applyYScaleUi(){
   if (!on){ b.title = '세로 가격 범위를 자동으로'; return; }
   const g = chart.geo;
   const sc = g && isNum(g.yScale) && g.yScale > 0 ? g.yScale : null;
-  const txt = '세로 ' + (sc == null ? '수동' : sc >= 1 ? '확대 ×' + sc.toFixed(1) : '축소 ×' + sc.toFixed(1)) +
-              ' — 눌러서 자동 범위로';
+  /* yScale = (수동 폭 / 자동 폭) — 1보다 작으면 좁힌 것(확대), 크면 넓힌 것(축소) */
+  const txt = '세로 ' + (sc == null ? '수동'
+    : sc < 1 ? '확대 ×' + (1 / sc).toFixed(1)
+    : sc > 1 ? '축소 ×' + sc.toFixed(1) : '수동') + ' — 눌러서 자동 범위로';
   b.title = txt; b.setAttribute('aria-label', txt);
 }
 /* 자동 스케일 복귀 — 더블클릭(데스크톱)·더블탭(모바일)·`자동` 버튼 */
