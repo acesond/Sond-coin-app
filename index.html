@@ -216,9 +216,23 @@ body{
 /* ---------- chart ---------- */
 .chart-card{padding:11px 10px 9px; background:linear-gradient(180deg,#0f1725,#0b131e)}
 .card-head{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px}
-.tabs{display:flex; gap:3px; background:#0a1220; border:1px solid var(--line); border-radius:11px; padding:3px}
-.tab{border:0; background:transparent; color:var(--dim2); font-size:12px; font-weight:700; padding:6px 11px; border-radius:8px; cursor:pointer; font-family:inherit; transition:.13s}
+.tabs{display:flex; gap:3px; flex-wrap:wrap; flex:1 1 auto; min-width:0; background:#0a1220; border:1px solid var(--line); border-radius:11px; padding:3px}
+.tab{border:0; background:transparent; color:var(--dim2); font-size:12px; font-weight:700; padding:6px 9px; border-radius:8px; cursor:pointer; font-family:inherit; transition:.13s; white-space:nowrap}
 .tab.on{background:#1d2c45; color:#fff; box-shadow:0 2px 8px -4px #000}
+/* 표시할 봉 편집 — 타임프레임 줄 오른쪽 끝 ⚙️ (이슈 #55) */
+.bar-head{display:flex; align-items:center; gap:5px; flex:1 1 auto; min-width:0}
+button.bar-edit{flex:0 0 auto; background:#101a29; border:1px solid var(--line); color:var(--dim2); font-size:13px}
+button.bar-edit.on{background:#1d2c45; color:#fff; border-color:rgba(91,140,255,.5)}
+.bar-pick{margin:6px 2px 2px; padding:9px 10px 10px; border:1px solid var(--line); border-radius:11px; background:#0a1220}
+.bp-head{display:flex; align-items:baseline; gap:7px; font-size:10.5px; font-weight:800; color:#cdd9ea; letter-spacing:-.1px}
+.bp-head small{font-size:9.5px; font-weight:600; color:var(--dim2)}
+.bp-list{display:flex; flex-wrap:wrap; gap:5px; margin-top:7px}
+.bp-row{display:inline-flex; align-items:center; gap:5px; padding:5px 8px; border-radius:8px; border:1px solid var(--line); background:#0d1523; font-size:11.5px; font-weight:700; color:var(--dim2); cursor:pointer}
+.bp-row.on{color:#eaf1fa; border-color:rgba(91,140,255,.45); background:#16233a}
+.bp-row.lock{opacity:.62; cursor:default}
+.bp-row input{width:13px; height:13px; margin:0; accent-color:#5b8cff; cursor:inherit}
+.bp-note{margin-top:7px; font-size:9.5px; line-height:1.5; color:var(--dim2)}
+.bp-note b{color:#c8d6e8; font-weight:700}
 .chart-actions{display:flex; gap:4px}
 .mini{width:29px;height:29px;border-radius:9px; background:#101a29; border:1px solid var(--line); color:var(--dim); font-size:15px; font-weight:700; cursor:pointer; display:grid;place-items:center; font-family:inherit; line-height:1}
 .mini:active{background:#1a2740}
@@ -1293,11 +1307,19 @@ section{scroll-margin-top:calc(var(--hdrH) + 20px)}
     <div class="sec-title"><h2><i></i>차트 · 거래량 · RSI(14)</h2><span class="hint">탭해서 캔들 값 보기</span></div>
     <div class="card chart-card">
       <div class="card-head">
-        <div class="tabs" id="barTabs"></div>
+        <div class="bar-head">
+          <div class="tabs" id="barTabs"></div>
+          <button class="mini bar-edit" id="barEditBtn" type="button" aria-label="표시할 봉 고르기" aria-expanded="false" title="표시할 봉 고르기 — 체크한 봉만 차트에 나옵니다">⚙️</button>
+        </div>
         <div class="chart-actions">
           <button class="mini" id="zoomOut" aria-label="축소">−</button>
           <button class="mini" id="zoomIn" aria-label="확대">+</button>
         </div>
+      </div>
+      <div class="bar-pick" id="barPick" hidden>
+        <div class="bp-head">표시할 봉<small>차트에 그릴 봉만 켭니다 · 최소 1개</small></div>
+        <div class="bp-list" id="barPickList"></div>
+        <div class="bp-note">주봉(1W)은 <b>월요일 00:00 UTC</b>(한국 시간 월요일 09:00)에 시작합니다. 판정 카드의 기준 봉(1D·4H·1H)은 표시 봉과 상관없이 고정입니다.</div>
       </div>
       <div class="chart-legend" id="chartLegend"></div>
       <div class="chart-wrap"><canvas id="chart"></canvas></div>
@@ -1637,13 +1659,69 @@ const SYMBOLS = [
   { id:'DOGEUSDT',  code:'DOGE',  name:'도지코인',      dp:5, rank:6,  vol:'3.8억$' }
 ];
 const BARS = [
-  { k:'15m',  label:'15분', dp:'15m' },
+  { k:'5m',   label:'5분',   dp:'5m' },
+  { k:'30m',  label:'30분',  dp:'30m' },
+  { k:'15m',  label:'15분',  dp:'15m' },
   { k:'1H',   label:'1시간', dp:'1H' },
   { k:'4H',   label:'4시간', dp:'4H' },
-  { k:'1Dutc',label:'일봉',  dp:'1D' }
+  { k:'1Dutc',label:'일봉',  dp:'1D' },
+  { k:'1W',   label:'주봉',  dp:'1W' }
 ];
 const MTF = ['1Dutc','4H','1H'];
 const MTF_LABEL = { '1Dutc':'1D', '4H':'4H', '1H':'1H' };
+
+/* ------------------- 표시할 봉 선택 — 순수 함수 (2026-11-30 · 이슈 #55) -------------------
+   사용자가 «보여줄 봉»만 골라 켜고 끕니다. 여기서 정하는 것은 차트에 그리는 봉 하나뿐이고,
+   판정 봉(MTF = 1D·4H·1H)은 표시 봉과 무관하게 고정입니다 — 판정 로직은 이 블록을 읽지 않습니다.
+   아래 함수들은 화면·저장과 분리된 순수 함수라 scripts/test-bar-selector.py 가 직접 호출합니다. */
+const BAR_SEL_KEY = 'maeyo.barsel.v1';                 /* { bar:'1H', hidden:['5m',...] } */
+const BAR_KEYS = BARS.map(b => b.k);
+/* x축 시간 표기 규칙 — time(시:분) · date(월/일 시:분) · week(월/일) */
+const BAR_AXIS = { '5m':'time', '30m':'time', '15m':'time', '1H':'time', '4H':'date', '1Dutc':'date', '1W':'week' };
+/* 칩을 처음 눌렀을 때 보여줄 봉 수 — 분봉은 더 촘촘히 */
+const BAR_ZOOM = { '5m':100, '30m':100, '15m':100 };
+function barKeyOf(k){ return BAR_KEYS.indexOf(k) >= 0 ? k : ''; }
+function barAxisMode(bar){ return BAR_AXIS[bar] || 'date'; }
+function defaultZoomFor(bar){ return BAR_ZOOM[bar] || 90; }
+/* 숨김 목록은 배열(['5m'])·객체({ '5m':true }) 둘 다 받습니다 */
+function barHidden(hiddenSet, key){
+  if (!hiddenSet) return false;
+  if (Array.isArray(hiddenSet)) return hiddenSet.indexOf(key) >= 0;
+  return hiddenSet[key] === true;
+}
+/* 보여줄 봉 목록 — BARS 순서 그대로. 전부 꺼져 있으면 첫 봉 하나는 남깁니다(최소 1개) */
+function visibleBars(allBars, hiddenSet){
+  const all = allBars || [];
+  const list = all.filter(b => !barHidden(hiddenSet, b && b.k));
+  return list.length ? list : all.slice(0, 1);
+}
+/* 실제로 그릴 봉 — 지금 봉이 보이면 그대로, 숨겨졌으면 보이는 첫 봉 */
+function barIdOf(b){ return typeof b === 'string' ? b : ((b && b.k) || ''); }
+function resolveBar(current, visible){
+  const list = (visible || []).map(barIdOf).filter(Boolean);
+  if (!list.length) return barIdOf(current);
+  const cur = barIdOf(current);
+  return list.indexOf(cur) >= 0 ? cur : list[0];
+}
+/* 체크 하나 바꾸기 — 원본을 건드리지 않고 새 숨김 목록(BARS 순서)을 돌려줍니다.
+   마지막으로 남은 봉은 끄지 않습니다(그대로 돌려줌). */
+function setBarVisible(hiddenSet, key, on){
+  const cur = BAR_KEYS.filter(k => barHidden(hiddenSet, k));
+  if (BAR_KEYS.indexOf(key) < 0) return cur;
+  const onNow = cur.indexOf(key) < 0;
+  if (!on && onNow && BAR_KEYS.length - cur.length <= 1) return cur;
+  const next = cur.filter(k => k !== key);
+  if (!on) next.push(key);
+  return BAR_KEYS.filter(k => next.indexOf(k) >= 0);
+}
+/* 저장값 → { hidden, bar }. 없거나 깨졌으면 전부 표시 + 1시간 */
+function barSelFrom(saved){
+  const s = (saved && typeof saved === 'object') ? saved : {};
+  let hidden = BAR_KEYS.filter(k => barHidden(s.hidden, k));
+  if (hidden.length >= BAR_KEYS.length) hidden = [BAR_KEYS[0]];   /* 전부 꺼진 저장값은 첫 봉만 */
+  const vis = visibleBars(BARS, hidden);
+  return { hidden: hidden, bar: resolveBar(barKeyOf(s.bar) || '1H', vis) };
+}
 
 /* 가설선 — 2026-11-29 10:00 KST 바이낸스 선물 1D/4H/1H 실측 기준 (HYP_VERSION 2026-11-29-1000)
    11/28 10:00 세트 이후 24시간은 6종목 모두 11/28 11:00 반등 고점(BTC 60,243.1 · ETH 1,672.2 · SOL 72.25 · XRP 0.9552 · BNB 557.50 · DOGE 0.05809)을
@@ -1854,6 +1932,8 @@ const state = {
   loading: false,
   error: '',
   zoom: 90,
+  /* 표시할 봉 — 숨긴 봉 키 목록. 판정 봉(MTF)과 분리, 저장값은 init 에서 복원 (이슈 #55) */
+  barsHidden: [],
   /* 차트 오버레이는 기본값 off — 사용자가 토글 칩을 누를 때만 그립니다(이슈 #52) */
   showLines: false,
   fibOn: false,
@@ -1945,13 +2025,17 @@ function fmtVol(v){
 }
 function kst(ts, withDate){
   const d = new Date(ts);
-  const opt = withDate
+  const mode = withDate === 'week' ? 'week' : (withDate ? 'date' : 'time');
+  const opt = mode === 'date'
     ? { timeZone:'Asia/Seoul', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }
+    : mode === 'week'
+    ? { timeZone:'Asia/Seoul', month:'2-digit', day:'2-digit' }
     : { timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hour12:false };
   const parts = new Intl.DateTimeFormat('ko-KR', opt).formatToParts(d);
   const g = t => (parts.find(p => p.type === t) || {}).value || '';
-  return withDate ? (g('month') + '/' + g('day') + ' ' + g('hour') + ':' + g('minute'))
-                  : (g('hour') + ':' + g('minute'));
+  if (mode === 'date') return g('month') + '/' + g('day') + ' ' + g('hour') + ':' + g('minute');
+  if (mode === 'week') return g('month') + '/' + g('day');
+  return g('hour') + ':' + g('minute');
 }
 /* 진입 시간 입력 <input type="datetime-local"> — 브라우저 시간대와 상관없이 항상 KST 벽시계로 읽고 씁니다 */
 function kstInputValue(ts){
@@ -2051,7 +2135,7 @@ async function fetchTicker(inst){
 }
 /* 캔들 — /fapi/v1/klines. 배열 [openTime, 시, 고, 저, 종, 거래량, closeTime, 거래대금, ...]
    conf = 그 봉의 closeTime이 지났는지(마감 여부). 1Dutc는 바이낸스 1d(UTC 00:00 시작)입니다. */
-const BN_IV = { '15m':'15m', '1H':'1h', '4H':'4h', '1Dutc':'1d' };
+const BN_IV = { '5m':'5m', '30m':'30m', '15m':'15m', '1H':'1h', '4H':'4h', '1Dutc':'1d', '1W':'1w' };   /* 모르는 키는 아래에서 1h 로 떨어집니다(오타 방어) */
 async function fetchCandles(inst, bar, limit){
   const iv = BN_IV[bar] || '1h';
   const d = await apiGet('/fapi/v1/klines?symbol=' + encodeURIComponent(inst) + '&interval=' + iv + '&limit=' + Math.min(limit || 200, 500));
@@ -3489,17 +3573,74 @@ async function refreshAltStatus(force){
 }
 function renderTabs(){
   const el = $('#barTabs');
-  el.innerHTML = BARS.map(b =>
-    '<button class="tab' + (b.k === state.bar ? ' on' : '') + '" data-bar="' + b.k + '">' + b.label + '</button>').join('');
+  if (!el) return;
+  const vis = visibleBars(BARS, state.barsHidden);
+  el.innerHTML = vis.map(b =>
+    '<button class="tab' + (b.k === state.bar ? ' on' : '') + '" data-bar="' + b.k + '"' +
+    (b.k === '1W' ? ' title="주봉 — 월요일 00:00 UTC(한국 시간 월요일 09:00)에 시작합니다"' : '') +
+    '>' + b.label + '</button>').join('');
   $$('.tab', el).forEach(b => {
     b.addEventListener('click', async () => {
       if (b.dataset.bar === state.bar) return;
       state.bar = b.dataset.bar;
-      state.zoom = state.bar === '15m' ? 100 : 90;
+      state.zoom = defaultZoomFor(state.bar);
+      saveBarSel();
       renderTabs();
       await loadBar();
     });
   });
+  renderBarPick();
+}
+/* 표시 봉 선택 상태 저장 — 보이는 봉 목록 + 지금 보고 있는 봉 (새로고침·종목 전환 후 복원) */
+function saveBarSel(){
+  store(BAR_SEL_KEY, { bar: state.bar, hidden: (state.barsHidden || []).slice() });
+}
+/* 체크박스 패널 — 타임프레임 줄 오른쪽 ⚙️ 를 누르면 열립니다 */
+function renderBarPick(){
+  const el = $('#barPickList');
+  if (!el) return;
+  const onN = BARS.filter(b => !barHidden(state.barsHidden, b.k)).length;
+  el.innerHTML = BARS.map(b => {
+    const on = !barHidden(state.barsHidden, b.k);
+    const lock = on && onN <= 1;
+    return '<label class="bp-row' + (on ? ' on' : '') + (lock ? ' lock' : '') + '"' +
+             (b.k === '1W' ? ' title="주봉은 월요일 00:00 UTC(한국 시간 월 09:00)에 시작합니다"' : '') + '>' +
+             '<input type="checkbox" data-barpick="' + b.k + '"' + (on ? ' checked' : '') + (lock ? ' disabled' : '') + '>' +
+             '<span>' + b.label + '</span></label>';
+  }).join('');
+  $$('input[data-barpick]', el).forEach(inp => {
+    inp.addEventListener('change', () => applyBarVisible(inp.dataset.barpick, inp.checked));
+  });
+  const btn = $('#barEditBtn');
+  if (btn) btn.setAttribute('aria-label', '표시할 봉 고르기 — ' + onN + '/' + BARS.length + '개 표시 중');
+}
+function toggleBarPick(force){
+  const p = $('#barPick'), btn = $('#barEditBtn');
+  if (!p) return;
+  const open = force == null ? p.hasAttribute('hidden') : !!force;
+  if (open){ renderBarPick(); p.removeAttribute('hidden'); }
+  else p.setAttribute('hidden', '');
+  if (btn){ btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.classList.toggle('on', open); }
+}
+/* 체크 하나 바꿨을 때 — 최소 1개 유지, 보고 있던 봉을 끄면 남은 첫 봉으로 전환해 다시 받습니다.
+   오버레이를 켠 상태(state.channelOn 등)는 건드리지 않습니다. */
+function applyBarVisible(key, on){
+  const wasOn = !barHidden(state.barsHidden, key);
+  if (wasOn === !!on) { renderBarPick(); return; }
+  const before = state.bar;
+  const next = setBarVisible(state.barsHidden, key, on);
+  if (next.length === (state.barsHidden || []).length) { renderBarPick(); return; }   /* 마지막 하나는 끄지 않음 */
+  state.barsHidden = next;
+  state.bar = resolveBar(state.bar, visibleBars(BARS, next));
+  saveBarSel();
+  renderTabs();
+  if (state.bar !== before){
+    state.zoom = defaultZoomFor(state.bar);
+    loadBar();
+  } else {
+    renderLegend();
+    drawChart();
+  }
 }
 function renderLive(){
   const s = symOf(state.sym);
@@ -3586,7 +3727,9 @@ function renderLegend(){
     '<span class="lg">RSI <b class="num" style="color:' + rsiColor(rsi) + '">' + (rsi == null ? '—' : rsi.toFixed(1)) + '</b></span>' +
     '<span class="lg">거래량 <b class="num">' + (vol.mult == null ? '—' : vol.mult.toFixed(2) + '×') + '</b></span>' +
     (c.conf ? '' : '<span class="lg" style="color:var(--warn)">형성 중</span>') +
-    '<div class="legend-easy">봉 하나 = ' + ((BARS.find(b => b.k === state.bar) || {}).label || '') + ' 동안의 시·고·저·종가. 거래량 2.00× 이상은 20봉 평균의 두 배(힘 실린 봉), RSI 30 아래는 과매도 · 70 위는 과매수입니다.</div>';
+    '<div class="legend-easy">봉 하나 = ' + ((BARS.find(b => b.k === state.bar) || {}).label || '') + ' 동안의 시·고·저·종가.' +
+      (state.bar === '1W' ? ' <b>주봉은 월요일 00:00 UTC(한국 시간 월요일 09:00)에 시작합니다.</b>' : '') +
+      ' 거래량 2.00× 이상은 20봉 평균의 두 배(힘 실린 봉), RSI 30 아래는 과매도 · 70 위는 과매수입니다.</div>';
 }
 
 /* ------------------------- 진입 근거 3중 — 3단 시각 도표 ------------------------- */
@@ -6386,7 +6529,7 @@ function drawChart(){
 
   /* 시간축 */
   ctx.font = '9px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#55647a';
-  const withDate = state.bar === '1Dutc' || state.bar === '4H';
+  const withDate = (() => { const m = barAxisMode(state.bar); return m === 'time' ? false : (m === 'week' ? 'week' : true); })();
   const ticks = W < 380 ? 3 : 4;
   for (let k = 0; k < ticks; k++){
     const i = start + Math.round((k + 0.5) * (vis / ticks));
@@ -10228,6 +10371,8 @@ function bindMisc(){
     });
   }
   $('#mwToggle').addEventListener('click', () => toggleChartOverlay('monowave'));
+  const be = $('#barEditBtn');
+  if (be) be.addEventListener('click', () => toggleBarPick());
   const ab = $('#alertBtn');
   if (ab) ab.addEventListener('click', toggleAlerts);
   const abm = $('#alertBtnMini');
@@ -10347,6 +10492,11 @@ function init(){
   state.showMonowave = savedOverlays.monowave;
   state.showLines = savedOverlays.lines;
   applyChartOverlayUi();
+  /* 표시할 봉 — 저장값 복원(없으면 모두 표시 + 1시간). 판정 봉(MTF)은 건드리지 않습니다 */
+  const savedBarSel = barSelFrom(store(BAR_SEL_KEY));
+  state.barsHidden = savedBarSel.hidden;
+  state.bar = savedBarSel.bar;
+  state.zoom = defaultZoomFor(state.bar);
   state.alertOn = !!store(ALERT_ON_KEY);
   setAlertBtn();
   updateChartHint();
