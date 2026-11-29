@@ -3961,7 +3961,7 @@ function renderEvViz(a){
 
 /* ------------------------- 🤖 자동 1 진입근거 · 3중 점검 (3단 시각 도표) -------------------------
    수작업 «진입 근거 · 3중 점검» 도표와 같은 .evviz-card 3단 구조로 auto1Verdict()의 판정을 그립니다.
-   ① 자리 — 4H 진입가 ±1.0% 도달(현재가 위치)  ② 라인 — 진입가가 4H 핵심 레벨 ±1.2%  ③ 다이버전스 — 1H 다이버전스/확인봉
+   ① 자리 — 4H 진입가 ±1.0% 도달(현재가 위치)  ② 라인 — 진입가가 외부 4H 핵심 레벨 ±1.2%  ③ 다이버전스 — 1H 다이버전스/확인봉
    배지·설명은 판정 카드(#auto1Card)와 같은 v.checks 값을 그대로 쓰므로 항상 일치합니다. */
 function a1Candles(bar){ return (state.mtf && state.mtf[bar]) || []; }
 function a1StepBadge(v, i, ok){
@@ -4036,7 +4036,7 @@ function a1VizSpot(v){
   o.push('</svg>');
   return o.join('');
 }
-/* ② 라인 — 진입가 ±1.2% 안의 4H 핵심 레벨(모노웨이브 되돌림·4H 레그·스윙 라인) */
+/* ② 라인 — 진입가 ±1.2% 안의 «외부» 4H 핵심 레벨(4H 레그·스윙·가설선). 자체 모노웨이브 되돌림은 제외 */
 function a1VizLine(v){
   const H = 118;
   const all = a1Candles('4H');
@@ -4047,7 +4047,7 @@ function a1VizLine(v){
   const isS = v.side === 'short';
   const col = isS ? '#f43f5e' : '#22c55e';
   const soft = isS ? '#ffb3c0' : '#a7f3c4';
-  const ref = v.lineRef || v.extRef || v.ownRef || null;
+  const ref = v.lineRef || v.extRef || null;   /* 자체 모노웨이브 되돌림(ownRef)은 근거가 아니라 그리지 않습니다 (이슈 #37) */
   const p = ref && isNum(ref.p) ? ref.p : entry;
   const dPct = Math.abs((entry - p) / p * 100);
   const cs = all.slice(ok ? -22 : -14);
@@ -4061,7 +4061,7 @@ function a1VizLine(v){
   const Y = x => yTop + (rng[1] - x) / (rng[1] - rng[0]) * (yBot - yTop);
   const X = i => padL + (i + 0.5) * step;
   const bw = clamp(step * 0.56, 1.2, 5.4);
-  const o = [vizSvg(H, '자동 1 진입근거 ② 라인 — 4H 핵심 레벨 ±1.2%')];
+  const o = [vizSvg(H, '자동 1 진입근거 ② 라인 — 외부 4H 핵심 레벨 ±1.2%')];
   o.push('<rect x="' + padL + '" y="' + Math.min(Y(bT), Y(bB)).toFixed(1) + '" width="' + (VIZ_W - padL - 2) + '" height="' + Math.max(2.5, Math.abs(Y(bB) - Y(bT))).toFixed(1) + '" fill="rgba(91,140,255,.08)" stroke="rgba(91,140,255,.26)" stroke-width="0.6" stroke-dasharray="3 2"/>');
   o.push('<line x1="' + padL + '" y1="' + Y(p).toFixed(1) + '" x2="' + (VIZ_W - padR) + '" y2="' + Y(p).toFixed(1) + '" stroke="' + (ok ? col : 'rgba(245,158,11,.8)') + '" stroke-width="' + (ok ? 1.4 : 1) + '"' + (ok ? '' : ' stroke-dasharray="5 3"') + '/>');
   cs.forEach((c, i) => o.push(vizBar(c, X(i), bw, Y)));
@@ -4069,7 +4069,7 @@ function a1VizLine(v){
   o.push('<line x1="' + padL + '" y1="' + yp.toFixed(1) + '" x2="' + (VIZ_W - padR) + '" y2="' + yp.toFixed(1) + '" stroke="rgba(233,239,248,.45)" stroke-width="0.8" stroke-dasharray="2.4 2.6"/>');
   o.push('<circle cx="' + (VIZ_W - padR) + '" cy="' + yp.toFixed(1) + '" r="2.1" fill="' + (ok ? col : '#eef4fd') + '"/>');
   o.push(vizText(VIZ_W - padR + 4, yp + 3, fmtLv(price), { color:'#eef4fd', size:8.6, weight:700, mono:true }));
-  const refTxt = (ok ? '핵심 레벨 ' : (ref ? '가장 가까운 레벨 ' : '레벨 없음 ')) + vizLv(p) + (ref ? ' · ' + dPct.toFixed(2) + '%' : '');
+  const refTxt = (ok ? '핵심 레벨 ' : (ref ? '가장 가까운 외부 레벨 ' : '외부 4H 레벨 없음 ')) + vizLv(p) + (ref ? ' · ' + dPct.toFixed(2) + '%' : '');
   o.push(vizText(padL + 2, Y(p) - 3.4, refTxt, { color:ok ? soft : '#fcd34d', size:8 }));
   if (v.weak) o.push(vizText(padL + 2, yTop + 7, '78.6% 초과 — 근거로 세지 않음', { color:'#fcd34d', size:7.2 }));
   o.push('</svg>');
@@ -4167,7 +4167,7 @@ function renderEvA1(v){
   const steps = ['①', '②', '③'];
   const titles = [
     ['자리 · 4H 진입가', '현재가가 진입가 ±1.0% 안인지'],
-    ['라인 · 4H 핵심 레벨', '진입가가 레벨 ±1.2%에 닿는지'],
+    ['라인 · 외부 4H 핵심 레벨', '진입가가 외부 4H 레벨 ±1.2%에 닿는지'],
     ['다이버전스 · 1H 확인봉', '1H RSI 다이버전스·확인봉']
   ];
   const panels = [a1VizSpot(v), a1VizLine(v), a1VizDiv(v)];
@@ -4178,8 +4178,9 @@ function renderEvA1(v){
   else needs = [
     '4H 진입가 ' + fmtPx(h.entry) + '까지 ' + (isNum(v.absGap) ? v.absGap.toFixed(2) : '1') + '% — ±1.0% 안에 들어와야 ① 성립',
     v.weak ? '되돌림 78.6%를 넘어선 자리 — 재개 근거 약해 라인으로 세지 않음'
-           : '진입가가 4H 핵심 레벨(모노웨이브·레그 0.5/0.618/0.786·스윙선)에 ±1.2%로 닿아야 ② 성립',
-    (v.side === 'short' ? '고점은 더 높게 · RSI는 더 낮게(베어리시)' : '저점은 더 낮게 · RSI는 더 높게(불리시)') + ' 또는 직전 1H 확정봉의 꼬리·방향 확인이 필요'
+           : '진입가가 외부 4H 핵심 레벨(레그 0.5/0.618/0.786·스윙·가설선)에 ±1.2%로 닿아야 ② 성립 — 자체 모노웨이브 되돌림은 세지 않음',
+    (v.side === 'short' ? '고점은 더 높게 · RSI는 더 낮게(베어리시)' : '저점은 더 낮게 · RSI는 더 높게(불리시)') +
+      ' 또는 직전 1H 확정봉이 방향과 맞아야 함(' + (v.side === 'short' ? '음봉·확실한 윗꼬리' : '양봉·확실한 아래꼬리') + ' — 반대 꼬리봉 제외)'
   ];
   viz.innerHTML = panels.map((svg, i) => {
     const ok = !!(v.checks[i] && v.checks[i].ok);
@@ -4837,14 +4838,37 @@ function autoHypotheses(c){
 /* ------------------------- 자동 1 판정 — 수작업 판정 카드와 같은 3중 점검 -------------------------
    자동 1(4H 모노웨이브 «추세 재개» 후보)을 화면에서 바로 판정하는 참고 카드입니다.
    · 자리      — 현재가가 자동 1 진입가 ±1.0% 안 (수작업 가설 ZONE_MATCH_TOL과 같은 기준)
-   · 라인      — 그 진입가가 4H 핵심 레벨(현재 4H 레그 0.5·0.618·0.786, 4H 스윙·가설선,
-                  모노웨이브 되돌림)에 ±1.2%로 맞닿아 있는지. 78.6%를 넘어선 약한 자리는 근거로 세지 않습니다.
-   · 다이버전스 — 1H RSI 다이버전스(롱=상승·숏=하락) 또는 직전 1H 확정봉의 확인(꼬리·방향봉)
+   · 라인      — 그 진입가가 «외부» 4H 핵심 레벨(현재 4H 레그 0.5·0.618·0.786, 4H 스윙·가설선,
+                  모노웨이브 끝·시작)에 ±1.2%로 맞닿아 있는지. 진입가를 만든 자동 1 자신의 모노웨이브
+                  되돌림(ownRef)은 근거에서 빼고, 78.6%를 넘어선 약한 자리도 세지 않습니다. (이슈 #37)
+   · 다이버전스 — 1H RSI 다이버전스(롱=상승·숏=하락) 또는 직전 1H 확정봉의 방향 일치 확인
+                  (롱=양봉·확실한 아래꼬리 / 숏=음봉·확실한 윗꼬리 — 반대 방향 꼬리봉은 제외)
    안전장치 — 파동 무효(되돌림 100%)·손절선 이탈·1차 목표 경과는 타점이 아니라 무효/만료,
               3/3이어도 진입 구간(±1.0%) 밖이면 «대기», 현재가 기준 2차 손익비가 3:1 미만이면 «손익비 미달».
    메인 판정(#verdictCard)·ntfy 알림·시트 기록은 수작업 가설 기준 그대로이고 이 카드는 화면 참고용입니다. */
 const AUTO1_TOL = 1.0;        /* 진입 구간 ±1.0% — 수작업 가설과 같은 기준 */
 const AUTO1_LINE_TOL = 1.2;   /* 라인 일치 ±1.2% */
+/* 확인봉 방향 일치 — ③ 다이버전스의 «직전 1H 확정봉» 판정 (이슈 #37)
+   롱 : 양봉이거나 «확실한 아래꼬리». 윗꼬리 음봉(음봉 + 긴 윗꼬리)은 확인으로 세지 않습니다.
+   숏 : 음봉이거나 «확실한 윗꼬리». 아래꼬리 양봉(양봉 + 긴 아래꼬리)은 확인으로 세지 않습니다.
+   «확실한 꼬리» = candleShape()의 wickOk(꼬리 ≥ 몸통, 꼬리 ≥ 범위의 15%)를 통과하고,
+                   반대편 꼬리보다 짧지 않은 꼬리. 양쪽 꼬리가 다 긴 애매한 봉은 방향이 서지 않아 제외합니다.
+   확인봉은 «직전» 확정봉만 봅니다(entryTiming()의 1H 확인봉 판정과 같은 봉). */
+function auto1ConfirmCandle(shp, side){
+  if (!shp) return false;
+  if (side === 'long'){
+    if (shp.bull) return true;                              /* 양봉 */
+    if (!shp.longLower) return false;                       /* 확실한 아래꼬리가 필요 */
+    if (shp.bear && shp.longUpper) return false;             /* 윗꼬리 음봉 — 롱 확인 아님 */
+    if (shp.upper > shp.lower) return false;                 /* 위꼬리가 더 길면 확실한 아래꼬리 아님 */
+    return true;
+  }
+  if (shp.bear) return true;                                 /* 음봉 */
+  if (!shp.longUpper) return false;                          /* 확실한 윗꼬리가 필요 */
+  if (shp.bull && shp.longLower) return false;                /* 아래꼬리 양봉 — 숏 확인 아님 */
+  if (shp.lower > shp.upper) return false;                    /* 아래꼬리가 더 길면 확실한 윗꼬리 아님 */
+  return true;
+}
 function auto1LineRefs(auto, a, c){
   const out = [];
   const m1 = auto ? auto.m1 : null;
@@ -4859,7 +4883,7 @@ function auto1LineRefs(auto, a, c){
     levelsFor().forEach(l => {
       if (isNum(l.p)) out.push({ p:l.p, label:String(l.label || (l.side === 'short' ? '4H 저항선' : '4H 지지선')).split(' · ')[0] });
     });
-  } catch (e) { /* 라인 목록을 못 만들어도 자체 되돌림 근거로 판정합니다 */ }
+  } catch (e) { /* 라인 목록을 못 만들어도 나머지 근거로 판정합니다 */ }
   return out;
 }
 function auto1Verdict(c, a){
@@ -4896,15 +4920,16 @@ function auto1Verdict(c, a){
   const nearest = list => list.filter(x => isNum(x.p) && x.p > 0).sort((x, y) => dist(x) - dist(y))[0] || null;
   const extRef = nearest(refs.filter(x => !x.own));
   const ownRef = nearest(refs.filter(x => x.own));
-  const lineRef = (extRef && dist(extRef) <= AUTO1_LINE_TOL) ? extRef
-    : (ownRef && dist(ownRef) <= AUTO1_LINE_TOL && !weak) ? ownRef : null;
+  /* ② 라인은 «외부» 4H 레벨만 인정 — 자동 1 자신의 모노웨이브 되돌림(ownRef)은 진입가를 만든 값이라
+     근거로 다시 세지 않습니다. 78.6%를 넘어선 약한 자리는 외부 레벨이 맞아도 세지 않습니다. (이슈 #37) */
+  const lineRef = (extRef && dist(extRef) <= AUTO1_LINE_TOL && !weak) ? extRef : null;
   const lineOk = !!lineRef;
   const lineText = lineRef
-    ? '진입가 ' + fmtPx(h.entry) + ' = ' + lineRef.label + ' ' + fmtPx(lineRef.p) + ' (' + dist(lineRef).toFixed(2) + '% 차이)'
-      + (lineRef.own ? ' — 자체 되돌림 근거' : ' — 4H 구조 라인 일치')
+    ? '진입가 ' + fmtPx(h.entry) + ' = ' + lineRef.label + ' ' + fmtPx(lineRef.p) + ' (' + dist(lineRef).toFixed(2) + '% 차이) — 4H 구조 라인 일치'
     : weak ? '되돌림 78.6%를 넘어선 자리 — 재개 근거 약함, 라인 근거로 세지 않음'
-    : '진입가 ' + fmtPx(h.entry) + '와 가까운 4H 핵심 레벨 없음'
-      + (extRef ? ' (가장 가까운 ' + extRef.label + ' ' + dist(extRef).toFixed(2) + '%)' : '');
+    : '진입가 ' + fmtPx(h.entry) + '와 가까운 외부 4H 핵심 레벨 없음'
+      + (extRef ? ' (가장 가까운 ' + extRef.label + ' ' + dist(extRef).toFixed(2) + '% — ±' + AUTO1_LINE_TOL + '% 밖)' : '')
+      + (ownRef && dist(ownRef) <= AUTO1_LINE_TOL ? ' · 자체 모노웨이브 되돌림 ' + dist(ownRef).toFixed(2) + '%는 근거로 세지 않음' : '');
 
   /* ③ 다이버전스 — 1H 다이버전스 또는 직전 1H 확인봉 */
   const cs1 = t1h ? t1h.cs : ((c.mtf && c.mtf['1H']) || []);
@@ -4913,7 +4938,7 @@ function auto1Verdict(c, a){
   const last1 = conf1.length ? conf1[conf1.length - 1] : null;
   const shp = last1 ? candleShape(last1) : null;
   const divOk = !!(div1 && (side === 'long' ? div1.bull : div1.bear));
-  const confOk = !!(shp && (side === 'long' ? (shp.bull || shp.longLower) : (shp.bear || shp.longUpper)));
+  const confOk = auto1ConfirmCandle(shp, side);   /* 방향 일치 — 윗꼬리 음봉(롱)/아래꼬리 양봉(숏) 제외 (이슈 #37) */
   const divHit = divOk || confOk;
   const divText1 = divOk ? '1H ' + (side === 'long' ? '상승' : '하락') + ' 다이버전스 확인'
     : confOk ? '직전 1H 확정봉 ' + kst(last1.t) + ' ' + shp.text + ' — 확인봉'
