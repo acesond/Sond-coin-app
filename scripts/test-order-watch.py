@@ -58,9 +58,22 @@ def ev_for(order, price, trend="down"):
 
 
 # 가설 숫자는 매일 10:00 점검에서 새로 배포되므로, 픽스처·판정 기대값을 HYP_DATA 에서 계산한다.
-_BTC_H1 = core.HYP_DATA["HYP"]["BTCUSDT"]["h1"]
-_BTC_H2 = core.HYP_DATA["HYP"]["BTCUSDT"]["h2"]
-_SOL_H1 = core.HYP_DATA["HYP"]["SOLUSDT"]["h1"]
+# 가설 *방향* 도 점검마다 바뀝니다(2026-12-01 08:45 BTC·SOL·DOGE 가 메인 롱 + 박스 상단 숏으로 재편) —
+# 슬롯(h1/h2)이 아니라 kind 로 숏·롱 가설을 골라 픽스처가 방향에 매이지 않게 합니다.
+_HYP = core.HYP_DATA["HYP"]
+
+
+def _hyp_kind(sym, kind):
+    h = _HYP[sym]
+    for slot in ("h1", "h2", "br"):
+        if h[slot]["kind"] == kind:
+            return h[slot]
+    raise SystemExit(f"{sym} 에 {kind} 가설이 없습니다 — 픽스처 기준을 다시 정해야 합니다")
+
+
+_BTC_H1 = _hyp_kind("BTCUSDT", "short")
+_BTC_H2 = _hyp_kind("BTCUSDT", "long")
+_SOL_H1 = _hyp_kind("SOLUSDT", "short")
 _BTC_STOP = float(_BTC_H1["stop"])
 _BTC_ENTRY = float(_BTC_H1["entry"])
 _BTC_RISK = _BTC_STOP - _BTC_ENTRY
@@ -76,8 +89,8 @@ BTC_ORDER = {"id": "od-btc", "sym": "BTCUSDT", "side": "short", "kind": "entry",
              "price": _BTC_LIMIT, "margin": 667.2, "lev": 5, "stop": _BTC_SL,
              "t1": float(_BTC_H1["t1"]), "t2": float(_BTC_H1["t2"]),
              "note": "0.618 되돌림 지정가", "status": "pending", "at": 1}
-_ETH_H1 = core.HYP_DATA["HYP"]["ETHUSDT"]["h1"]
-_ETH_H2 = core.HYP_DATA["HYP"]["ETHUSDT"]["h2"]
+_ETH_H1 = _hyp_kind("ETHUSDT", "short")
+_ETH_H2 = _hyp_kind("ETHUSDT", "long")
 _ETH_ENTRY = float(_ETH_H2["entry"])
 _ETH_STOP = float(_ETH_H2["stop"])
 _ETH_SHORT_ENTRY = float(_ETH_H1["entry"])

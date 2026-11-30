@@ -21,7 +21,7 @@
 데이터: 바이낸스 선물 fapi.binance.com 우선(1D 200봉 · 4H 200봉 · 1H 200봉),
         HTTP 451 등으로 막히면 OKX 퍼블릭 API(BTC-USDT-SWAP …)로 자동 폴백.
 
-가설값: HYP_VERSION 2026-12-01-0445 (index.html의 LEVELS · HYP · ZONE_DEF와 같은 값).
+가설값: HYP_VERSION 2026-12-01-0845 (index.html의 LEVELS · HYP · ZONE_DEF와 같은 값).
         가설을 새로 배포하면 아래 HYP_DATA를 같은 값으로 바꿔 커밋하면 됩니다.
 
 사용법:
@@ -74,114 +74,114 @@ SYMS = [
 SYM_BY_ID = {s["id"]: s for s in SYMS}
 
 HYP_DATA = {
-  "HYP_VERSION": "2026-12-01-0445",
+  "HYP_VERSION": "2026-12-01-0845",
   "LEVELS": {
     "BTCUSDT": [
-      {"p": 63390, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 1D EMA20 63,390 — 이 위 종가면 반등이 추세 전환"},
-      {"p": 60630, "side": "long", "role": "break", "tag": "롱 1차 목표", "label": "돌파 롱 1차 · 11/30 일봉 고점 60,630 (박스 상단·11/30 09:00 고점)"},
-      {"p": 59050, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 0.618 되돌림 58,890 + 1H ATR 571의 0.28배 · 1H 종가면 이탈 무효·회복 롱 전환"},
-      {"p": 58900, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 0.618 되돌림 58,890 (4H 0.786 되돌림 58,788 위)"},
-      {"p": 58650, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 0.5 되돌림 58,720 아래 · 깨진 58,188.7~58,422.9 지지대 되돌림"},
-      {"p": 58300, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 0.236 되돌림 58,345 (이 아래면 반등 없이 이탈 지속)"},
-      {"p": 58010, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 12/01 04:00 신저점 58,010 바로 위 (11/29 저점 58,188.7을 깬 자리)"},
-      {"p": 57700, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 58,010 - 0.54×1H ATR(571) · 1H 종가면 57,258 재진입 대기"},
-      {"p": 57258, "side": "short", "role": "break", "tag": "이탈 경계", "label": "하방 이탈 · 1D 11/25 저점 57,257.8 (재진입 지지 후보·1H 종가 확인)"},
+      {"p": 62199, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 11/27 고점 62,199 (1D EMA20 63,541 아래)"},
+      {"p": 61620, "side": "long", "role": "break", "tag": "롱 1차 목표", "label": "돌파 롱 1차 · 11/26 고점 61,620 — 11/30 박스 상단 60,630 위 첫 저항"},
+      {"p": 60900, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 11/30 고점 60,630 + 0.46×1H ATR(590) · 1H 종가면 폐기·돌파 롱 전환"},
+      {"p": 60630, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 11/30 고점 60,630 (11/30 13:00 60,613.2 위)"},
+      {"p": 60560, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 박스 상단 60,613~60,630 직하 · 4H EMA50 60,324 위"},
+      {"p": 59894, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 1H 고점 59,894 (11/30 21:00 고점·롱 1차 목표 자리)"},
+      {"p": 59040, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 60,613.2→57,831.3의 0.618 되돌림 59,040 · 1H EMA20 59,170 아래"},
+      {"p": 58640, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 0.382 되돌림 58,894·4H 0.5 되돌림 58,809 아래 · 1H 종가면 스윕 저점 57,831 재시험"},
+      {"p": 57831.3, "side": "short", "role": "break", "tag": "이탈 경계", "label": "하방 이탈 · 12/01 05:00 스윕 저점 57,831.3 (눌림 롱 손절·1H 종가 확인)"},
     ],
     "ETHUSDT": [
-      {"p": 1783, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 1D EMA20 1,782.8 — 이 위 종가면 반등이 추세 전환"},
+      {"p": 1786.9, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 1D EMA20 1,786.9 — 이 위 종가면 반등이 추세 전환"},
       {"p": 1755, "side": "long", "role": "break", "tag": "롱 1차 목표", "label": "돌파 롱 1차 · 11/27 고점 1,754.99 (하락 레그 시작점)"},
-      {"p": 1696, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 11/30 고점 1,690.74 + 1H ATR 18.2의 0.3배 · 1H 종가면 폐기·돌파 롱 전환"},
-      {"p": 1690, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 11/30 13:00 고점 1,690.74 (박스 상단)"},
-      {"p": 1675, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 0.786 되돌림 1,675.9 · 4H EMA20 1,657.4 위"},
-      {"p": 1645, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 4H 0.618 되돌림 1,645.8 (4H EMA20 1,657.4 아래)"},
-      {"p": 1622, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 12/01 04:00 저점 1,621.41 바로 위 (11/30 05:00 저점 1,618.06 위)"},
-      {"p": 1608, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 11/30 저점 1,618.06 - 0.55×1H ATR(18.2) · 11/29 저점 1,601.30 위 · 1H 종가면 폐기"},
+      {"p": 1697, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 11/30 고점 1,690.74 + 1H ATR 18.4의 0.34배 · 1H 종가면 폐기·돌파 롱 전환"},
+      {"p": 1690.74, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 11/30 13:00 고점 1,690.74 (박스 상단)"},
+      {"p": 1676, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 0.786 되돌림 1,674.9 · 4H EMA50 1,683.6 아래"},
+      {"p": 1653, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 0.5 되돌림 1,653.7 (1H EMA50 1,652.4 위)"},
+      {"p": 1626, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 12/01 05:00 저점 1,616.75 바로 위 (1H EMA20 1,648 아래)"},
+      {"p": 1607, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 1,616.75 - 0.53×1H ATR(18.4) · 11/29 저점 1,601.30 위 · 1H 종가면 폐기"},
       {"p": 1601.3, "side": "short", "role": "break", "tag": "이탈 경계", "label": "하방 이탈 · 11/29 저점 1,601.30 (숏 2차 목표·1H 종가 확인)"},
     ],
     "SOLUSDT": [
-      {"p": 74.66, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 1D EMA20 74.66 — 이 위 종가면 반등이 추세 전환"},
+      {"p": 74.89, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 1D EMA20 74.89 — 이 위 종가면 반등이 추세 전환"},
       {"p": 73.89, "side": "long", "role": "break", "tag": "롱 1차 목표", "label": "돌파 롱 1차 · 11/27 고점 73.89 (하락 레그 시작점)"},
-      {"p": 72.4, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 11/30 13:00 고점 72.29 + 1H ATR 0.73의 0.15배 · 1H 종가면 폐기"},
-      {"p": 72.29, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 11/30 13:00 고점 72.29 (고점 낮추기 3번째)"},
-      {"p": 71.6, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 4H EMA50 71.36 위 · 0.618 되돌림 71.48"},
-      {"p": 70.68, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 11/30 박스 0.5 되돌림 70.68 (4H EMA20 71.12 아래)"},
-      {"p": 69.8, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 11/30 05:00 저점 69.70 바로 위 (11/29 저점 69.07 위)"},
-      {"p": 69.3, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 69.70 - 0.55×1H ATR(0.73) · 11/29 저점 69.07 위 · 1H 종가면 폐기"},
-      {"p": 69.07, "side": "short", "role": "break", "tag": "이탈 경계", "label": "하방 이탈 · 11/29 저점 69.07 (숏 2차 목표·1H 종가 확인)"},
+      {"p": 73.3, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 11/30 01:00 고점 72.85 + 0.57×1H ATR(0.79) · 1H 종가면 폐기·돌파 롱 전환"},
+      {"p": 72.85, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 11/30 01:00 고점 72.85 (박스 상단·08:00 고가 72.82)"},
+      {"p": 72.8, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 박스 상단 72.85 직하 · 4H EMA20 71.27·EMA50 71.42에서 2.0%"},
+      {"p": 72.29, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 11/30 13:00 고점 72.29"},
+      {"p": 71.55, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 70.16→72.82의 0.5 되돌림 71.49 위 · 4H EMA20 71.27·EMA50 71.42 위"},
+      {"p": 70.95, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 71.55 - 0.76×1H ATR(0.79) · 0.786 되돌림 70.73 위 · 1H 종가면 70.60 재시험"},
+      {"p": 70.16, "side": "short", "role": "break", "tag": "이탈 경계", "label": "하방 이탈 · 12/01 05:00 저점 70.16 (눌림 롱 손절·1H 종가 확인)"},
     ],
     "XRPUSDT": [
-      {"p": 1.0257, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 11/23 고점 1.0257 (1D EMA20 0.9820 위)"},
+      {"p": 1.0257, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 11/23 고점 1.0257 (1D EMA20 0.9840 위)"},
       {"p": 0.9869, "side": "long", "role": "break", "tag": "롱 1차 목표", "label": "돌파 롱 1차 · 11/27 고점 0.9869 (하락 레그 시작점)"},
-      {"p": 0.952, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 11/30 09:00 고점 0.9498 + 1H ATR 0.0091의 0.24배 · 1H 종가면 폐기"},
-      {"p": 0.9498, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 11/30 09:00 고점 0.9498 (고점 낮추기 3번째)"},
-      {"p": 0.9425, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 0.618 되돌림 0.9427 · 4H EMA50 0.9434 직하"},
-      {"p": 0.934, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 0.382 되돌림 0.9350 · 1H EMA20 0.9337"},
-      {"p": 0.9225, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 12/01 04:00 저점 0.9225 (11/29 저점 0.9135 위 1.0%)"},
+      {"p": 0.9565, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 11/30 01:00 고점 0.9552 + 1H ATR 0.0092의 0.14배 · 1H 종가면 폐기"},
+      {"p": 0.9498, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 11/30 09:00 고점 0.9498 (세 번 막힌 자리)"},
+      {"p": 0.9475, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 0.786 되돌림 0.9480 직하 · 4H EMA50 0.9434 위"},
+      {"p": 0.9335, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 0.382 되돌림 0.9344 · 1H EMA20 0.9348"},
+      {"p": 0.924, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 12/01 05:00 저점 0.9215 바로 위 (11/29 저점 0.9135 위 1.1%)"},
       {"p": 0.9145, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 11/29 저점 0.9135 + 0.0010 · 1H 종가면 박스 하단 이탈 확정"},
       {"p": 0.9135, "side": "short", "role": "break", "tag": "이탈 경계", "label": "하방 이탈 · 11/29 저점 0.9135 (숏 2차 목표·1H 종가 확인)"},
     ],
     "BNBUSDT": [
-      {"p": 583.1, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 1D EMA20 583.1 (11/23 고점 587.19 바로 아래)"},
+      {"p": 583.95, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 1D EMA20 583.95 (11/23 고점 587.19 아래)"},
       {"p": 568.08, "side": "long", "role": "break", "tag": "롱 1차 목표", "label": "돌파 롱 1차 · 11/27 고점 568.08 (하락 레그 시작점)"},
-      {"p": 562, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 11/30 09:00 고점 560.93 + 1H ATR 3.98의 0.27배 · 1H 종가면 폐기·돌파 롱 전환"},
-      {"p": 560.9, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 11/30 09:00 고점 560.93 (박스 상단·고점 낮추기 2번째)"},
-      {"p": 558.5, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 0.786 되돌림 557.58 위 · 4H EMA50 556.55 위"},
-      {"p": 549, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 4H 0.618 되돌림 548.61 (11/30 21:00 저점 547.63 위)"},
-      {"p": 545.3, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 12/01 저점 545.26 바로 위 (11/29 저점 540.16 위 0.9%)"},
-      {"p": 541, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 11/29 저점 540.16 + 0.2×1H ATR(3.98) · 1H 종가면 폐기"},
+      {"p": 562.9, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 11/30 01:00 고점 562.29 + 1H ATR 4.14의 0.15배 · 1H 종가면 폐기·돌파 롱 전환"},
+      {"p": 560.93, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 11/30 09:00 고점 560.93 (박스 상단)"},
+      {"p": 558.6, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 0.786 되돌림 558.42 위 · 4H EMA50 556.49 위"},
+      {"p": 552.5, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 4H EMA20 552.76 직하 (1H EMA20 551.76 위)"},
+      {"p": 547, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 12/01 05:00 저점 544.21 위 0.5% (1H EMA20 551.76 아래)"},
+      {"p": 543.6, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 544.21 - 0.15×1H ATR(4.14) · 1H 종가면 540.16 재시험"},
       {"p": 540.16, "side": "short", "role": "break", "tag": "이탈 경계", "label": "하방 이탈 · 11/29 저점 540.16 (숏 2차 목표·1H 종가 확인)"},
     ],
     "DOGEUSDT": [
-      {"p": 0.06022, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 11/23 고점 0.06022 (1D EMA20 0.05976 위)"},
-      {"p": 0.05976, "side": "long", "role": "break", "tag": "롱 1차 목표", "label": "돌파 롱 1차 · 1D EMA20 0.05976 (11/27 고점 0.05908 바로 위)"},
-      {"p": 0.0592, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 박스 상단 0.05877 + 1H ATR 0.00072의 0.6배 · 1H 종가면 폐기"},
-      {"p": 0.05877, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 12/01 02:00 고점 0.05877 (박스 상단)"},
-      {"p": 0.05855, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 0.786 되돌림 0.05841 위 · 박스 상단 직하"},
-      {"p": 0.05775, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 1H EMA20 0.0577 (4H EMA20·EMA50 0.0572·0.0571 위)"},
-      {"p": 0.05715, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 12/01 00:00 저점 0.05710 바로 위 (4H EMA 겹침)"},
-      {"p": 0.0567, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 0.05710 - 0.55×1H ATR(0.00072) · 11/30 05:00 저점 0.05612 위 · 1H 종가면 폐기"},
-      {"p": 0.05612, "side": "short", "role": "break", "tag": "이탈 경계", "label": "하방 이탈 · 11/30 05:00 저점 0.05612 (숏 2차 목표·1H 종가 확인)"},
+      {"p": 0.06472, "side": "long", "role": "break", "tag": "롱 2차 목표", "label": "돌파 롱 2차 · 11/20 고점 0.06472 (1D EMA50 0.06769 아래)"},
+      {"p": 0.06293, "side": "long", "role": "break", "tag": "롱 1차 목표", "label": "돌파 롱 1차 · 11/19 저점 0.06293 (0.06042·0.06022 위 첫 저항대)"},
+      {"p": 0.0605, "side": "short", "role": "stop", "tag": "숏 손절", "label": "숏 손절 · 11/23 고점 0.06022 + 0.41×1H ATR(0.00069) · 1H 종가면 폐기·돌파 롱 전환"},
+      {"p": 0.06022, "side": "short", "role": "entry", "tag": "숏존 상단", "label": "숏존 상단 · 11/23 고점 0.06022 (1D EMA20 0.05996 위)"},
+      {"p": 0.06005, "side": "short", "role": "entry", "tag": "숏 진입", "label": "숏 진입 · 박스 상단 0.06022 직하 · 08:00 고가 0.05971에서 0.6%"},
+      {"p": 0.05971, "side": "short", "role": "entry", "tag": "숏 감시선", "label": "숏 감시선 · 12/01 08:00 고점 0.05971"},
+      {"p": 0.0581, "side": "long", "role": "entry", "tag": "눌림 롱 진입", "label": "눌림 롱 진입 · 0.05694→0.05971의 0.5 되돌림 0.05833 아래 · 1H EMA20 0.05804 위"},
+      {"p": 0.0573, "side": "long", "role": "stop", "tag": "눌림 롱 손절", "label": "눌림 롱 손절 · 12/01 05:00 저점 0.05743 직하 · 1H 종가면 4H EMA 0.0571 재시험"},
+      {"p": 0.05694, "side": "short", "role": "break", "tag": "이탈 경계", "label": "하방 이탈 · 12/01 24h 저점 0.05694 (눌림 롱 손절·1H 종가 확인)"},
     ],
   },
   "HYP": {
     "BTCUSDT": {
-      "h1": {"id": "h1", "cls": "short", "kind": "short", "title": "가설 1 · 이탈 후 되돌림 숏", "tag": "메인", "entry": 58650, "stop": 59050, "t1": 58010, "t2": 57258},
-      "h2": {"id": "h2", "cls": "long", "kind": "long", "title": "가설 2 · 신저점 지지 시험 롱", "tag": "서브", "entry": 58010, "stop": 57700, "t1": 58650, "t2": 59430},
-      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 이탈 실패 회복 롱", "tag": "추세", "entry": 59050, "stop": 58650, "t1": 60630, "t2": 63390},
+      "h1": {"id": "h1", "cls": "long", "kind": "long", "title": "가설 1 · 스프링 되돌림 눌림 롱", "tag": "메인", "entry": 59040, "stop": 58640, "t1": 59894, "t2": 60613},
+      "h2": {"id": "h2", "cls": "short", "kind": "short", "title": "가설 2 · 박스 상단 되돌림 숏", "tag": "서브", "entry": 60560, "stop": 60900, "t1": 59650, "t2": 58900},
+      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 박스 상단 돌파 롱", "tag": "추세", "entry": 60900, "stop": 60560, "t1": 61620, "t2": 62199},
     },
     "ETHUSDT": {
-      "h1": {"id": "h1", "cls": "short", "kind": "short", "title": "가설 1 · 박스 상단 되돌림 숏", "tag": "메인", "entry": 1675, "stop": 1696, "t1": 1618, "t2": 1601.3},
-      "h2": {"id": "h2", "cls": "long", "kind": "long", "title": "가설 2 · 박스 하단 지지 시험 롱", "tag": "서브", "entry": 1622, "stop": 1608, "t1": 1690, "t2": 1755},
-      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 박스 상단 돌파 롱", "tag": "추세", "entry": 1696, "stop": 1675, "t1": 1755, "t2": 1783},
+      "h1": {"id": "h1", "cls": "short", "kind": "short", "title": "가설 1 · 박스 상단 되돌림 숏", "tag": "메인", "entry": 1676, "stop": 1697, "t1": 1616.75, "t2": 1601.3},
+      "h2": {"id": "h2", "cls": "long", "kind": "long", "title": "가설 2 · 스윕 저점 지지 롱", "tag": "서브", "entry": 1626, "stop": 1607, "t1": 1674, "t2": 1690.74},
+      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 박스 상단 돌파 롱", "tag": "추세", "entry": 1697, "stop": 1676, "t1": 1755, "t2": 1786.9},
     },
     "SOLUSDT": {
-      "h1": {"id": "h1", "cls": "short", "kind": "short", "title": "가설 1 · 고점 낮추기 되돌림 숏", "tag": "메인", "entry": 71.6, "stop": 72.4, "t1": 69.7, "t2": 69.07},
-      "h2": {"id": "h2", "cls": "long", "kind": "long", "title": "가설 2 · 박스 하단 지지 시험 롱", "tag": "서브", "entry": 69.8, "stop": 69.3, "t1": 71.6, "t2": 72.29},
-      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 고점 돌파 롱", "tag": "추세", "entry": 72.4, "stop": 71.6, "t1": 73.89, "t2": 74.66},
+      "h1": {"id": "h1", "cls": "long", "kind": "long", "title": "가설 1 · 4H EMA 회복 눌림 롱", "tag": "메인", "entry": 71.55, "stop": 70.95, "t1": 72.82, "t2": 73.89},
+      "h2": {"id": "h2", "cls": "short", "kind": "short", "title": "가설 2 · 박스 상단 되돌림 숏", "tag": "서브", "entry": 72.8, "stop": 73.3, "t1": 71.55, "t2": 70.6},
+      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 박스 상단 돌파 롱", "tag": "추세", "entry": 73.3, "stop": 72.8, "t1": 73.89, "t2": 74.89},
     },
     "XRPUSDT": {
-      "h1": {"id": "h1", "cls": "short", "kind": "short", "title": "가설 1 · 고점 낮추기 되돌림 숏", "tag": "메인", "entry": 0.9425, "stop": 0.952, "t1": 0.9135, "t2": 0.8884},
-      "h2": {"id": "h2", "cls": "long", "kind": "long", "title": "가설 2 · 박스 하단 지지 시험 롱", "tag": "서브", "entry": 0.9225, "stop": 0.9145, "t1": 0.9498, "t2": 0.9869},
-      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 고점 돌파 롱", "tag": "추세", "entry": 0.952, "stop": 0.9425, "t1": 0.9869, "t2": 1.0257},
+      "h1": {"id": "h1", "cls": "short", "kind": "short", "title": "가설 1 · 고점 되돌림 숏", "tag": "메인", "entry": 0.9475, "stop": 0.9565, "t1": 0.9215, "t2": 0.9135},
+      "h2": {"id": "h2", "cls": "long", "kind": "long", "title": "가설 2 · 박스 하단 지지 롱", "tag": "서브", "entry": 0.924, "stop": 0.9145, "t1": 0.9475, "t2": 0.9552},
+      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 고점 돌파 롱", "tag": "추세", "entry": 0.9565, "stop": 0.9475, "t1": 0.9869, "t2": 1.0257},
     },
     "BNBUSDT": {
-      "h1": {"id": "h1", "cls": "short", "kind": "short", "title": "가설 1 · 고점 낮추기 되돌림 숏", "tag": "메인", "entry": 558.5, "stop": 562, "t1": 545.3, "t2": 540.16},
-      "h2": {"id": "h2", "cls": "long", "kind": "long", "title": "가설 2 · 박스 하단 지지 시험 롱", "tag": "서브", "entry": 545.3, "stop": 541, "t1": 553.5, "t2": 560.93},
-      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 고점 돌파 롱", "tag": "추세", "entry": 562, "stop": 558.5, "t1": 568.08, "t2": 583.1},
+      "h1": {"id": "h1", "cls": "short", "kind": "short", "title": "가설 1 · 고점 되돌림 숏", "tag": "메인", "entry": 558.6, "stop": 562.9, "t1": 545.3, "t2": 540.16},
+      "h2": {"id": "h2", "cls": "long", "kind": "long", "title": "가설 2 · 박스 하단 지지 롱", "tag": "서브", "entry": 547, "stop": 543.6, "t1": 558.6, "t2": 560.93},
+      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 고점 돌파 롱", "tag": "추세", "entry": 562.9, "stop": 558.6, "t1": 568.08, "t2": 583.95},
     },
     "DOGEUSDT": {
-      "h1": {"id": "h1", "cls": "short", "kind": "short", "title": "가설 1 · 박스 상단 재시험 숏", "tag": "메인", "entry": 0.05855, "stop": 0.0592, "t1": 0.0571, "t2": 0.05612},
-      "h2": {"id": "h2", "cls": "long", "kind": "long", "title": "가설 2 · 4H EMA 지지 롱", "tag": "서브", "entry": 0.05715, "stop": 0.0567, "t1": 0.05855, "t2": 0.05877},
-      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 박스 상단 돌파 롱", "tag": "추세", "entry": 0.0592, "stop": 0.05885, "t1": 0.05976, "t2": 0.06022},
+      "h1": {"id": "h1", "cls": "long", "kind": "long", "title": "가설 1 · 박스 상단 돌파 눌림 롱", "tag": "메인", "entry": 0.0581, "stop": 0.0573, "t1": 0.05971, "t2": 0.06022},
+      "h2": {"id": "h2", "cls": "short", "kind": "short", "title": "가설 2 · 박스 상단 되돌림 숏", "tag": "서브", "entry": 0.06005, "stop": 0.0605, "t1": 0.059, "t2": 0.0581},
+      "br": {"id": "br", "cls": "break", "kind": "long", "title": "가설 3 · 1D EMA20 돌파 롱", "tag": "추세", "entry": 0.0605, "stop": 0.0597, "t1": 0.06293, "t2": 0.06472},
     },
   },
   "ZONE_DEF": {
-    "BTCUSDT": {"stop": 59050, "brkup": 59050, "brkupTop": 60630, "ext": 63390, "short": 58650, "shortTop": 58900, "mid": 58300, "long": 58010, "warnL": 57700, "brk1": 57258, "midLabel": "되돌림 숏 대기 · 58,010~58,650 지지 시험 · 58,010 이탈 시 57,258 재진입 대기"},
-    "ETHUSDT": {"stop": 1696, "brkup": 1696, "brkupTop": 1755, "ext": 1783, "short": 1675, "shortTop": 1690, "mid": 1645, "long": 1622, "warnL": 1608, "brk1": 1601.3, "midLabel": "되돌림 숏 대기 · 박스 상단 1,690 재시험 대기 · 1,622 지지 감시"},
-    "SOLUSDT": {"stop": 72.4, "brkup": 72.4, "brkupTop": 73.89, "ext": 74.66, "short": 71.6, "shortTop": 72.29, "mid": 70.68, "long": 69.8, "warnL": 69.3, "brk1": 69.07, "midLabel": "되돌림 숏 대기 · 고점 낮추기 71.60 재시험 대기 · 69.80 지지 감시"},
-    "XRPUSDT": {"stop": 0.952, "brkup": 0.952, "brkupTop": 0.9869, "ext": 1.0257, "short": 0.9425, "shortTop": 0.9498, "mid": 0.934, "long": 0.9225, "warnL": 0.9145, "brk1": 0.9135, "midLabel": "되돌림 숏 대기 · 0.9498 재시험 대기 · 0.9225 지지 감시"},
-    "BNBUSDT": {"stop": 562, "brkup": 562, "brkupTop": 568.08, "ext": 583.1, "short": 558.5, "shortTop": 560.9, "mid": 549, "long": 545.3, "warnL": 541, "brk1": 540.16, "midLabel": "되돌림 숏 대기 · 박스 상단 560.93 재시험 대기 · 545.30 지지 감시"},
-    "DOGEUSDT": {"stop": 0.0592, "brkup": 0.0592, "brkupTop": 0.05976, "ext": 0.06022, "short": 0.05855, "shortTop": 0.05877, "mid": 0.05775, "long": 0.05715, "warnL": 0.0567, "brk1": 0.05612, "midLabel": "숏 대기 · 박스 상단 0.05877 재시험 대기 · 4H EMA 0.05715 지지 감시"},
+    "BTCUSDT": {"stop": 60900, "brkup": 60900, "brkupTop": 61620, "ext": 62199, "short": 60560, "shortTop": 60630, "mid": 59894, "long": 59040, "warnL": 58640, "brk1": 57831.3, "shortLabel": "가설 2 숏 진입 구간 (박스 상단 60,560~60,630 되돌림 숏)", "midLabel": "눌림 롱 대기 · 59,040 지지 확인 · 60,560 박스 상단 리테스트 시 숏", "longLabel": "가설 1 눌림 롱 구간 (59,040 지지 확인)", "voidLabel": "가설 2 숏 폐기 · 숏 손절 60,900 상회 — 1H 종가면 가설 3 돌파 롱"},
+    "ETHUSDT": {"stop": 1697, "brkup": 1697, "brkupTop": 1755, "ext": 1786.9, "short": 1676, "shortTop": 1690.74, "mid": 1653, "long": 1626, "warnL": 1607, "brk1": 1601.3, "midLabel": "숏 대기 · 0.786 되돌림 1,676 리테스트 · 4H EMA50 1,683.6 회복 시 폐기"},
+    "SOLUSDT": {"stop": 73.3, "brkup": 73.3, "brkupTop": 73.89, "ext": 74.89, "short": 72.8, "shortTop": 72.85, "mid": 71.8, "long": 71.55, "warnL": 70.95, "brk1": 70.16, "shortLabel": "가설 2 숏 진입 구간 (박스 상단 72.80~72.85 되돌림 숏)", "midLabel": "눌림 롱 대기 · 71.55 지지 확인 · 72.80 박스 상단 리테스트 시 숏", "longLabel": "가설 1 눌림 롱 구간 (71.55 지지 확인)", "voidLabel": "가설 2 숏 폐기 · 숏 손절 73.30 상회 — 1H 종가면 가설 3 돌파 롱"},
+    "XRPUSDT": {"stop": 0.9565, "brkup": 0.9565, "brkupTop": 0.9869, "ext": 1.0257, "short": 0.9475, "shortTop": 0.9498, "mid": 0.9335, "long": 0.924, "warnL": 0.9145, "brk1": 0.9135, "midLabel": "숏 대기 · 0.9475(0.786) 리테스트 · 0.9498 세 번째 고점 확인"},
+    "BNBUSDT": {"stop": 562.9, "brkup": 562.9, "brkupTop": 568.08, "ext": 583.95, "short": 558.6, "shortTop": 560.93, "mid": 552.5, "long": 547.0, "warnL": 543.6, "brk1": 540.16, "midLabel": "숏 대기 · 558.60(0.786) 리테스트 · 4H EMA50 556.49 회복 시 주의"},
+    "DOGEUSDT": {"stop": 0.0605, "brkup": 0.0605, "brkupTop": 0.06293, "ext": 0.06472, "short": 0.06005, "shortTop": 0.06022, "mid": 0.05971, "long": 0.0581, "warnL": 0.0573, "brk1": 0.05694, "shortLabel": "가설 2 숏 진입 구간 (1D EMA20 0.05996~0.06022 되돌림 숏)", "midLabel": "눌림 롱 대기 · 0.05810 지지 확인 · 0.06005 1D EMA20 리테스트 시 숏", "longLabel": "가설 1 눌림 롱 구간 (0.05810 지지 확인)", "voidLabel": "가설 2 숏 폐기 · 숏 손절 0.06050 상회 — 1H 종가면 가설 3 돌파 롱"},
   },
 }
 
@@ -509,15 +509,15 @@ def zone_state(price, sym):
         return {"code": "other", "text": "가설 미적용 — 4H 스윙 라인 기준으로 판단"}
     f = lambda n: fmt_lv(n, dp)  # noqa: E731
     if price >= z["stop"]:
-        return {"code": "void", "text": "가설 1 폐기 구간 — 숏 손절 " + f(z["stop"]) + " 상회"}
+        return {"code": "void", "text": z.get("voidLabel") or ("가설 1 폐기 구간 — 숏 손절 " + f(z["stop"]) + " 상회")}
     if price >= z["brkup"]:
         return {"code": "brkup", "text": "돌파 롱 감시 구간 (" + f(z["brkup"]) + " ~ " + f(z["brkupTop"]) + ") — 1H 확정 종가 · " + f(z["ext"]) + " 확장"}
     if price >= z["short"]:
-        return {"code": "short", "text": "가설 1 숏 진입 구간 (" + f(z["short"]) + " ~ " + f(z["shortTop"]) + ")"}
+        return {"code": "short", "text": (z.get("shortLabel") or "가설 1 숏 진입 구간") + " (" + f(z["short"]) + " ~ " + f(z["shortTop"]) + ")"}
     if price > z["mid"]:
         return {"code": "mid", "text": (z.get("midLabel") or "숏 진입 대기 · 눌림목 롱 대기") + " (" + f(z["mid"]) + " ~ " + f(z["short"]) + ")"}
     if price > z["long"]:
-        return {"code": "long", "text": "가설 2 눌림목 롱 구간 (" + f(z["long"]) + " ~ " + f(z["mid"]) + ")"}
+        return {"code": "long", "text": (z.get("longLabel") or "가설 2 눌림목 롱 구간") + " (" + f(z["long"]) + " ~ " + f(z["mid"]) + ")"}
     if price > z["warnL"]:
         return {"code": "warnL", "text": "롱 손절 바로 위 (" + f(z["warnL"]) + " ~ " + f(z["long"]) + ") — 신규 진입 금지"}
     if price > z["brk1"]:
