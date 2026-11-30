@@ -141,6 +141,7 @@ ok('8-2 보기 토글 버튼', re.search(r'id="lockEye"[^>]*aria-pressed="false"
 ok('8-3 해제 버튼(submit) + 폼', re.search(r'id="lockSubmit"[^>]*type="submit"', HTML) is not None
    and 'id="lockForm"' in HTML)
 ok('8-4 상단 🔒 잠금 버튼', re.search(r'id="lockBtnTop"[^>]*>🔒 잠금<', HTML) is not None)
+ok('8-4b 스크롤해도 쓸 수 있는 축소 바 잠금 버튼', re.search(r'id="lockBtnMini"', HTML) is not None)
 ok('8-5 잠금 버튼은 저장값을 지우고 잠금', 'function lockEngage(focus){\n  lockClear();' in HTML)
 ok('8-6 오류 문구는 role=alert · aria-live', 'id="lockMsg" role="alert" aria-live="polite"' in HTML)
 ok('9-1 기존 코인 분석 화면 유지', 'id="page-live"' in HTML and 'function chartInit(' in HTML)
@@ -250,6 +251,24 @@ def browser_tests():
             ok('15-1 🔒 잠금 — 저장값 삭제·즉시 잠금', st['saved'] is None and st['lockDisp'] == 'flex' and 'locked' in st['cls'], json.dumps(st, ensure_ascii=False))
             ok('15-2 🔒 잠금 — 본문 다시 가림', st['appVis'] == 'hidden')
             ok('15-3 🔒 잠금 — 입력창에 초점', st['focus'] == 'lockInput', st['focus'])
+
+            # 다시 열고, 스크롤해 상단 바가 접혔을 때의 축소 바 잠금 버튼
+            page.evaluate("(h)=>localStorage.setItem('sond_coin_auth_v1',h)", HASH)
+            page.reload(wait_until='domcontentloaded')
+            page.wait_for_timeout(900)
+            page.evaluate('window.scrollTo(0, 600)')
+            page.wait_for_timeout(400)
+            st = page.evaluate("""()=>({stuck:document.querySelector('.topbar').classList.contains('stuck'),
+              miniVisible:getComputedStyle(document.querySelector('#lockBtnMini')).display!=='none' && document.querySelector('#lockBtnMini').offsetParent!==null,
+              over:document.documentElement.scrollWidth-document.documentElement.clientWidth}) """)
+            ok('18-1 스크롤(축소 바)에서도 잠금 버튼 보임', st['stuck'] and st['miniVisible'], json.dumps(st))
+            ok('18-2 축소 바에서도 가로 넘침 0', st['over'] == 0, 'over=%d' % st['over'])
+            page.click('#lockBtnMini')
+            page.wait_for_timeout(400)
+            st = page.evaluate("""()=>({cls:document.documentElement.className,saved:localStorage.getItem('sond_coin_auth_v1'),
+              lockDisp:getComputedStyle(document.querySelector('#lockScreen')).display,
+              appVis:getComputedStyle(document.querySelector('.app')).visibility}) """)
+            ok('18-3 축소 바 🔒 — 즉시 잠금', st['saved'] is None and st['lockDisp'] == 'flex' and st['appVis'] == 'hidden', json.dumps(st))
 
             wide = browser.new_context(viewport={'width': 1280, 'height': 900}).new_page()
             wide.goto(url, wait_until='domcontentloaded')

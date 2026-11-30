@@ -1388,6 +1388,7 @@ html.locked .lock{display:flex}
       <b class="pbar-price num" id="pbarPrice">—</b>
       <span class="pbar-chg num" id="pbarChg"></span>
     </div>
+    <button class="pbar-bell pbar-lock" id="lockBtnMini" type="button" aria-label="화면 잠그기" title="화면 잠그기">🔒</button>
     <button class="pbar-bell" id="alertBtnMini" type="button" aria-label="알림 켜기/끄기">🔕</button>
   </div>
 </header>
@@ -2324,6 +2325,9 @@ function lockInit(){
   }
   const top = $('#lockBtnTop');
   if (top) top.addEventListener('click', () => lockEngage(true));
+  /* 스크롤해 상단 바가 접혀도(축소 바) 잠금 버튼을 쓸 수 있게 */
+  const mini = $('#lockBtnMini');
+  if (mini) mini.addEventListener('click', () => lockEngage(true));
   /* 이미 해제한 기기면 그대로 열고, 아니면 잠금 화면에 초점을 둡니다. */
   if (lockSaved()){ document.documentElement.classList.remove('locked'); document.documentElement.classList.add('auth-ok'); }
   else lockEngage(true);
