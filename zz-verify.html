@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>#69 검증 — 포지션 1·2차 목표 도달 예상 (390×844 · 1280×900)</title>
+<style>
+  body{margin:0; background:#070d17; color:#cfe0ff; font:12px/1.4 system-ui,sans-serif}
+  .wrap{display:flex; gap:14px; padding:10px; align-items:flex-start}
+  .pane{border:1px solid #1e2a3c; border-radius:10px; padding:6px; background:#050a14}
+  .pane b{display:block; font-size:11px; color:#8fa3bd; margin:0 0 5px 2px}
+  iframe{display:block; border:0; border-radius:6px; background:#0b1320}
+  #panel{position:fixed; left:0; right:0; bottom:0; max-height:34%; overflow:auto; padding:8px 10px;
+         background:rgba(3,7,14,.94); border-top:1px solid #1e2a3c; font:11px/1.45 ui-monospace,monospace; color:#9fe6bd; white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="pane"><b>모바일 390×844</b><iframe id="fM" name="mobile390" title="390×844" width="390" height="844"></iframe></div>
+  <div class="pane"><b>데스크톱 1280×900</b><iframe id="fD" name="desktop1280" title="1280×900" width="1280" height="900"></iframe></div>
+</div>
+<div id="panel">준비 중…</div>
+<script>
+/* #69 검증 전용 페이지 — 같은 오리진(acesond.github.io)이라 앱과 localStorage 를 공유합니다.
+   진행 중 포지션 하나를 로컬에만 심어(시트 동기화 대상 아님) 포지션 카드의 1·2차 목표 도달 예상을 봅니다. */
+try {
+  var POS = { BTCAUSDT: null };
+  localStorage.setItem('maeyo.positions.v1', JSON.stringify({
+    BTCUSDT: { side:'short', entry:60800, stop:61170, t1:58750, t2:58200, lev:5, at:Date.now(), half:false }
+  }));
+} catch (e) {}
+
+var frames = [document.getElementById('fM'), document.getElementById('fD')];
+frames.forEach(function(f){ f.src = 'zz-verify-app.html'; });
+
+function scrollToPos(){
+  frames.forEach(function(f){
+    try {
+      var d = f.contentDocument;
+      if (!d) return;
+      var el = d.querySelector('#posBox .pos') || d.getElementById('posBox');
+      if (el) el.scrollIntoView({ block:'center' });
+      var calc = d.getElementById('calcEta');
+      if (calc && !f.__calcShown) { f.__calcShown = true; }
+    } catch (e) {}
+  });
+}
+setTimeout(scrollToPos, 6000);
+setTimeout(scrollToPos, 12000);
+setTimeout(scrollToPos, 20000);
+
+function poll(){
+  var lines = [];
+  frames.forEach(function(f, i){
+    var name = f.getAttribute('title');
+    var errs = [], ov = null, card = null, eta = null, calc = null;
+    try {
+      var w = f.contentWindow, d = f.contentDocument;
+      errs = (w.__errs || []).slice();
+      if (d && d.documentElement) ov = d.documentElement.scrollWidth - d.documentElement.clientWidth;
+      var pe = d && d.querySelector('#posBox .pos-eta');
+      card = pe ? pe.innerText.replace(/\s+/g, ' ').trim() : '없음';
+      var ce = d && d.getElementById('calcEta');
+      calc = ce ? ce.innerText.replace(/\s+/g, ' ').trim() : '없음';
+    } catch (e) { lines.push('[' + name + '] 접근 불가: ' + e.message); return; }
+    lines.push('[' + name + '] 콘솔 오류 ' + errs.length + ' · 가로 넘침 ' + ov + 'px');
+    if (errs.length) lines.push('   ' + errs.join('\n   '));
+    lines.push('   포지션 카드: ' + card);
+    lines.push('   계산기: ' + calc);
+  });
+  document.getElementById('panel').textContent = lines.join('\n');
+}
+setInterval(poll, 1000);
+poll();
+</script>
+</body>
+</html>
