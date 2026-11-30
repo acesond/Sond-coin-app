@@ -9,64 +9,74 @@
   .pane{border:1px solid #1e2a3c; border-radius:10px; padding:6px; background:#050a14}
   .pane b{display:block; font-size:11px; color:#8fa3bd; margin:0 0 5px 2px}
   iframe{display:block; border:0; border-radius:6px; background:#0b1320}
-  #panel{position:fixed; left:0; right:0; bottom:0; max-height:34%; overflow:auto; padding:8px 10px;
-         background:rgba(3,7,14,.94); border-top:1px solid #1e2a3c; font:11px/1.45 ui-monospace,monospace; color:#9fe6bd; white-space:pre-wrap}
+  #trap{position:absolute; left:-4000px; top:0; width:1024px; height:768px; border:0}
+  #panel{position:fixed; left:0; right:0; bottom:0; max-height:32%; overflow:auto; padding:8px 10px;
+         background:rgba(3,7,14,.95); border-top:1px solid #1e2a3c; font:11px/1.45 ui-monospace,monospace; color:#9fe6bd; white-space:pre-wrap}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="pane"><b>모바일 390×844</b><iframe id="fM" name="mobile390" title="390×844" width="390" height="844"></iframe></div>
-  <div class="pane"><b>데스크톱 1280×900</b><iframe id="fD" name="desktop1280" title="1280×900" width="1280" height="900"></iframe></div>
+  <div class="pane"><b>모바일 390×844 · 라이브 index.html</b><iframe id="fM" title="mobile 390x844" width="390" height="844"></iframe></div>
+  <div class="pane"><b>데스크톱 1280×900 · 라이브 index.html</b><iframe id="fD" title="desktop 1280x900" width="1280" height="900"></iframe></div>
 </div>
+<iframe id="trap" title="error trap copy" src="zz-verify-app.html"></iframe>
 <div id="panel">준비 중…</div>
 <script>
 /* #69 검증 전용 페이지 — 같은 오리진(acesond.github.io)이라 앱과 localStorage 를 공유합니다.
-   진행 중 포지션 하나를 로컬에만 심어(시트 동기화 대상 아님) 포지션 카드의 1·2차 목표 도달 예상을 봅니다. */
+   진행 중 포지션 하나를 로컬에만 심어(포지션은 시트 동기화 대상이 아님) 포지션 카드의
+   1차·2차 목표 칸 도달 예상을 봅니다. 두 큰 iframe 은 «라이브 index.html» 그대로입니다. */
 try {
-  var POS = { BTCAUSDT: null };
   localStorage.setItem('maeyo.positions.v1', JSON.stringify({
     BTCUSDT: { side:'short', entry:60800, stop:61170, t1:58750, t2:58200, lev:5, at:Date.now(), half:false }
   }));
 } catch (e) {}
 
-var frames = [document.getElementById('fM'), document.getElementById('fD')];
-frames.forEach(function(f){ f.src = 'zz-verify-app.html'; });
+var fM = document.getElementById('fM'), fD = document.getElementById('fD'), fT = document.getElementById('trap');
+fM.src = 'index.html'; fD.src = 'index.html';
 
 function scrollToPos(){
-  frames.forEach(function(f){
+  [fM, fD].forEach(function(f){
     try {
-      var d = f.contentDocument;
-      if (!d) return;
+      var d = f.contentDocument; if (!d) return;
       var el = d.querySelector('#posBox .pos') || d.getElementById('posBox');
       if (el) el.scrollIntoView({ block:'center' });
-      var calc = d.getElementById('calcEta');
-      if (calc && !f.__calcShown) { f.__calcShown = true; }
     } catch (e) {}
   });
 }
 setTimeout(scrollToPos, 6000);
 setTimeout(scrollToPos, 12000);
-setTimeout(scrollToPos, 20000);
+setTimeout(scrollToPos, 24000);
 
+function read(f){
+  var o = { errs:[], ov:null, cells:[], note:'' };
+  try {
+    var d = f.contentDocument;
+    o.errs = (f.contentWindow.__errs || []).slice();
+    if (d && d.documentElement) o.ov = d.documentElement.scrollWidth - d.documentElement.clientWidth;
+    if (d){
+      var legs = d.querySelectorAll('#posBox .pos-leg');
+      if (legs.length >= 4){
+        o.cells.push('1차=' + (legs[2].innerText || '').replace(/\s+/g, ' ').trim());
+        o.cells.push('2차=' + (legs[3].innerText || '').replace(/\s+/g, ' ').trim());
+      }
+      var nt = d.querySelector('#posBox .pos-eta-note');
+      o.note = nt ? nt.innerText.replace(/\s+/g, ' ').trim() : '없음';
+    }
+  } catch (e) { o.errs.push('접근 불가: ' + e.message); }
+  return o;
+}
 function poll(){
   var lines = [];
-  frames.forEach(function(f, i){
-    var name = f.getAttribute('title');
-    var errs = [], ov = null, card = null, eta = null, calc = null;
-    try {
-      var w = f.contentWindow, d = f.contentDocument;
-      errs = (w.__errs || []).slice();
-      if (d && d.documentElement) ov = d.documentElement.scrollWidth - d.documentElement.clientWidth;
-      var pe = d && d.querySelector('#posBox .pos-eta');
-      card = pe ? pe.innerText.replace(/\s+/g, ' ').trim() : '없음';
-      var ce = d && d.getElementById('calcEta');
-      calc = ce ? ce.innerText.replace(/\s+/g, ' ').trim() : '없음';
-    } catch (e) { lines.push('[' + name + '] 접근 불가: ' + e.message); return; }
-    lines.push('[' + name + '] 콘솔 오류 ' + errs.length + ' · 가로 넘침 ' + ov + 'px');
-    if (errs.length) lines.push('   ' + errs.join('\n   '));
-    lines.push('   포지션 카드: ' + card);
-    lines.push('   계산기: ' + calc);
+  [['390', fM], ['1280', fD]].forEach(function(pair){
+    var o = read(pair[1]);
+    lines.push('[' + pair[0] + '] 콘솔 오류 ' + o.errs.length + ' · 가로 넘침 ' + o.ov + 'px');
+    if (o.errs.length) lines.push('   ' + o.errs.join('\n   '));
+    if (o.cells.length) lines.push('   ' + o.cells.join('  |  '));
+    lines.push('   안내: ' + o.note);
   });
+  var t = read(fT);
+  lines.push('[오류수집용 동일본] 콘솔 오류 ' + t.errs.length);
+  if (t.errs.length) lines.push('   ' + t.errs.join('\n   '));
   document.getElementById('panel').textContent = lines.join('\n');
 }
 setInterval(poll, 1000);

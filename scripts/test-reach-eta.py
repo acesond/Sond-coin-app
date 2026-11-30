@@ -12,6 +12,10 @@
      6) 계산 불가 — 캔들 부족·현재가/목표가 없음은 «—» + 사유
      7) 0 나누기 · NaN · Infinity 방어 — 모든 숫자 필드가 유한값
      8) 구조 — 화면에 「추정 · 참고용(확정 예측 아님)」 문구와 셀별 도달 예상 줄이 실제로 있음
+     9) 포지션(이슈 #69) — 진행 중 포지션의 1·2차 목표 칸에 붙는 도달 예상
+        · 롱/숯 TP1·TP2 범위·시각, 이미 도달, 손절선 이탈, 1차 익절(half) 뒤 TP1 자리
+        · 캔들 없음·현재가 없음은 «— 사유», NaN/Infinity 노출 없음
+        · renderPosition 구조 — 두 칸에 posEtaCellHtml 이 각각 붙고 하단에 «추정 · 참고용» 한 줄
 """
 import sys, json, quickjs
 
@@ -43,9 +47,26 @@ for name, mod in (('수작업 가설 카드', SCN), ('자동 후보 카드', AUT
     assert 'reachEtaCtx(' in mod, name + ' 가 도달 예상 컨텍스트를 쓰지 않습니다'
     assert mod.count('etaCellHtml(') >= 2, name + ' 의 목표가 셀에 도달 예상이 붙지 않습니다'
 
+# ---- 포지션 카드(이슈 #69) — 1·2차 목표 칸에만, #45 함수 재사용 ----
+assert 'function posTargetEta(o){' in ETA_MOD, '포지션 도달 예상 함수(posTargetEta)가 없습니다'
+assert 'function posEtaCellHtml(r){' in ETA_MOD, '포지션 칸 표시 함수(posEtaCellHtml)가 없습니다'
+assert '.pos-leg .eta{' in HTML, '포지션 칸 도달 예상 CSS(.pos-leg .eta)가 없습니다'
+assert '.pos-eta-note{' in HTML, '포지션 카드 하단 안내 CSS(.pos-eta-note)가 없습니다'
+POS = block('function renderPosition(){', '/* ========================= 물타기', 'renderPosition')
+assert 'posTargetEta(' in POS, '진행 중 포지션 카드가 #45 모델을 쓰지 않습니다'
+assert POS.count('posEtaCellHtml(') >= 2, '1차·2차 목표 칸 두 곳에 도달 예상이 붙지 않습니다'
+assert "reachEtaCtx(state.mtf['1H'], state.mtf['4H'])" in POS, '상태 컨텍스트를 쓰지 않습니다'
+assert 'half:!!p.half' in POS, '1차 익절(half) 상태가 전달되지 않습니다'
+assert '추정 · 참고용(확정 예측 아님)' in POS, '포지션 카드 하단 «추정 · 참고용» 한 줄이 없습니다'
+# 범위 가드 — 이번 수정은 renderPosition 만. 계산기·손익비는 그대로
+PLAN = block('function renderPlanner(force){', 'let saveTimer = null;', 'renderPlanner')
+assert 'posTargetEta' not in PLAN and 'posEtaCellHtml' not in PLAN, '이번 범위 밖(계산기)에 도달 예상이 들어갔습니다'
+
 PRELUDE = r"""
 if (!globalThis.console) globalThis.console = { warn(){}, log(){} };
 function isNum(v){ return typeof v === 'number' && isFinite(v); }
+/* 앱의 escHtml 과 같은 동작(테스트용) — 포지션 칸 HTML 검사에 필요 */
+function escHtml(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 """
 
 DRIVER = r"""
@@ -158,6 +179,78 @@ globalThis.__run = function(){
   ok('8-4 단위가 섞이면 각각 표기', etaRangeTxt(20, 30) === '약 20시간~1.3일', etaRangeTxt(20, 30));
   ok('8-5 0~0 은 «지금 도달»', etaRangeTxt(0, 0) === '지금 도달', etaRangeTxt(0, 0));
   ok('8-6 NaN 입력은 «—»', etaRangeTxt(NaN, 3) === '—' && etaRangeTxt(-1, 3) === '—');
+
+  /* ================= 9) 포지션 카드 도달 예상 (이슈 #69) ================= */
+  const P = (o) => posTargetEta(Object.assign({ now:NOW, ctx:ctx }, o));
+  const L = P({ entry:100, stop:98, t1:104, t2:110, side:'long', price:100 });
+  ok('9-1 롱 TP1·TP2 두 칸 모두 범위', L.length === 2 && L[0].state === 'ok' && L[1].state === 'ok', L[0].state + '/' + L[1].state);
+  ok('9-2 롱 TP1 «약 2~7시간» + 시각 범위', L[0].text === '약 2~7시간' && /^약 \d\d\/\d\d \d\d:\d\d~/.test(L[0].win), L[0].text + ' | ' + L[0].win);
+  ok('9-3 TP2 가 TP1 보다 오래 걸린다', L[1].hMin > L[0].hMin && L[1].hMax > L[0].hMax, L[0].hMin + '~' + L[0].hMax + ' / ' + L[1].hMin + '~' + L[1].hMax);
+  ok('9-4 남은 거리 % — TP1 +4 · TP2 +10', Math.abs(L[0].pct - 4) < 1e-9 && Math.abs(L[1].pct - 10) < 1e-9, L[0].pct + '/' + L[1].pct);
+  const S = P({ entry:100, stop:102, t1:96, t2:92, side:'short', price:100 });
+  ok('9-5 숏 TP1·TP2 도 범위', S[0].state === 'ok' && S[1].state === 'ok' && S[0].pct < 0, S[0].text + ' / ' + S[1].text);
+
+  /* 이미 도달 — reachEta 를 부르지 않고 «도달» (reverse 문구 방지) */
+  const D1 = P({ entry:100, stop:98, t1:104, t2:110, side:'long', price:105 });
+  ok('9-6 TP1 지나침 → «1차 목표 도달»', D1[0].state === 'done' && D1[0].text === '1차 목표 도달', D1[0].state + ' ' + D1[0].text);
+  ok('9-7 TP1 도달 상태는 시간·시각 없음', !isNum(D1[0].hMin) && D1[0].win === '', D1[0].hMin + '/' + D1[0].win);
+  ok('9-8 TP2 는 아직 ok', D1[1].state === 'ok', D1[1].state);
+  const D2 = P({ entry:100, stop:98, t1:104, t2:110, side:'long', price:111 });
+  ok('9-9 둘 다 지나침 → 둘 다 «도달»', D2[0].state === 'done' && D2[1].state === 'done', D2[0].state + '/' + D2[1].state);
+  const SD = P({ entry:100, stop:102, t1:96, t2:92, side:'short', price:95 });
+  ok('9-10 숏 TP1 지나침 → 도달', SD[0].state === 'done' && SD[1].state === 'ok', SD[0].state + '/' + SD[1].state);
+
+  /* 1차 익절(half) — TP1 칸은 상태 문구, ETA 는 TP2 하나만 */
+  const H = P({ entry:100, stop:98, t1:103, t2:110, side:'long', price:104, half:true });
+  ok('9-11 half → TP1 «1차 익절 완료 · 손절 본절 이동»', H[0].state === 'tp1' && H[0].text === '1차 익절 완료 · 손절 본절 이동', H[0].state + ' ' + H[0].text);
+  ok('9-12 half 뒤 ETA 는 TP2 하나만', H[1].state === 'ok' && isNum(H[1].hMin) && !isNum(H[0].hMin), H[1].state);
+  const H2 = P({ entry:100, stop:98, t1:103, t2:110, side:'long', price:96, half:true });
+  ok('9-13 half 는 손절선 아래여도 TP1 상태 우선', H2[0].state === 'tp1' && H2[1].state === 'stopped', H2[0].state + '/' + H2[1].state);
+
+  /* 손절선 이탈 */
+  const ST = P({ entry:100, stop:98, t1:104, t2:110, side:'long', price:97.5 });
+  ok('9-14 손절선 아래 → 둘 다 «손절선 이탈»', ST[0].state === 'stopped' && ST[1].state === 'stopped', ST[0].state + '/' + ST[0].text);
+  ok('9-15 손절 이탈은 시간값을 만들지 않음', !isNum(ST[0].hMin) && ST[0].win === '', String(ST[0].hMin));
+
+  /* 계산 불가 · 방어 */
+  const NC = P({ entry:100, stop:98, t1:104, t2:110, side:'long', price:100, ctx:undefined, cs1h:[], cs4h:[] });
+  ok('9-16 캔들 없음 → «—» + 사유', NC[0].state === 'na' && NC[0].text === '—' && /캔들/.test(NC[0].why), NC[0].why);
+  const NP = P({ entry:100, stop:98, t1:104, t2:110, side:'long', price:NaN });
+  ok('9-17 현재가 없음 → «— 현재가 없음»', NP[0].state === 'na' && NP[0].short === '현재가 없음', NP[0].short);
+  const NT = P({ entry:100, stop:98, side:'long', price:100 });
+  ok('9-18 목표가 없음 → «— 목표 없음»', NT[0].short === '목표 없음' && NT[1].short === '목표 없음', NT[0].short);
+  const pFlat1 = flatCs(20, 101, 99, 100).concat(flatCs(6, 100.06, 99.94, 100));
+  const FL = P({ entry:100, stop:98, t1:104, t2:110, side:'long', price:100, ctx:reachEtaCtx(pFlat1, cs4) });
+  ok('9-19 횡보 → flat 상태', FL[0].state === 'flat', FL[0].state);
+  const pDown = [];
+  for (let i = 0; i < 40; i++){ const c = 100 - i; pDown.push(C(c + 1, c - 1, c)); }
+  const AG = P({ entry:100, stop:80, t1:104, t2:110, side:'long', price:100, ctx:reachEtaCtx(pDown, cs4) });
+  ok('9-20 역추세 → against 상태', AG[0].state === 'against', AG[0].state);
+  let badP = '';
+  [NaN, 0, 1e-9, 50, 1000, 1e6].forEach(tp => {
+    ['long', 'short'].forEach(sd => {
+      [NaN, 0, 1, 100, 5000].forEach(px => {
+        posTargetEta({ entry:100, stop:sd === 'long' ? 98 : 102, t1:tp, t2:tp * 1.5,
+          side:sd, price:px, ctx:ctx, now:NOW }).forEach(r => {
+          if (isNum(r.hMin) && r.hMin < 0) badP += 'hMin<0 ';
+          if (/NaN|Infinity/.test(String(r.text))) badP += 'text ';
+        });
+      });
+    });
+  });
+  ok('9-21 어떤 조합에서도 음수·비유한 값 없음', badP === '', badP);
+
+  /* 칸 표시(posEtaCellHtml) — 390px 이라 짧은 시간만, 시각은 title */
+  const c1 = posEtaCellHtml(L[0]);
+  ok('9-22 칸은 «🕒 약 2~7시간» 만 보이고 시각은 title', /^<span class="eta" title="[^"]*">🕒 약 2~7시간<\/span>$/.test(c1), c1);
+  ok('9-23 title 에 예상 시각·추정 안내', /11\/\d\d \d\d:\d\d~/.test(c1) && /추정 · 참고용\(확정 예측 아님\)/.test(c1), c1.slice(0, 200));
+  ok('9-24 이미 도달 칸은 ✅', posEtaCellHtml(D1[0]).indexOf('✅ 1차 목표 도달') > 0, posEtaCellHtml(D1[0]));
+  ok('9-25 half 칸은 ✅ 1차 익절 완료 문구', posEtaCellHtml(H[0]).indexOf('✅ 1차 익절 완료 · 손절 본절 이동') > 0, posEtaCellHtml(H[0]));
+  ok('9-26 손절 이탈 칸은 🚨', posEtaCellHtml(ST[0]).indexOf('🚨 손절선 이탈') > 0, posEtaCellHtml(ST[0]));
+  ok('9-27 캔들 없음 칸은 «— 캔들 부족»', /— 캔들/.test(posEtaCellHtml(NC[0])), posEtaCellHtml(NC[0]));
+  ok('9-28 칸 HTML 에 NaN·Infinity·undefined 없음',
+     [c1, posEtaCellHtml(D1[0]), posEtaCellHtml(H[0]), posEtaCellHtml(ST[0]), posEtaCellHtml(NC[0]), posEtaCellHtml(NP[0]), posEtaCellHtml(FL[0]), posEtaCellHtml(AG[0])]
+       .every(h => !/NaN|Infinity|undefined/.test(h)));
 
   return out;
 };
