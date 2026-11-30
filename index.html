@@ -339,6 +339,16 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .pos-leg label{display:block; font-size:9px; color:var(--dim2)}
 .pos-leg b{font-size:12px; font-variant-numeric:tabular-nums; letter-spacing:-.2px}
 .pos-leg.be b{color:#a7f3c4}
+/* 포지션·계산기 — 현재가 → 1차·2차 목표 도달 예상 (이슈 #69) */
+.pos-eta{margin:7px 0 0; padding:6px 8px 4px; border:1px solid rgba(91,140,255,.26); border-radius:10px; background:linear-gradient(180deg,rgba(91,140,255,.09),rgba(11,19,32,.7))}
+.pos-eta .pe-row{display:flex; align-items:flex-start; gap:6px; font-size:10px; line-height:1.45; font-variant-numeric:tabular-nums; letter-spacing:-.1px; min-width:0}
+.pos-eta .pe-row + .pe-row{margin-top:1px}
+.pos-eta .pe-lab{flex:none; width:46px; padding-top:1px; font-size:9px; font-weight:800; color:#9fb6d8; word-break:keep-all}
+.pos-eta .pe-v{flex:1; min-width:0; color:#dbe6f5; word-break:keep-all; overflow-wrap:anywhere}
+.pos-eta .pe-v.na{color:#96a8c0}
+.pos-eta .pe-v .pe-d{color:#9fb6d8; font-weight:700}
+.pos-eta .pe-cap{display:block; margin-top:3px; font-size:8.5px; color:#6b7a8f; line-height:1.4; letter-spacing:0; word-break:keep-all}
+.calc-eta{margin:7px 0 0}
 .pos-guide{margin-top:8px; border-radius:11px; padding:8px 9px; border:1px solid rgba(147,162,182,.26); background:#0b1320}
 .pos-guide .pg-t{font-size:12px; font-weight:800; letter-spacing:-.2px; line-height:1.35; word-break:keep-all}
 .pos-guide .pg-m{font-size:10.5px; color:var(--dim2); line-height:1.5; margin-top:2px; word-break:keep-all}
@@ -1545,6 +1555,7 @@ section{scroll-margin-top:calc(var(--hdrH) + 20px)}
         <div class="calc-cell"><label>목표 2차</label><b id="cR2">—</b></div>
         <div class="calc-cell"><label>청산가 (격리 근사)</label><b id="cLiq">—</b></div>
       </div>
+      <div class="calc-eta" id="calcEta"></div>
       <div class="status-strip" id="statusStrip">
         <span class="big" id="statusBig">—</span>
         <span class="sub" id="statusSub"></span>
@@ -2491,6 +2502,66 @@ function etaCellHtml(target, side, ctx, price){
   }
   if (r.kind === 'na') return '<span class="eta na" title="' + r.why + '">— ' + r.short + '</span>';
   return '<span class="eta na">' + r.text + '</span>';
+}
+/* ---------------- 포지션 카드 · 계산기의 1·2차 목표 도달 예상 (2026-11-30 · 이슈 #69) ----------------
+   #45 의 reachEta 를 목표가 «두 개» 에 그대로 먹이고, 포지션 상태만 얹습니다.
+   "포지션을 잡았는데 1차·2차 목표가 언제쯤이냐" 를 현재가 기준으로 한눈에 보여 주는 데 씁니다.
+   state: ok(범위) · done(이미 도달) · stopped(손절선 이탈) · flat/against/reverse/na(#45 그대로)
+   순수 함수 — scripts/test-pos-eta.py 가 quickjs 로 직접 부릅니다. */
+function posTargetEta(o){
+  o = o || {};
+  const now = isNum(o.now) ? o.now : Date.now();
+  const side = o.side === 'short' ? 'short' : 'long';
+  const long = side === 'long';
+  const price = o.price, stop = o.stop;
+  const one = (key, label, target) => {
+    const r = reachEta({ target:target, price:price, side:side, ctx:o.ctx, cs1h:o.cs1h, cs4h:o.cs4h, now:now });
+    const row = { key:key, label:label, target:target, state:'na', text:'—', win:'', why:'',
+                  pct:NaN, hMin:NaN, hMax:NaN, atMin:NaN, atMax:NaN };
+    if (!isNum(target) || target <= 0){ row.text = '목표가 없음'; row.why = '목표가가 없습니다'; return row; }
+    if (!isNum(price) || price <= 0){ row.text = '현재가 없음'; row.why = '현재가를 기다리는 중입니다'; return row; }
+    row.pct = (target - price) / price * 100;
+    /* 이미 지나온 목표 — 시간을 만들지 않고 «도달» 로만 */
+    if (long ? price >= target : price <= target){
+      row.state = 'done';
+      row.text = label + ' 도달';
+      row.why = '현재가가 이미 ' + label + '에 닿았습니다';
+      return row;
+    }
+    /* 손절선 쪽으로 밀린 자리 — 도달 예상 대신 상태만 */
+    if (isNum(stop) && stop > 0 && (long ? price <= stop : price >= stop)){
+      row.state = 'stopped';
+      row.text = '손절선 이탈 — 추정 없음';
+      row.why = '현재가가 손절선을 지나 도달 예상을 만들지 않습니다';
+      return row;
+    }
+    row.state = r.kind;             /* ok · flat · against · reverse · na */
+    row.text = r.text;
+    row.win = r.win || '';
+    row.why = r.why || '';
+    row.hMin = r.hMin; row.hMax = r.hMax;
+    row.atMin = r.atMin; row.atMax = r.atMax;
+    return row;
+  };
+  return [one('t1', '1차 목표', o.t1), one('t2', '2차 목표', o.t2)];
+}
+/* 화면 블록 — 두 목표 도달 예상 + «단순 추정» 안내. 목표가가 하나도 없으면 빈 문자열 */
+function posEtaHtml(o){
+  o = o || {};
+  const rows = posTargetEta(o);
+  if (!rows.some(r => isNum(r.target) && r.target > 0)) return '';
+  const icon = r => r.state === 'done' ? '✅' : r.state === 'stopped' ? '🚨'
+    : r.state === 'ok' ? '🕒' : r.state === 'na' ? '—' : '⏸';
+  const line = r => {
+    const txt = r.state === 'ok' ? (r.text + (r.win && r.text !== '지금 도달' ? ' · ' + r.win : '')) : r.text;
+    const dst = isNum(r.pct) && Math.abs(r.pct) >= 0.005
+      ? ' <span class="pe-d">(' + (r.pct > 0 ? '+' : '') + (Math.round(r.pct * 100) / 100) + '%)</span>' : '';
+    return '<div class="pe-row"><span class="pe-lab">' + r.label + '까지</span>' +
+      '<span class="pe-v' + (r.state === 'ok' ? '' : ' na') + '" title="' + escHtml(r.why) + '">' +
+        icon(r) + ' ' + escHtml(txt) + dst + '</span></div>';
+  };
+  return '<div class="pos-eta">' + rows.map(line).join('') +
+    '<span class="pe-cap">최근 변동성(1H·4H ATR) 기반 단순 추정이며 실제 도달 시점을 보장하지 않습니다.</span></div>';
 }
 /* 반대 방향으로 ATR×2.5 넘게 밀린 자리만 피벗으로 인정 — 잔파동을 걸러 3~9개 수준의 모노웨이브만 남깁니다 */
 function extractMonowaves(cs, atr){
@@ -5884,6 +5955,12 @@ function renderPlanner(force){
     ? '-' + c.loss.toFixed(1) + ' / +' + (isNum(c.profit1) ? c.profit1.toFixed(1) : '0') + ' USDT'
     : '증거금 입력 시 계산';
   renderFeeBox(c);
+  /* 계산기 목표가가 잨혔을 때 — 현재가 → 1차·2차 목표 도달 예상 (이슈 #69) */
+  const ce = $('#calcEta');
+  if (ce) ce.innerHTML = (isNum(p.t1) || isNum(p.t2))
+    ? posEtaHtml({ entry:p.entry, stop:p.stop, t1:p.t1, t2:p.t2, side:p.side,
+        price:currentPrice(), ctx:reachEtaCtx(state.mtf['1H'], state.mtf['4H']) })
+    : '';
   const strip = $('#statusStrip');
   strip.className = 'status-strip ' + c.status.cls;
   $('#statusBig').textContent = c.status.big;
@@ -7558,6 +7635,9 @@ function renderPosition(){
       (nPart ? ' <span class="pmp">· 부분 청산 ' + nPart + '회</span>' : '') + '</div>'
     : '';
   const leg = (lab, val, extra) => '<div class="pos-leg' + (extra ? ' ' + extra : '') + '"><label>' + lab + '</label><b>' + (isNum(val) ? fmtPx(val) : '—') + '</b></div>';
+  /* 현재가 → 1차·2차 목표 도달 예상 (이슈 #69) — #45 의 ATR 모델을 그대로 */
+  const etaBox = posEtaHtml({ entry:p.entry, stop:p.stop, t1:p.t1, t2:p.t2,
+    side:(long ? 'long' : 'short'), price:price, ctx:reachEtaCtx(state.mtf['1H'], state.mtf['4H']) });
 
   box.innerHTML =
     '<div class="pos ' + (long ? 'long' : 'short') + '">' +
@@ -7579,6 +7659,7 @@ function renderPosition(){
         leg('1차 목표', p.t1, '') +
         leg('2차 목표', p.t2, '') +
       '</div>' +
+      etaBox +
       '<div class="pos-guide ' + k + '"><div class="pg-t">' + ico + ' ' + tt + '</div><div class="pg-m">' + msg + '</div></div>' +
       '<div class="pos-acts">' +
         '<button class="btn ' + (p.half ? 'done' : 'ghost') + '" id="posHalfBtn" type="button">' +
