@@ -1053,6 +1053,10 @@ body.sheet-open{overflow:hidden}
 .scn-cell{background:#0c1421; border:1px solid rgba(30,42,60,.8); border-radius:9px; padding:6px 8px}
 .scn-cell label{display:block; font-size:9.5px; color:var(--dim2); margin-bottom:1px; letter-spacing:.02em}
 .scn-cell b{font-size:13px; font-variant-numeric:tabular-nums; letter-spacing:-.2px}
+.scn-cell .eta{display:block; margin-top:2px; font-size:9.5px; line-height:1.35; color:#8fa3bd; font-variant-numeric:tabular-nums; letter-spacing:-.1px}
+.scn-cell .eta.na{color:#7c8ba0}
+.scn-cell .eta-note{display:block; margin-top:1px; font-size:8.5px; color:#6b7a8f; letter-spacing:0}
+.eta-cap{font-size:10px; color:var(--dim2); line-height:1.5; margin:0 3px 9px}
 .scn-foot{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:9px; flex-wrap:wrap}
 .rr{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
 .rr span{font-size:10.5px; color:var(--dim2)}
@@ -2325,6 +2329,141 @@ function mwAtr(cs){
   const last = a.length ? a[a.length - 1] : NaN;
   if (isNum(last) && last > 0) return last;
   return cs.length ? cs[cs.length - 1].c * 0.005 : NaN;
+}
+/* ------------------- 도달 예상 시간 (2026-11-30 · 이슈 #45) -------------------
+   "이 1.2% 가 30분인지 3일인지" 를 보여 주기 위해 목표가까지 남은 거리를
+   1H ATR(14)·4H ATR(14) 기반 «시간당 기대 이동폭» 으로 나눕니다.
+   · ATR 만큼 매 시간 간다는 가정은 낙관적이라 계수 0.3~0.5 를 곱해 최소~최대 «범위» 로만 표시
+   · 7일을 넘으면 «7일+», 횡보·역추세·방향 반대면 시간을 만들지 않고 문구로 대체
+   · 확정 예측이 아닙니다 — 화면에 «추정 · 참고용(확정 예측 아님)» 을 함께 표시
+   계산부는 순수 함수(reachEtaCtx · reachEta)로 분리해 scripts/test-reach-eta.py 가 quickjs 로 직접 부릅니다. */
+const ETA_CFG = {
+  K_MIN: 0.3,        /* 느린 쪽 계수 — ATR 의 30% 만큼만 시간당 이동한다고 보수적으로 */
+  K_MAX: 0.5,        /* 빠른 쪽 계수 */
+  CAP_H: 168,        /* 상한 7일 — 넘으면 «7일+» */
+  FLAT_BARS: 6,      /* 횡보 판정 — 최근 6봉 전체 변동폭 */
+  FLAT_RATIO: 1.0,   /* …이 1H ATR × 1.0 미만이면 횡보 */
+  TREND_BARS: 12,    /* 역추세 판정 — 최근 12봉 확정 종가 누적 변동 */
+  TREND_ATR: 1.5     /* …이 1H ATR × 1.5 넘게 목표 반대 방향이면 역추세 */
+};
+/* 확정 마감봉만 — 진행 중 봉이 ATR·추세를 흔들지 않게 합니다 */
+function etaConf(cs){
+  const out = [];
+  (Array.isArray(cs) ? cs : []).forEach(c => {
+    if (!c || !isNum(c.h) || !isNum(c.l) || !isNum(c.c) || c.h < c.l) return;
+    if (c.conf === false) return;
+    out.push(c);
+  });
+  return out;
+}
+/* 여러 목표가에 재사용하는 컨텍스트 — ATR·시간당 속도·횡보·추세를 한 번만 계산 */
+function reachEtaCtx(cs1h, cs4h){
+  const c1 = etaConf(cs1h), c4 = etaConf(cs4h);
+  const a1 = calcATR(c1, 14), a4 = calcATR(c4, 14);
+  const atr1h = a1.length ? a1[a1.length - 1] : NaN;
+  const atr4h = a4.length ? a4[a4.length - 1] : NaN;
+  const has1 = isNum(atr1h) && atr1h > 0;
+  const has4 = isNum(atr4h) && atr4h > 0;
+  if (!has1 && !has4) return { ok:false, why:'1H·4H 캔들이 부족해 ATR 을 계산하지 못했습니다', short:'캔들 부족', atr1h:NaN, atr4h:NaN };
+  /* 4H ATR 은 4시간치 변동 — 시간당으로 나눠 1H ATR 과 같은 단위로 비교합니다 */
+  const per1 = has1 ? atr1h : atr4h / 4;
+  const per4 = has4 ? atr4h / 4 : atr1h;
+  const fast = Math.max(per1, per4), slow = Math.min(per1, per4);
+  /* 횡보 — 최근 6봉 전체 변동폭(최고 고가 − 최저 저가)이 1H ATR 보다 작으면 정체 */
+  let flat = false;
+  if (has1 && c1.length >= ETA_CFG.FLAT_BARS){
+    const win = c1.slice(-ETA_CFG.FLAT_BARS);
+    let hi = -Infinity, lo = Infinity;
+    win.forEach(c => { if (c.h > hi) hi = c.h; if (c.l < lo) lo = c.l; });
+    flat = isNum(hi) && isNum(lo) && (hi - lo) < atr1h * ETA_CFG.FLAT_RATIO;
+  }
+  /* 역추세 — 최근 12봉 확정 종가의 순변동이 목표 반대 방향으로 1H ATR×1.5 넘게 서 있으면 보류 */
+  let trend = 0;
+  if (has1 && c1.length >= 2){
+    const win = c1.slice(-ETA_CFG.TREND_BARS);
+    const move = win[win.length - 1].c - win[0].c;
+    if (isNum(move) && Math.abs(move) >= atr1h * ETA_CFG.TREND_ATR) trend = move > 0 ? 1 : -1;
+  }
+  return { ok:true, atr1h:has1 ? atr1h : NaN, atr4h:has4 ? atr4h : NaN, fast:fast, slow:slow,
+           flat:flat, trend:trend, lastT:(c1.length ? c1[c1.length - 1].t : NaN) };
+}
+/* 시간(시간) → 숫자·단위. 1시간 미만은 분, 24시간 이상은 일 */
+function etaNum(h){
+  if (!isNum(h) || h < 0) return { v:NaN, u:'' };
+  if (h < 1) return { v:Math.max(1, Math.round(h * 60)), u:'분' };
+  if (h < 24) return { v:Math.round(h), u:'시간' };
+  return { v:Math.round(h / 2.4) / 10, u:'일' };
+}
+/* 최소~최대 시간 → "약 4~15시간" / "약 2.5~5일" / 상한 넘으면 "7일+" */
+function etaRangeTxt(hMin, hMax){
+  if (!isNum(hMin) || !isNum(hMax) || hMin < 0 || hMax < 0) return '—';
+  if (hMin <= 0.02 && hMax <= 0.02) return '지금 도달';
+  const cap = ETA_CFG.CAP_H;
+  const lo = Math.min(hMin, cap), hi = Math.min(hMax, cap);
+  const A = etaNum(lo), B = etaNum(hi);
+  if (!isNum(A.v) || !isNum(B.v)) return '—';
+  let txt = (A.u === B.u && A.v === B.v) ? ('약 ' + A.v + B.u)
+    : (A.u === B.u) ? ('약 ' + A.v + '~' + B.v + B.u)
+    : ('약 ' + A.v + A.u + '~' + B.v + B.u);
+  if (hMax > cap) txt += '+';
+  return txt;
+}
+/* 도달 예상 시각 — kst() 가 있으면 앱 표기, 없으면(테스트) KST 직접 계산 */
+function etaClock(ts){
+  if (!isNum(ts)) return '—';
+  try { if (typeof kst === 'function') return kst(ts, true); } catch (e){}
+  const d = new Date(ts + 9 * 3600 * 1000);
+  const p = n => (n < 10 ? '0' : '') + n;
+  return p(d.getUTCMonth() + 1) + '/' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+}
+/* 목표가 하나의 도달 예상 — 순수 함수. o = { target, price, side, cs1h, cs4h, ctx, now }
+   kind: ok(범위) · reverse(방향 반대) · flat(횡보) · against(역추세) · na(계산 불가) */
+function reachEta(o){
+  o = o || {};
+  const now = isNum(o.now) ? o.now : Date.now();
+  const target = o.target, price = o.price, side = o.side;
+  const mk = (kind, extra) => Object.assign({ ok:kind === 'ok', kind:kind, target:target, price:price,
+    dist:NaN, distPct:NaN, hMin:NaN, hMax:NaN, atMin:NaN, atMax:NaN, text:'—', win:'', why:'', short:'' }, extra || {});
+  const na = (why, short) => mk('na', { why:why, short:short || '계산 불가', text:'—' });
+  if (!isNum(target) || target <= 0) return na('목표가가 없습니다', '목표가 없음');
+  if (!isNum(price) || price <= 0) return na('현재가를 기다리는 중입니다', '현재가 없음');
+  const C = o.ctx || reachEtaCtx(o.cs1h, o.cs4h);
+  const dist = Math.abs(target - price);
+  const distPct = dist / price * 100;
+  const dir = target > price ? 1 : target < price ? -1 : 0;
+  const base = { dist:dist, distPct:distPct };
+  if (!C || !C.ok) return Object.assign(na((C && C.why) || 'ATR 을 계산하지 못했습니다', (C && C.short) || '캔들 부족'), base);
+  /* 목표가가 현재가 «뒤쪽» 이면 시간을 만들지 않습니다 */
+  if ((side === 'long' && dir < 0) || (side === 'short' && dir > 0))
+    return Object.assign(mk('reverse', base), { text:'방향 반대 · 도달 조건 미충족', why:'목표가가 현재가 ' + (dir > 0 ? '위' : '아래') + '에 있어 ' + (side === 'long' ? '롱' : '숏') + ' 목표 방향과 반대입니다' });
+  if (dir === 0) return Object.assign(mk('ok', base), { ok:true, hMin:0, hMax:0, atMin:now, atMax:now, text:'지금 도달', win:'' });
+  if (C.flat) return Object.assign(mk('flat', base), { text:'횡보 — 도달 시점 불확실', why:'최근 ' + ETA_CFG.FLAT_BARS + '봉 변동폭이 1H ATR 보다 작아 방향성이 없습니다' });
+  if ((dir > 0 && C.trend < 0) || (dir < 0 && C.trend > 0))
+    return Object.assign(mk('against', base), { text:'역방향 — 시간 추정 보류', why:'최근 12봉 추세가 목표와 반대 방향으로 서 있어 시간을 추정하지 않습니다' });
+  const fast = C.fast, slow = C.slow;
+  if (!isNum(fast) || !isNum(slow) || !(fast > 0) || !(slow > 0))
+    return Object.assign(na('ATR 이 0 에 가까워 시간을 계산하지 못했습니다', 'ATR 0'), base);
+  let hMin = dist / (fast * ETA_CFG.K_MAX);
+  let hMax = dist / (slow * ETA_CFG.K_MIN);
+  if (!isNum(hMin) || !isNum(hMax) || hMin < 0 || hMax < 0) return Object.assign(na('시간을 계산하지 못했습니다', '계산 불가'), base);
+  if (hMax < hMin){ const t = hMin; hMin = hMax; hMax = t; }
+  const atMin = now + Math.min(hMin, ETA_CFG.CAP_H) * 3600000;
+  const atMax = now + Math.min(hMax, ETA_CFG.CAP_H) * 3600000;
+  const text = etaRangeTxt(hMin, hMax);
+  const win = '약 ' + etaClock(atMin) + '~' + etaClock(atMax) + '경';
+  const atrTxt = v => isNum(v) && v > 0 ? String(Math.round(v * 100) / 100) : '—';
+  return Object.assign(mk('ok', base), { ok:true, hMin:hMin, hMax:hMax, atMin:atMin, atMax:atMax, text:text, win:win,
+    why:'1H ATR ' + atrTxt(C.atr1h) + ' · 4H ATR ' + atrTxt(C.atr4h) + ' 기준' });
+}
+/* 화면 한 줄 — 목표가 셀 아래에 붙는 도달 예상. 계산 불가는 «— 사유» */
+function etaCellHtml(target, side, ctx, price){
+  const r = reachEta({ target:target, price:(isNum(price) ? price : currentPrice()), side:side, ctx:ctx });
+  if (r.kind === 'ok'){
+    const t = '🕒 ' + r.text + (r.win && r.text !== '지금 도달' ? ' · ' + r.win : '');
+    return '<span class="eta" title="추정 · 참고용(확정 예측 아님) — ' + r.why + '">' + t + '</span>';
+  }
+  if (r.kind === 'na') return '<span class="eta na" title="' + r.why + '">— ' + r.short + '</span>';
+  return '<span class="eta na">' + r.text + '</span>';
 }
 /* 반대 방향으로 ATR×2.5 넘게 밀린 자리만 피벗으로 인정 — 잔파동을 걸러 3~9개 수준의 모노웨이브만 남깁니다 */
 function extractMonowaves(cs, atr){
@@ -4858,7 +4997,10 @@ function renderScenarios(){
   const bestN = an ? Math.max(an.nS, an.nL) : 0;
   const liveSide = an && bestN >= 2 && !(an.zone && an.zone.code === 'void') ? an.side : null;
   const prim = an ? hypPrimaryFor(an) : null;
-  host.innerHTML = hypAgeBannerHtml() + slots.map(slot => {
+  /* 도달 예상 시간 — 가설 카드의 진입·1차·2차 셀 아래에 붙습니다(이슈 #45) */
+  const etaCtx = reachEtaCtx(state.mtf['1H'], state.mtf['4H']);
+  const etaCap = '<div class="eta-cap">🕒 도달 예상 시간은 1H·4H ATR(14) 기반 <b>추정 · 참고용(확정 예측 아님)</b>입니다 — 이 값으로 진입 판단을 대신하지 않습니다.</div>';
+  host.innerHTML = hypAgeBannerHtml() + etaCap + slots.map(slot => {
     const def = hypOf(slot);
     const p = planFor(slot);
     const c = calcPlan(p);
@@ -4878,10 +5020,10 @@ function renderScenarios(){
         '<div class="scn-dist">진입까지 <b style="color:' + (d >= 0 ? 'var(--up)' : 'var(--down)') + '">' + fmtPct(d) + '</b></div></div>' +
       miniChartSVG(slot) +
       '<div class="scn-grid">' +
-        '<div class="scn-cell"><label>진입</label><b>' + fmtPx(p.entry) + '</b></div>' +
+        '<div class="scn-cell"><label>진입</label><b>' + fmtPx(p.entry) + '</b>' + etaCellHtml(p.entry, null, etaCtx, price) + '</div>' +
         '<div class="scn-cell"><label>손절 · 근거 무효화</label><b>' + fmtPx(p.stop) + '</b></div>' +
-        '<div class="scn-cell"><label>1차 목표</label><b>' + fmtPx(p.t1) + '</b></div>' +
-        '<div class="scn-cell"><label>2차 목표</label><b>' + fmtPx(p.t2) + '</b></div>' +
+        '<div class="scn-cell"><label>1차 목표</label><b>' + fmtPx(p.t1) + '</b>' + etaCellHtml(p.t1, def.kind, etaCtx, price) + '</div>' +
+        '<div class="scn-cell"><label>2차 목표</label><b>' + fmtPx(p.t2) + '</b>' + etaCellHtml(p.t2, def.kind, etaCtx, price) + '</div>' +
       '</div>' +
       '<div class="scn-foot"><div class="rr"><span>손익비</span><b class="num">' +
         (isNum(c.r1) ? c.r1.toFixed(2) : '—') + ':1</b><span>/</span><b class="num">' + (isNum(c.r2) ? c.r2.toFixed(2) : '—') + ':1</b>' +
@@ -5230,10 +5372,13 @@ function renderAuto1Verdict(a){
   if (checksHost) checksHost.innerHTML = v.checks.map((e, i) =>
     '<div class="ev-item"><span class="ev-ico ' + (e.ok ? 'y' : 'n') + '">' + (e.ok ? '✓' : '✗') + '</span>' +
     '<span><b>' + nm[i] + ' ' + e.name + '</b> — ' + e.text + '</span></div>').join('');
-  const cell = (k, val) => '<div class="scn-cell"><label>' + k + '</label><b>' + val + '</b></div>';
+  const cell = (k, val, eta) => '<div class="scn-cell"><label>' + k + '</label><b>' + val + '</b>' + (eta || '') + '</div>';
   const rrCls = v.rrOk ? '#86efac' : '#fca5a5';
-  if (nums) nums.innerHTML = '<div class="scn-grid">' + cell('진입', fmtPx(h.entry)) + cell('손절 · 무효화', fmtPx(h.stop)) +
-    cell('1차 목표', fmtPx(h.t1)) + cell('2차 목표', fmtPx(h.t2)) + '</div>' +
+  /* 도달 예상 시간 — 자동 1 카드의 진입·1차·2차에도 같은 값»(이슈 #45) */
+  const eCtx = reachEtaCtx(state.mtf['1H'], state.mtf['4H']);
+  const ePrice = currentPrice();
+  if (nums) nums.innerHTML = '<div class="scn-grid">' + cell('진입', fmtPx(h.entry), etaCellHtml(h.entry, null, eCtx, ePrice)) + cell('손절 · 무효화', fmtPx(h.stop)) +
+    cell('1차 목표', fmtPx(h.t1), etaCellHtml(h.t1, v.side, eCtx, ePrice)) + cell('2차 목표', fmtPx(h.t2), etaCellHtml(h.t2, v.side, eCtx, ePrice)) + '</div>' +
     '<div style="margin-top:7px; font-size:10.5px; color:var(--dim); line-height:1.55; font-variant-numeric:tabular-nums">' +
       '진입가 기준 1차 <b>' + (isNum(v.rrE1) ? v.rrE1.toFixed(1) : '—') + ':1</b> / 2차 <b>' + (isNum(v.rrE2) ? v.rrE2.toFixed(1) : '—') + ':1</b>' +
       ' · 현재가 기준 1차 <b style="color:' + (isNum(v.rrN1) && v.rrN1 >= 3 ? '#86efac' : '#fca5a5') + '">' + (isNum(v.rrN1) && v.rrN1 > 0 ? v.rrN1.toFixed(1) : '—') + ':1</b>' +
@@ -5249,7 +5394,8 @@ function renderAuto1Verdict(a){
      v.reason === 'past' ? '목표를 지나 만료된 자리입니다.' :
      '근거가 겹칠 때까지 기다립니다.') +
     '<br><span style="color:var(--dim2)">이 카드는 4H 캔들로 매 갱신 다시 계산하는 <b>참고용</b>입니다 — 위 «멀티 타임프레임 판정»·ntfy 알림·시트 기록은 수작업 가설 기준 그대로입니다. ' +
-    '4H ATR(14) ' + fmtPx(v.auto.atr) + ' · 모노웨이브 ' + ((v.auto.waves || []).length) + '개 · 마지막 4H 봉 ' + kst(v.auto.at, true) + ' 기준' + (v.weak ? ' · 78.6% 초과 약한 자리' : '') + '.</span>';
+    '4H ATR(14) ' + fmtPx(v.auto.atr) + ' · 모노웨이브 ' + ((v.auto.waves || []).length) + '개 · 마지막 4H 봉 ' + kst(v.auto.at, true) + ' 기준' + (v.weak ? ' · 78.6% 초과 약한 자리' : '') + '.</span>' +
+    '<br><span style="color:var(--dim2)">🕒 도달 예상 시간은 1H·4H ATR(14) 기반 <b>추정 · 참고용(확정 예측 아님)</b>입니다.</span>';
   if (age) age.textContent = '4H 모노웨이브 · 1H 타이밍 · ' + (v.auto.at ? kst(v.auto.at, true) + ' 기준' : '실시간');
 }
 /* 자동 1 판정 → 타점 계획(#planSec)으로 내려가기
@@ -5290,10 +5436,11 @@ function renderAutoScenarios(){
   const price = currentPrice();
   const dpn = symOf(state.sym).dp;
   const rd = v => +(+v).toFixed(dpn);
+  const etaCtx = reachEtaCtx(state.mtf['1H'], state.mtf['4H']);
   host.innerHTML = head +
     '<div style="margin:0 3px 9px; font-size:10.5px; line-height:1.55; color:var(--dim2)">4H ATR(14) ' + fmtPx(r.atr) + ' · 전환 기준 ×2.5 = ' + fmtPx(r.atr * 2.5) +
     ' · 모노웨이브 ' + r.waves.length + '개 · 마지막 4H 봉 ' + kst(r.at, true) + ' 기준. ' +
-    '비율은 학습용 가정이며, 숫자는 매 갱신마다 새로 계산됩니다.</div>' +
+    '비율은 학습용 가정이며, 숫자는 매 갱신마다 새로 계산됩니다.<br>🕒 도달 예상 시간은 1H·4H ATR(14) 기반 <b>추정 · 참고용(확정 예측 아님)</b>입니다.</div>' +
     r.list.map(h => {
       const p = { side:h.side, entry:h.entry, stop:h.stop, t1:h.t1, t2:h.t2, lev:5, margin:0 };
       const c = calcPlan(p);
@@ -5305,10 +5452,10 @@ function renderAutoScenarios(){
           h.tags.map(t => '<span class="badge ' + t.cls + '">' + t.t + '</span>').join('') + '</span></div>' +
           '<div class="scn-dist">진입까지 <b style="color:' + (d >= 0 ? 'var(--up)' : 'var(--down)') + '">' + fmtPct(d) + '</b></div></div>' +
         '<div class="scn-grid">' +
-          '<div class="scn-cell"><label>진입</label><b>' + fmtPx(h.entry) + '</b></div>' +
+          '<div class="scn-cell"><label>진입</label><b>' + fmtPx(h.entry) + '</b>' + etaCellHtml(h.entry, null, etaCtx, price) + '</div>' +
           '<div class="scn-cell"><label>손절 · 근거 무효화</label><b>' + fmtPx(h.stop) + '</b></div>' +
-          '<div class="scn-cell"><label>1차 목표</label><b>' + fmtPx(h.t1) + '</b></div>' +
-          '<div class="scn-cell"><label>2차 목표</label><b>' + fmtPx(h.t2) + '</b></div>' +
+          '<div class="scn-cell"><label>1차 목표</label><b>' + fmtPx(h.t1) + '</b>' + etaCellHtml(h.t1, h.kind, etaCtx, price) + '</div>' +
+          '<div class="scn-cell"><label>2차 목표</label><b>' + fmtPx(h.t2) + '</b>' + etaCellHtml(h.t2, h.kind, etaCtx, price) + '</div>' +
         '</div>' +
         '<div class="scn-foot"><div class="rr"><span>손익비</span><b class="num">' + (isNum(c.r1) ? c.r1.toFixed(2) : '—') + ':1</b><span>/</span><b class="num">' +
           (isNum(c.r2) ? c.r2.toFixed(2) : '—') + ':1</b> <span class="badge ' + stCls + '">' + stTxt + '</span></div>' +
