@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>#73 매매기록·복기 차트 도달 예상 검증</title>
+<style>
+  html,body{margin:0;background:#0b1220;color:#9fb3cc;font:12px -apple-system,sans-serif}
+  #head{padding:6px 8px;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#8fa3bd;white-space:pre-wrap}
+  iframe{border:0;display:block;background:#05080d}
+  #log{padding:6px 8px;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;color:#8fa3bd}
+</style></head>
+<body>
+<div id="head">측정 준비…</div>
+<iframe id="f"></iframe>
+<pre id="log"></pre>
+<script>
+/* #73 검증 하네스 — zz-verify-73.html(SYNC_URL 을 '' 로 끈 사본)을 390×844 / 1280×900 에 띄우고
+   매매기록 카드·복기 차트의 도달 예상 표시와 가로 넘침·콘솔 오류·NaN 을 잽니다.
+   시트 동기화가 꺼져 있으므로 실제 기록·시트는 건드리지 않고, 검증용 기록은 localStorage 정리로 지웁니다.
+   사용: zz-verify-73-frame.html?w=390&h=844&act=card | ?act=rpl */
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 390), H = +(q.get('h') || 844), ACT = q.get('act') || 'card';
+const f = document.getElementById('f');
+f.width = W; f.height = H; f.style.width = W + 'px'; f.style.height = H + 'px';
+const errs = [];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const note = t => { document.getElementById('head').textContent = t; };
+async function waitFor(fn, ms){
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms){ try { if (fn()) return true; } catch (e){} await wait(400); }
+  return false;
+}
+(async () => {
+  const out = { frame: W + 'x' + H, act: ACT };
+  try {
+    note('앱 사본 불러오는 중…');
+    const html = await (await fetch('zz-verify-73.html?t=' + Date.now(), { cache: 'no-store' })).text();
+    out.copyBytes = html.length;
+    out.syncOff = html.indexOf("const SYNC_URL = '';") >= 0;
+    const w = f.contentWindow;
+    /* 앱이 로드되기 전에 오류 수집기를 붙입니다(document.write 는 window 를 그대로 둡니다) */
+    w.addEventListener('error', e => errs.push('error: ' + (e.message || e.type) + ' @' + (e.lineno || '')));
+    w.addEventListener('unhandledrejection', e => errs.push('reject: ' + ((e.reason && e.reason.message) || e.reason)));
+    const ce = w.console.error, cw = w.console.warn;
+    w.console.error = function(){ errs.push('console.error: ' + Array.prototype.join.call(arguments, ' ')); ce.apply(w.console, arguments); };
+    w.console.warn = function(){ errs.push('console.warn: ' + Array.prototype.join.call(arguments, ' ')); cw.apply(w.console, arguments); };
+    const d = w.document;
+    d.open(); d.write(html); d.close();
+
+    note('캔들·현재가 대기…');
+    out.ready = await waitFor(() => w.eval("(function(){try{return (cacheFor('BTCUSDT').mtfAt||0)>0 && isNum(livePriceOf('BTCUSDT'));}catch(e){return false;}})()"), 25000);
+
+    /* 검증용 진행 기록 — localStorage 에는 저장하지 않고(수동 저장 함수 호출 없음) 화면에만 넣습니다 */
+    w.eval("(function(){var px=livePriceOf('BTCUSDT')||88000;var r=function(k){return Math.round(px*k*10)/10;};" +
+      "tradeLog=[{id:'vt73',sym:'BTCUSDT',code:'BTC',side:'long',lev:5,entry:r(1),stop:r(0.97),t1:r(1.02),t2:r(1.045)," +
+      "at:Date.now()-5400000,status:'open',margin:120,feeMode:'taker',feeRate:0.001,memo:''}];" +
+      "setPage('journal');renderJournal();var el=document.getElementById('jList');if(el)el.scrollIntoView({block:'start'});})()");
+    await wait(1200);
+
+    out.card = w.eval("(function(){var d=document,de=d.documentElement,q1=function(s){return Array.prototype.slice.call(d.querySelectorAll(s));};" +
+      "return {etas:q1('#jList .j-eta').map(function(el){return el.textContent.replace(/\\s+/g,' ').trim();})," +
+      "notes:q1('#jList .j-eta-note').map(function(el){return el.textContent.trim();})," +
+      "tips:q1('#jList .j-eta-c .eta').map(function(el){return el.getAttribute('title');})," +
+      "cellW:q1('#jList .j-eta-c').map(function(el){return Math.round(el.getBoundingClientRect().width);})," +
+      "listW:(d.getElementById('jList')||{clientWidth:0}).clientWidth," +
+      "innerW:w.innerWidth,docW:de.clientWidth,scrollW:de.scrollWidth,overflowX:de.scrollWidth-de.clientWidth," +
+      "nan:/NaN|Infinity|undefined/.test(d.body.innerText||''),bodyH:de.scrollHeight};})()");
+    out.cardMtf = w.eval("(function(){try{return cacheFor('BTCUSDT').mtfAt?1:0;}catch(e){return -1;}})()");
+
+    if (ACT === 'rpl'){
+      note('복기 차트 여는 중…');
+      w.eval("openReplayChart('vt73')");
+      await wait(5000);
+      out.sheet = w.eval("(function(){var d=document,q1=function(s){return Array.prototype.slice.call(d.querySelectorAll(s));};" +
+        "var sh=d.getElementById('sheet');var cv=d.getElementById('rplCanvas');" +
+        "return {badges:q1('#sheet .rc-badge.eta').map(function(e){return e.textContent.trim();})," +
+        "badgeTips:q1('#sheet .rc-badge.eta').map(function(e){return e.getAttribute('title');})," +
+        "legTips:q1('#sheet .rc-leg .rc-li.eta').map(function(e){return e.textContent.replace(/\\s+/g,' ').trim()+' || '+e.getAttribute('title');})," +
+        "etaNote:q1('#sheet .rc-eta-note').map(function(e){return e.textContent.trim();})," +
+        "note:(d.getElementById('rplNote')||{textContent:''}).textContent," +
+        "canvas:cv?[Math.round(cv.getBoundingClientRect().width),Math.round(cv.clientWidth)]:null," +
+        "sheetOverflowX:sh?sh.scrollWidth-sh.clientWidth:null," +
+        "etaMemo:rpl.etaMemo?rpl.etaMemo.rows.map(function(r){return r.key+':'+r.state+':'+r.text;}):null," +
+        "badgeMax:(function(){return rpl.etaMemo?Math.max.apply(null,rpl.etaMemo.rows.map(function(r){return chartEtaBadge(r).length;})):0;})()," +
+        "nan:/NaN|Infinity|undefined/.test(d.body.innerText||'')};})()");
+    }
+
+    /* 정리 — 검증용 기록·저장값 삭제 */
+    w.eval("(function(){try{tradeLog=[];localStorage.removeItem('maeyo.tradeLog.v1');localStorage.removeItem('maeyo.positions.v1');}catch(e){}})()");
+    out.errors = errs;
+    out.errCount = errs.length;
+    document.getElementById('log').textContent = JSON.stringify(out, null, 1);
+    document.title = 'W' + W + ' ' + ACT + ' err' + errs.length + ' ov' + (out.card ? out.card.overflowX : '?');
+    note('완료 — 아래 로그');
+  } catch (e){
+    out.fail = String(e && e.stack || e);
+    document.getElementById('log').textContent = JSON.stringify(out, null, 1);
+    note('실패');
+  }
+})();
+</script>
+</body></html>
