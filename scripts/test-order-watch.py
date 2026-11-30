@@ -76,9 +76,14 @@ BTC_ORDER = {"id": "od-btc", "sym": "BTCUSDT", "side": "short", "kind": "entry",
              "price": _BTC_LIMIT, "margin": 667.2, "lev": 5, "stop": _BTC_SL,
              "t1": float(_BTC_H1["t1"]), "t2": float(_BTC_H1["t2"]),
              "note": "0.618 되돌림 지정가", "status": "pending", "at": 1}
+_ETH_H1 = core.HYP_DATA["HYP"]["ETHUSDT"]["h1"]
+_ETH_H2 = core.HYP_DATA["HYP"]["ETHUSDT"]["h2"]
+_ETH_ENTRY = float(_ETH_H2["entry"])
+_ETH_STOP = float(_ETH_H2["stop"])
+_ETH_SHORT_ENTRY = float(_ETH_H1["entry"])
 ETH_LONG = {"id": "od-eth", "sym": "ETHUSDT", "side": "long", "kind": "entry",
-            "price": 1670.0, "margin": 120.0, "lev": 5, "stop": 1634.0,
-            "t1": 1712.0, "t2": 1742.0, "note": "", "status": "pending", "at": 1}
+            "price": _ETH_ENTRY, "margin": 120.0, "lev": 5, "stop": _ETH_STOP,
+            "t1": float(_ETH_H2["t1"]), "t2": float(_ETH_H2["t2"]), "note": "", "status": "pending", "at": 1}
 
 
 class FakeFeedCandles:
@@ -114,7 +119,7 @@ ev = evaluate(BTC_ORDER, _BTC_QUIET, "down")
 ok("3-1 지정가 0.8% 아래·무효선 여유 → 사유 없음", ev["conds"] == [], [c["key"] for c in ev["conds"]])
 
 # ---------- 4) 지정가 도달 (다른 사유가 없을 때만 따로 알림)
-ev = evaluate(ETH_LONG, 1669, "up")
+ev = evaluate(ETH_LONG, _ETH_ENTRY, "up")
 keys = [c["key"] for c in ev["conds"]]
 ok("4-1 지정가 도달 판정", "reach" in keys, keys)
 ok("4-2 도달 표시", ev["reached"] is True, ev["reached"])
@@ -131,10 +136,10 @@ ok("5-1 박스 하단 아래로 먼저 빠짐 → stale", "stale" in keys, keys)
 ev = evaluate(ETH_LONG, 1690, "down")
 keys = [c["key"] for c in ev["conds"]]
 ok("6-1 롱 4H 구조 반전", "flip4h" in keys, keys)
-ok("6-2 롱 손절선 1634 반영", ev["inval"] == 1634.0, ev["inval"])
+ok("6-2 롱 손절선 %.1f 반영" % _ETH_STOP, ev["inval"] == _ETH_STOP, ev["inval"])
 
 # ---------- 7) 롱: 위로 달아나 관점 식음
-ev = evaluate(ETH_LONG, 1730, "up")
+ev = evaluate(ETH_LONG, round(_ETH_SHORT_ENTRY * 1.03, 1), "up")
 keys = [c["key"] for c in ev["conds"]]
 ok("7-1 롱 지정가가 아래로 멀어짐 → stale", "stale" in keys, keys)
 

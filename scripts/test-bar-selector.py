@@ -30,7 +30,7 @@ def block(start, end, label):
 
 
 # ---- 순수 함수 구간: BARS · MTF · 표시 봉 선택 함수 ----
-BARSELS = block('const BARS = [', '/* 가설선 — 2026-11-29 10:00 KST', 'BARS·표시 봉 선택')
+BARSELS = block('const BARS = [', '/* 가설선 —', 'BARS·표시 봉 선택')
 BNIV = block('const BN_IV = {', '\nasync function fetchCandles', 'BN_IV')
 TABS = block('function renderTabs(){', 'function renderLive(){', 'renderTabs 그룹')
 
