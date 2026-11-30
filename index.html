@@ -1,8 +1,14 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="locked" data-lock-hash="2793555c73023ed59676061b54054f385fe8a89ee98e4a724a2f84cb91b89782">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* #86 비밀번호 잠금 — 본문이 그려지기 전에 해제 상태를 복원합니다(잠금 화면 깜빡임 방지).
+   기대 해시는 <html data-lock-hash> 한 곳에만 두고 본문 스크립트도 같은 값을 읽습니다. */
+window.SOND_LOCK_HASH = document.documentElement.getAttribute('data-lock-hash') || '';
+try { if (localStorage.getItem('sond_coin_auth_v1') === window.SOND_LOCK_HASH) document.documentElement.className = 'auth-ok'; } catch (e) {}
+</script>
 <title>손디코인분석 · 대형 메이저 6종목 실시간</title>
 <meta name="description" content="매억남·박경철 실전 1장 기준으로 바이낸스 USDT-M 선물 대형 메이저 6종목(BTC·ETH·SOL·XRP·BNB·DOGE)을 실시간 분석하는 모바일 웹앱. 멀티 타임프레임 RSI·거래량·다이버전스 자동 판정, 가설 타점, 손익비 계산기, 매매 전 체크리스트.">
 <meta name="theme-color" content="#070b12">
@@ -1259,10 +1265,96 @@ section{scroll-margin-top:calc(var(--hdrH) + 20px)}
   body{font-size:15.5px}
   .chart-wrap{height:470px}
 }
+/* ---------- 비밀번호 잠금 화면 (2026-12-01 · 이슈 #86) ---------- */
+/* 잠긴 동안 본문(헤더·본문·하단탭·시트)은 visibility:hidden — 화면에도, 스크린리더에도 보이지 않습니다.
+   display:none 이 아니라 visibility 라서 차트 캔버스 크기는 그대로 유지되고, 해제 즉시 원래 화면이 됩니다. */
+html.locked, html.locked body{overflow:hidden}
+html.locked body > *:not(.lock):not(script){visibility:hidden!important}
+.lock{
+  position:fixed; inset:0; z-index:9000; display:none; overflow-y:auto;
+  align-items:center; justify-content:center;
+  padding:24px 18px calc(24px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(760px 380px at 50% -120px, rgba(91,140,255,.20), transparent 70%),
+    radial-gradient(520px 320px at 100% 100%, rgba(229,180,90,.08), transparent 70%),
+    var(--bg);
+  -webkit-overflow-scrolling:touch;
+}
+html.locked .lock{display:flex}
+.lock-card{
+  width:100%; max-width:368px; margin:auto; padding:26px 20px 20px; text-align:center;
+  border-radius:20px; border:1px solid var(--line2);
+  background:linear-gradient(165deg,#131d2d 0%,#0e1622 60%,#0c131e 100%);
+  box-shadow:0 26px 60px -30px #000, inset 0 1px 0 rgba(255,255,255,.03);
+}
+.lock-mark{
+  width:54px; height:54px; margin:0 auto 14px; border-radius:17px;
+  display:grid; place-items:center; font-size:25px;
+  background:linear-gradient(145deg,#1b2a44,#101a2b); border:1px solid #33507e;
+  box-shadow:0 12px 26px -18px rgba(91,140,255,.95), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.lock-title{margin:0; font-size:16.5px; font-weight:800; letter-spacing:-.3px}
+.lock-sub{margin:5px 0 18px; font-size:11.5px; color:var(--dim); letter-spacing:-.1px}
+.lock-label{display:block; text-align:left; margin:0 2px 6px; font-size:10.5px; font-weight:800; color:var(--dim2); letter-spacing:.04em}
+.lock-field{position:relative; display:block}
+.lock-input{
+  width:100%; height:46px; padding:0 46px 0 13px; border-radius:12px; outline:0;
+  border:1px solid var(--line2); background:#0a111c; color:var(--txt);
+  font-family:inherit; font-size:16px; letter-spacing:.02em;
+  transition:border-color .15s ease, box-shadow .15s ease;
+}
+.lock-input::placeholder{color:#4c5b70; font-size:13.5px; letter-spacing:-.1px}
+.lock-input:focus{border-color:#3f66b8; box-shadow:0 0 0 3px rgba(91,140,255,.16)}
+.lock-input.bad{border-color:rgba(244,63,94,.8); box-shadow:0 0 0 3px rgba(244,63,94,.15)}
+.lock-eye{
+  position:absolute; right:6px; top:6px; width:34px; height:34px; padding:0; border:0; border-radius:9px;
+  display:grid; place-items:center; background:transparent; color:var(--dim2);
+  font-size:15px; line-height:1; cursor:pointer;
+}
+.lock-eye[aria-pressed="true"]{color:#b9d0f5; background:rgba(91,140,255,.13)}
+.lock-eye:active{background:rgba(91,140,255,.16)}
+.lock-msg{min-height:17px; margin:8px 2px 0; font-size:11px; font-weight:700; color:#ff8fa3; text-align:left; letter-spacing:-.1px}
+.lock-msg.ok{color:#9fe8bb}
+.lock-btn{
+  width:100%; height:46px; margin-top:8px; border:1px solid #3f66b8; border-radius:12px; color:#fff;
+  background:linear-gradient(180deg,#2f5ea8,#24487e);
+  font-family:inherit; font-size:14px; font-weight:800; letter-spacing:-.2px; cursor:pointer;
+  transition:filter .15s ease, transform .08s ease;
+}
+.lock-btn:hover{filter:brightness(1.07)}
+.lock-btn:active{transform:scale(.985)}
+.lock-btn[disabled]{opacity:.62; cursor:progress}
+.lock-foot{margin:12px 0 0; font-size:10px; color:var(--dim2); line-height:1.5; letter-spacing:-.1px}
+.lock-top{color:#c7d6ef; background:rgba(91,140,255,.12); border-color:rgba(91,140,255,.34)}
+.lock-top:active{background:rgba(91,140,255,.2)}
+/* 상단 잠금 버튼이 들어와도 390px에서 가로로 넘치지 않게 — 브랜드가 줄고 부제만 말줄임 */
+.brand{flex:1 1 auto}
+.brand-txt{overflow:hidden}
+.brand-txt b, .brand-txt span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+@media (max-width:420px){
+  .lock-card{padding:22px 16px 18px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
 </style>
 </head>
 <body>
+<!-- ===== #86 비밀번호 잠금 화면 — 잠긴 동안 본문은 CSS로 가려지고 여기만 보입니다 ===== -->
+<div class="lock" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <form class="lock-card" id="lockForm" autocomplete="off" novalidate>
+    <div class="lock-mark" aria-hidden="true">🔒</div>
+    <h1 class="lock-title" id="lockTitle">손디코인분석</h1>
+    <p class="lock-sub">비밀번호를 입력하면 열립니다</p>
+    <label class="lock-label" for="lockInput">비밀번호</label>
+    <div class="lock-field">
+      <input class="lock-input" id="lockInput" name="lock-password" type="password" inputmode="text" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="비밀번호" aria-describedby="lockMsg">
+      <button class="lock-eye" id="lockEye" type="button" aria-pressed="false" aria-label="비밀번호 보기" title="비밀번호 보기">👁</button>
+    </div>
+    <p class="lock-msg" id="lockMsg" role="alert" aria-live="polite"></p>
+    <button class="lock-btn" id="lockSubmit" type="submit">잠금 해제</button>
+    <p class="lock-foot">해제하면 이 기기에서는 다음에 열 때 바로 열립니다.<br>상단의 🔒 잠금 버튼으로 언제든 다시 잠글 수 있습니다.</p>
+  </form>
+</div>
+
 <header class="topbar">
   <div class="topbar-in">
       <div class="brand">
@@ -1278,6 +1370,7 @@ section{scroll-margin-top:calc(var(--hdrH) + 20px)}
         </div>
       </div>
     <div class="hdr-right">
+      <button class="alert-btn lock-top" id="lockBtnTop" type="button" aria-label="화면 잠그기" title="화면 잠그기">🔒 잠금</button>
       <button class="alert-btn" id="alertBtn" type="button" aria-pressed="false">🔔 알림 OFF</button>
       <span class="live-pill" id="livePill"><span class="dot"></span>LIVE</span>
     </div>
@@ -2123,6 +2216,119 @@ function store(key, val){
   } catch (e) { /* file:// 등 저장 불가 환경 무시 */ }
   return null;
 }
+
+/* ------------------- 비밀번호 잠금 (2026-12-01 · 이슈 #86) -------------------
+   · 원본 비밀번호는 코드·이슈·문서 어디에도 남기지 않습니다. 솔트 'sond-auth-v1:' + 입력값의
+     SHA-256 소문자 hex가 <html data-lock-hash> 의 해시와 같을 때만 열립니다.
+   · 해제하면 localStorage 'sond_coin_auth_v1'에 그 해시를 저장해 같은 기기에서는 다시 열지 않고,
+     상단 '🔒 잠금' 버튼은 저장값을 지우고 즉시 잠급니다(다시 비밀번호 필요).
+   · 잠긴 동안 본문은 html.locked 로 visibility:hidden 처리해 화면·스크린리더에 노출되지 않습니다. */
+const LOCK_KEY = 'sond_coin_auth_v1';
+const LOCK_SALT = 'sond-auth-v1:';
+const LOCK_HASH = String(window.SOND_LOCK_HASH || '').toLowerCase();
+
+function lockHex(buf){
+  const b = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < b.length; i++) s += (b[i] < 16 ? '0' : '') + b[i].toString(16);
+  return s;
+}
+/* 계산한 해시(hex)가 기대 해시와 같은지 — 비교 규칙을 한 곳에 모아 테스트합니다. */
+function lockMatch(hex){
+  return typeof hex === 'string' && hex.length === 64 && hex.toLowerCase() === LOCK_HASH;
+}
+function lockSaved(){
+  try { return lockMatch(localStorage.getItem(LOCK_KEY)); } catch (e) { return false; }
+}
+function lockPersist(){ try { localStorage.setItem(LOCK_KEY, LOCK_HASH); } catch (e) {} }
+function lockClear(){ try { localStorage.removeItem(LOCK_KEY); } catch (e) {} }
+/* 입력값 → 'sond-auth-v1:' + 입력값 의 SHA-256 소문자 hex (원본 비밀번호는 어디에도 저장하지 않음) */
+async function lockHashOf(input){
+  const bytes = new TextEncoder().encode(LOCK_SALT + String(input == null ? '' : input));
+  return lockHex(await crypto.subtle.digest('SHA-256', bytes));
+}
+async function lockCheck(input){ return lockMatch(await lockHashOf(input)); }
+
+function lockSetMsg(text, ok){
+  const el = $('#lockMsg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.classList.toggle('ok', !!ok);
+}
+function lockSetBusy(on){
+  const btn = $('#lockSubmit');
+  if (!btn) return;
+  btn.disabled = !!on;
+  btn.textContent = on ? '확인 중…' : '잠금 해제';
+}
+/* 잠그기 — 저장값을 지우고 잠금 화면으로 되돌립니다. */
+function lockEngage(focus){
+  lockClear();
+  document.documentElement.classList.remove('auth-ok');
+  document.documentElement.classList.add('locked');
+  lockSetMsg('');
+  lockSetBusy(false);
+  const inp = $('#lockInput'), eye = $('#lockEye');
+  if (inp){ inp.value = ''; inp.type = 'password'; inp.classList.remove('bad'); }
+  if (eye){ eye.setAttribute('aria-pressed', 'false'); eye.setAttribute('aria-label', '비밀번호 보기'); eye.textContent = '👁'; }
+  if (focus !== false){
+    setTimeout(() => { try { inp && inp.focus({ preventScroll: true }); } catch (e) {} }, 30);
+  }
+}
+async function lockSubmit(){
+  const inp = $('#lockInput');
+  if (!inp) return;
+  const val = inp.value;
+  if (!val){
+    lockSetMsg('비밀번호를 입력해 주세요.');
+    inp.classList.add('bad');
+    try { inp.focus(); } catch (e) {}
+    return;
+  }
+  lockSetBusy(true);
+  lockSetMsg('확인 중…');
+  let ok = false;
+  try { ok = await lockCheck(val); } catch (e) { ok = false; }
+  lockSetBusy(false);
+  if (!ok){
+    lockSetMsg('비밀번호가 맞지 않습니다. 다시 입력해 주세요.');
+    inp.classList.add('bad');
+    try { inp.select(); } catch (e) {}
+    return;
+  }
+  lockPersist();
+  document.documentElement.classList.remove('locked');
+  document.documentElement.classList.add('auth-ok');
+  lockSetMsg('');
+  inp.value = '';
+  inp.classList.remove('bad');
+  try { inp.blur(); } catch (e) {}
+}
+function lockInit(){
+  const form = $('#lockForm'), inp = $('#lockInput'), eye = $('#lockEye');
+  if (!form || !inp) return;
+  form.addEventListener('submit', e => { e.preventDefault(); lockSubmit(); });
+  inp.addEventListener('input', () => {
+    inp.classList.remove('bad');
+    if (!inp.value) lockSetMsg('');
+  });
+  if (eye){
+    eye.addEventListener('click', () => {
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+      eye.setAttribute('aria-label', show ? '비밀번호 가리기' : '비밀번호 보기');
+      eye.textContent = show ? '🙈' : '👁';
+      try { inp.focus({ preventScroll: true }); } catch (e) {}
+    });
+  }
+  const top = $('#lockBtnTop');
+  if (top) top.addEventListener('click', () => lockEngage(true));
+  /* 이미 해제한 기기면 그대로 열고, 아니면 잠금 화면에 초점을 둡니다. */
+  if (lockSaved()){ document.documentElement.classList.remove('locked'); document.documentElement.classList.add('auth-ok'); }
+  else lockEngage(true);
+}
+lockInit();
 
 /* ------------------------- data layer ------------------------- */
 /* 바이낸스 선물 요청 스케줄러 — 6종목 캔들·시세를 한꺼번에 부르면 요청 한도(429)·IP 제한(418)에 걸립니다.
