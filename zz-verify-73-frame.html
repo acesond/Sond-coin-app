@@ -47,9 +47,13 @@ async function waitFor(fn, ms){
     note('캔들·현재가 대기…');
     out.ready = await waitFor(() => w.eval("(function(){try{return (cacheFor('BTCUSDT').mtfAt||0)>0 && isNum(livePriceOf('BTCUSDT'));}catch(e){return false;}})()"), 25000);
 
-    /* 검증용 진행 기록 — localStorage 에는 저장하지 않고(수동 저장 함수 호출 없음) 화면에만 넣습니다 */
-    w.eval("(function(){var px=livePriceOf('BTCUSDT')||88000;var r=function(k){return Math.round(px*k*10)/10;};" +
-      "tradeLog=[{id:'vt73',sym:'BTCUSDT',code:'BTC',side:'long',lev:5,entry:r(1),stop:r(0.97),t1:r(1.02),t2:r(1.045)," +
+    /* 검증용 진행 기록 — localStorage 에는 저장하지 않고(수동 저장 함수 호출 없음) 화면에만 넣습니다.
+       방향은 최근 12봉 흐름에 맞춰 잡아 «⏳ 범위» 표시가 실제로 나오는지 봅니다 */
+    w.eval("(function(){var px=livePriceOf('BTCUSDT')||88000;" +
+      "var cs=cacheFor('BTCUSDT').mtf['1H']||[];var mv=cs.length>13?cs[cs.length-1].c-cs[cs.length-13].c:0;" +
+      "var long=mv>=0;var r=function(k){return Math.round(px*(long?k:(2-k))*10)/10;};" +
+      "var st=long?r(0.98):r(2-0.98);var t1=long?r(1.02):r(2-1.02);var t2=long?r(1.04):r(2-1.04);" +
+      "tradeLog=[{id:'vt73',sym:'BTCUSDT',code:'BTC',side:long?'long':'short',lev:5,entry:r(1),stop:st,t1:t1,t2:t2," +
       "at:Date.now()-5400000,status:'open',margin:120,feeMode:'taker',feeRate:0.001,memo:''}];" +
       "setPage('journal');renderJournal();var el=document.getElementById('jList');if(el)el.scrollIntoView({block:'start'});})()");
     await wait(1200);
@@ -60,7 +64,7 @@ async function waitFor(fn, ms){
       "tips:q1('#jList .j-eta-c .eta').map(function(el){return el.getAttribute('title');})," +
       "cellW:q1('#jList .j-eta-c').map(function(el){return Math.round(el.getBoundingClientRect().width);})," +
       "listW:(d.getElementById('jList')||{clientWidth:0}).clientWidth," +
-      "innerW:w.innerWidth,docW:de.clientWidth,scrollW:de.scrollWidth,overflowX:de.scrollWidth-de.clientWidth," +
+      "innerW:innerWidth,docW:de.clientWidth,scrollW:de.scrollWidth,overflowX:de.scrollWidth-de.clientWidth," +
       "nan:/NaN|Infinity|undefined/.test(d.body.innerText||''),bodyH:de.scrollHeight};})()");
     out.cardMtf = w.eval("(function(){try{return cacheFor('BTCUSDT').mtfAt?1:0;}catch(e){return -1;}})()");
 
