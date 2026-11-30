@@ -11438,6 +11438,7 @@ function renderAll(){
   if (a) a.sym = state.sym;
   state.ana = a;                     /* 차트·범례·판정이 같은 분석 결과를 쓰도록 먼저 계산 */
   renderLineLegend();
+  updateChartHint();                /* 포지션이 생기면 «⏳ 목표 도달 예상» 한 조각도 함께 갱신 (이슈 #69) */
   if (a) renderAnalysis(a);
   else {
     $('#vTitle').textContent = state.error ? '데이터 연결 실패 — 자동 재시도 중' : '데이터 불러오는 중…';
