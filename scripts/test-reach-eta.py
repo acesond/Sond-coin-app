@@ -84,6 +84,8 @@ assert 'reachEtaCtx(' not in DRAW, 'drawChart 안에서 reachEtaCtx 를 부릅�
 # 세로 범위 — ±12%(near 규칙) 안쪽만 넣고, padR 식은 바꾸지 않음
 RANGE = DRAW[DRAW.find('const extraLv = state.showLines'):DRAW.find('const padY =')]
 assert 'etaRows.forEach' in RANGE and 'r.inRange' in RANGE, '포지션 목표가 세로 범위에 ±12% 규칙으로 들어가지 않습니다'
+assert 'const csMin = min, csMax = max;' in DRAW and 'etaAllow' in RANGE, \
+    '멀리 있는 목표로 캔들을 뭉개지 않는 «캔들 범위의 절반» 규칙이 없습니다'
 assert 'const padL = 4, padR = d >= 7 ? 78 : 58, padT = 6, padB = 15;' in DRAW, 'padR 식이 바뀌었습니다(함정 8)'
 assert HTML.count('state.showLines =') <= 3, 'state.showLines 대입이 늘었습니다(#52 보호)'
 # 그리는 순서 — 캔들 루프 뒤 · 현재가 배지 앞

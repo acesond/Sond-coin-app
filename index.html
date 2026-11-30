@@ -7126,6 +7126,7 @@ function drawChart(){
     if (c.h > max) max = c.h;
     if (c.v > maxVol) maxVol = c.v;
   }
+  const csMin = min, csMax = max;   /* 캔들만의 범위 — 멀리 있는 목표로 스케일을 늘리지 않는 기준 */
   if (bound) hypLines(bound).forEach(l => {
     if (!isNum(l.p)) return;
     if (l.p < min) min = l.p;
@@ -7139,10 +7140,14 @@ function drawChart(){
     if (l.p > max) max = l.p;
   });
   /* 포지션 1·2차 목표(이슈 #69 재오픈) — 여기서 한 번만 계산해 그리고, 세로 범위에도 넣습니다.
-     단 현재가 ±12%(near 규칙) 안쪽만 — 먼 목표로 스케일을 늘리지 않고 «화면 밖» 표시줄로 알립니다. */
+     · 현재가 ±12%(near 규칙) 안쪽만
+     · 그리고 캔들 범위의 절반 넘게 먼 목표는 범위를 늘리지 않고 «화면 밖» 표시줄로 —
+       2차 목표가 +9.6% 밖에 있으면 캔들이 절반으로 줄어 차트를 못 읽게 되기 때문입니다 */
   const etaRows = chartEtaRows(bound);
+  const etaAllow = (csMax - csMin) * 0.5;
   etaRows.forEach(r => {
     if (!r.inRange || !isNum(r.target)) return;
+    if (r.target > csMax + etaAllow || r.target < csMin - etaAllow) return;
     if (r.target < min) min = r.target;
     if (r.target > max) max = r.target;
   });
