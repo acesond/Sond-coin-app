@@ -574,6 +574,15 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .jroe.up{color:var(--up)} .jroe.down{color:var(--down)} .jroe.flat{color:var(--dim)}
 .jreason{margin-top:3px; font-size:9.5px; color:var(--dim2); font-variant-numeric:tabular-nums; line-height:1.45}
 .jreason b{color:#c8d6e8; font-weight:700}
+/* 매매기록 카드 1·2차 목표 · 도달 예상 (2026-12-01 · 이슈 #73) — 390px 에서 두 칸이 접히도록 wrap */
+.j-eta{display:flex; gap:5px 10px; margin-top:5px; flex-wrap:wrap; align-items:flex-start}
+.j-eta-c{display:flex; flex-direction:column; gap:1px; min-width:0; flex:1 1 104px}
+.j-eta-c i{font-style:normal; font-size:8.5px; font-weight:800; color:#8fa3bd; letter-spacing:.02em}
+.j-eta-c b{font-size:11px; font-weight:800; color:#dbe6f5; font-variant-numeric:tabular-nums; letter-spacing:-.2px}
+.j-eta-c .eta{font-size:9px; line-height:1.3; color:#a7c0dd; letter-spacing:-.1px; word-break:keep-all; overflow-wrap:anywhere}
+.j-eta-c .eta.na{color:#7c8ba0}
+.j-eta-c .eta.done,.j-eta-c .eta.ok{color:#a7f3c4}
+.j-eta-note{margin:4px 0 0; font-size:8.5px; color:#6b7a8f; line-height:1.4; word-break:keep-all}
 .j-snap{margin-top:8px; border:1px solid rgba(30,42,60,.9); background:#0b1320; border-radius:10px; padding:7px 8px}
 .j-snap-h{font-size:9px; font-weight:800; color:#9fb6d8; letter-spacing:.03em; margin-bottom:3px}
 .j-row{display:flex; gap:6px; font-size:9.5px; line-height:1.45; margin-top:4px}
@@ -827,6 +836,12 @@ body.sheet-open{overflow:hidden}
 .rc-leg .rc-li i{width:8px; height:2.5px; border-radius:1px; flex:none}
 .rc-leg .rc-li b{color:#dbe6f5; font-weight:800}
 .rc-leg .rc-li.mk{color:#9fb0c8; font-weight:800}
+.rc-leg .rc-li.eta{border-color:rgba(34,197,94,.34)}
+.rc-leg .rc-li.eta b{color:#a7f3c4}
+.rc-badge.eta{border-color:rgba(34,197,94,.42); background:rgba(34,197,94,.12); color:#a7f3c4}
+.rc-badge.eta.down{border-color:rgba(245,158,11,.5); background:rgba(245,158,11,.12); color:#fbbf24}
+.rc-badge.eta.flat{border-color:rgba(147,162,182,.42); background:rgba(147,162,182,.10); color:#b9c8dc}
+.rc-eta-note{margin-top:5px; font-size:8.5px; color:#6b7a8f; line-height:1.4; word-break:keep-all}
 .rc-note{margin-top:6px; font-size:8.5px; line-height:1.5; color:var(--dim2); font-variant-numeric:tabular-nums; word-break:keep-all}
 .rc-note b{color:#c8d6e8}
 /* 매매근거 — 진입 시점에 저장한 스냅샷(가설·3중 점검·NEoWave·RSI·메모) */
@@ -10452,6 +10467,36 @@ async function buildLossReview(e){
   return { items: items, sum: sum, basis: '진입 ' + kst(entryTs, true) + ' → 청산 ' + kst(exitTs, true) + ' KST · 1H ' + h1.length + '봉 대조', at: Date.now() };
 }
 
+/* ---------------- 매매기록 카드의 1·2차 목표 · 도달 예상 (2026-12-01 · 이슈 #73) ----------------
+   성훈님 요청: "코인 매매기록에도 목표가 도달 예상시간 넣어줘"
+   #69 포지션 카드가 쓰는 posTargetEta · posEtaCellHtml 을 매매기록 카드에서 한 번 더 부르는
+   «표시 계층» 뿐입니다(새 계산식 없음).
+   · 종료된 기록(e.status !== 'open')에는 목표 줄을 그리지 않습니다 — 끝난 매매에 미래 예상은 의미가 없습니다
+   · 캔들은 state.mtf 가 아니라 cacheFor(e.sym).mtf — 매매기록은 6종목이 섞여 있습니다(#69 함정 3)
+   · 매매기록에는 half 필드가 없습니다 — 저장된 tp1Hit(tp1Hit===true)만 1차 익절로 넘깁니다(함정 2)
+   · renderJournal 은 15초마다 돕니다 — 기록·캔들·목표·현재가로 만든 key 로 한 번만 계산합니다(함정 3) */
+const jEtaMemo = { n:0, map:{} };
+function jEtaRowHtml(e){
+  if (!e || e.status !== 'open') return '';
+  const c = cacheFor(e.sym);
+  const cs1 = (c.mtf && c.mtf['1H']) || [], cs4 = (c.mtf && c.mtf['4H']) || [];
+  const price = livePriceOf(e.sym);
+  const half = e.tp1Hit === true;
+  const key = [e.id, e.sym, c.mtfAt || 0, e.side, e.stop, e.t1, e.t2, half ? 1 : 0,
+    isNum(price) ? price : 'na'].join('|');
+  const memo = jEtaMemo.map[e.id];
+  if (memo && memo.key === key) return memo.html;
+  const rows = posTargetEta({ entry:e.entry, stop:e.stop, t1:e.t1, t2:e.t2,
+    side:(e.side === 'short' ? 'short' : 'long'), price:price,
+    ctx:reachEtaCtx(cs1, cs4), half:half });
+  const cell = (lab, r) => '<span class="j-eta-c"><i>' + lab + '</i>' +
+    '<b>' + (isNum(r.target) ? pxOf(r.target, e.sym) : '—') + '</b>' + posEtaCellHtml(r) + '</span>';
+  const html = '<div class="j-eta">' + cell('1차 목표', rows[0]) + cell('2차 목표', rows[1]) + '</div>' +
+    '<div class="j-eta-note">🕒 도달 예상은 1H·4H ATR(14) 기반 추정 · 참고용(확정 예측 아님)입니다.</div>';
+  if (jEtaMemo.n++ > 400) jEtaMemo.map = {};      /* 오래 남은 기록 키가 쌓이지 않도록 */
+  jEtaMemo.map[e.id] = { key:key, html:html };
+  return html;
+}
 function jCard(e){
   const long = e.side === 'long';
   const lev = e.lev || 5;
@@ -10484,6 +10529,7 @@ function jCard(e){
       '<span class="jpx num"' + (open ? ' style="color:var(--dim)"' : '') + '>' + (open ? '현재 ' : '') + pxOf(cur, e.sym) + '</span>' +
       '<span class="jroe ' + rc + '">' + roeTxt(roe) + '</span>' +
     '</div>' +
+    jEtaRowHtml(e) +
     '<div class="jreason">' + escHtml(reason) + '</div>' +
     jMoneyHtml(e, roe) +
     jSnapHtml(e) + memoHtml + (isLossRecord(e) ? lossBoxHtml(e) : '') +
@@ -10704,7 +10750,7 @@ const RPL_COL = {
   t1:    { hex:'#3ddc84', line:'rgba(34,197,94,.62)', bg:'rgba(34,197,94,.14)', bd:'rgba(34,197,94,.44)' },
   t2:    { hex:'#22c55e', line:'rgba(34,197,94,.42)', bg:'rgba(34,197,94,.10)', bd:'rgba(34,197,94,.30)' }
 };
-const rpl = { e:null, bar:RPL_BAR_DEF, candles:[], loading:false, err:'', seq:0 };
+const rpl = { e:null, bar:RPL_BAR_DEF, candles:[], loading:false, err:'', seq:0, etaMemo:null };
 
 function rplBarMs(bar){ return RPL_BAR_MS[bar] || RPL_BAR_MS['1H']; }
 function rplBarKr(bar){ const f = RPL_BARS.find(b => b[0] === bar); return f ? f[1] : '1시간'; }
@@ -10724,6 +10770,45 @@ function rplLevels(e){
     { role:'t1',    label:'1차',  p:e.t1 },
     { role:'t2',    label:'2차',  p:e.t2 }
   ].filter(l => isNum(l.p) && l.p > 0);
+}
+/* 복기 차트의 1·2차 목표 도달 예상 (2026-12-01 · 이슈 #73)
+   포지션 카드·매매기록 카드와 같은 posTargetEta 를 부르는 «표시 계층» 뿐입니다(새 공식 없음).
+   · 진행 기록(open)에만 — 이 모달은 원래 종료 기록용이라 종료 기록은 선·마커만 둡니다
+   · rpl 캔들은 매매 구간만(앞 10봉~뒤 6봉) 모은 것이라 ATR 이 틀립니다 →
+     반드시 cacheFor(e.sym).mtf['1H'/'4H'] 만 쓰고, 비면 reachEta 가 «— 캔들 부족» 으로 처리합니다
+   · rplDraw 는 탭 전환·resize 마다 불립니다 — key 로 한 번만 계산합니다 */
+function rplEtaRows(e){
+  if (!e || e.status !== 'open') return [];
+  const c = cacheFor(e.sym);
+  const cs1 = (c.mtf && c.mtf['1H']) || [], cs4 = (c.mtf && c.mtf['4H']) || [];
+  const price = livePriceOf(e.sym);
+  const half = e.tp1Hit === true;
+  const key = [e.sym, c.mtfAt || 0, e.side, e.stop, e.t1, e.t2, half ? 1 : 0,
+    isNum(price) ? price : 'na', rpl.bar, (rpl.candles || []).length].join('|');
+  if (rpl.etaMemo && rpl.etaMemo.key === key) return rpl.etaMemo.rows;
+  const rows = posTargetEta({ entry:e.entry, stop:e.stop, t1:e.t1, t2:e.t2,
+    side:(e.side === 'short' ? 'short' : 'long'), price:price,
+    ctx:reachEtaCtx(cs1, cs4), half:half });
+  rpl.etaMemo = { key:key, rows:rows };
+  return rows;
+}
+/* 섬머리 배지 — 캔버스보다 읽기 쉬운 HTML 두 칸(390px 안전). 전체 시각·이유는 title 로 */
+function rplEtaBadgesHtml(e){
+  const rows = rplEtaRows(e);
+  return rows.map((r, i) => {
+    if (!isNum(r.target) || r.target <= 0) return '';
+    const lab = i === 0 ? '1차' : '2차';
+    let txt, cls;
+    if (r.state === 'ok'){ txt = '🕒 ' + lab + ' ' + (r.text || '—'); cls = 'up'; }
+    else if (r.state === 'done'){ txt = '✅ ' + lab + ' 도달'; cls = 'up'; }
+    else if (r.state === 'tp1'){ txt = '✅ ' + lab + ' 익절 완료'; cls = 'up'; }
+    else if (r.state === 'stopped'){ txt = '🚨 ' + lab + ' 손절선 이탈'; cls = 'down'; }
+    else if (r.state === 'na'){ txt = '— ' + lab + ' ' + (r.short || '계산 불가'); cls = 'flat'; }
+    else { txt = '⏸ ' + lab + ' ' + (r.state === 'flat' ? '횡보' : r.state === 'against' ? '역방향' : r.state === 'reverse' ? '방향 반대' : '추정 불가'); cls = 'flat'; }
+    const tip = [r.state === 'ok' ? r.win : r.text, r.why, '추정 · 참고용(확정 예측 아님)']
+      .filter(Boolean).join(' · ');
+    return '<span class="rc-badge eta ' + cls + '" title="' + escHtml(tip) + '">' + escHtml(txt) + '</span>';
+  }).join('');
 }
 function rplExitKr(e){
   if (e.status === 'open') return '현재가';
@@ -10802,6 +10887,7 @@ function rplChipPlan(ctx, W, X, e, iE, iX, tp1){
 function rplSheetHtml(e){
   const long = e.side === 'long', lev = e.lev || 5;
   const open = e.status === 'open';
+  const etaRows = rplEtaRows(e);
   const roe = open ? roeOf(e.entry, livePriceOf(e.sym), e.side, lev) : e.roe;
   const pnl = open ? pnlUsd(e, roe) : (isNum(e.pnl) ? e.pnl : pnlUsd(e, e.roe));
   const cls = !isNum(roe) ? 'flat' : roe > 0 ? 'up' : roe < 0 ? 'down' : 'flat';
@@ -10812,6 +10898,7 @@ function rplSheetHtml(e){
       '<span class="rc-badge ' + cls + '">' + (open ? '미실현 ROE ' : '실현 ROE ') + roeTxt(roe) + '</span>' +
       (isNum(pnl) ? '<span class="rc-badge ' + cls + '">' + (pnl > 0 ? '+' : '') + pnl.toFixed(2) + ' USDT</span>' : '') +
       (isNum(marginOf(e)) ? '<span class="rc-badge">투입 ' + marginOf(e).toFixed(2) + '</span>' : '') +
+      (open ? rplEtaBadgesHtml(e) : '') +
     '</div>' +
     '<div class="sh-sub">진입 <b>' + kst(e.at, true) + '</b> → ' + (open ? '보유 중' : '청산 <b>' + kst(to, true) + '</b>') +
       ' · ' + rplDur(e.at, to) + (open ? ' 경과' : ' 보유') + ' · ' + escHtml(rplExitKr(e)) +
@@ -10819,12 +10906,18 @@ function rplSheetHtml(e){
     '<div class="rc-tabs" role="tablist" aria-label="봉 주기">' + RPL_BARS.map(b =>
       '<button class="rc-tab' + (b[0] === rpl.bar ? ' on' : '') + '" data-rplbar="' + b[0] + '" type="button" role="tab" aria-selected="' + (b[0] === rpl.bar ? 'true' : 'false') + '">' + b[1] + '</button>').join('') + '</div>' +
     '<div class="rc-wrap"><canvas id="rplCanvas" aria-label="매매 복기 캔들 차트"></canvas></div>' +
-    '<div class="rc-leg">' + rplLevels(e).map(l =>
-      '<span class="rc-li"><i style="background:' + (RPL_COL[l.role] || RPL_COL.entry).hex + '"></i>' + l.label +
-      ' <b>' + pxOf(l.p, e.sym) + '</b></span>').join('') +
+    '<div class="rc-leg">' + rplLevels(e).map(l => {
+      const er = etaRows.find(r => r.key === l.role);
+      const tip = er ? ((er.state === 'ok' && er.win) ? er.win : (er.text || '')) : '';
+      return '<span class="rc-li' + (er ? ' eta' : '') + '"' +
+        (tip ? ' title="' + escHtml(tip + ' · 추정 · 참고용(확정 예측 아님)') + '"' : '') + '>' +
+        '<i style="background:' + (RPL_COL[l.role] || RPL_COL.entry).hex + '"></i>' + l.label +
+        ' <b>' + pxOf(l.p, e.sym) + '</b></span>';
+    }).join('') +
       '<span class="rc-li mk">' + (long ? '▲' : '▼') + ' 진입</span>' +
       '<span class="rc-li mk" id="rplTp1Leg" hidden>✓ 1차 익절</span>' +
       '<span class="rc-li mk">✓ 청산</span></div>' +
+    (open ? '<div class="rc-eta-note">🕒 도달 예상은 1H·4H ATR(14) 기반 추정 · 참고용(확정 예측 아님)입니다.</div>' : '') +
     '<div class="rc-note" id="rplNote">캔들 불러오는 중…</div>' +
     rplReasonHtml(e) +
     '<button class="btn ghost sh-cancel" data-rplclose="1" type="button">닫기</button>';
@@ -11023,7 +11116,7 @@ function rplBindSheet(){
 function openReplayChart(id){
   const e = tradeLog.find(x => x.id === id);
   if (!e){ toast('기록을 찾을 수 없습니다', '이 기기의 매매기록에서 다시 열어 주세요.'); return; }
-  rpl.e = e; rpl.bar = RPL_BAR_DEF; rpl.candles = []; rpl.err = ''; rpl.loading = true; rpl.seq++;
+  rpl.e = e; rpl.bar = RPL_BAR_DEF; rpl.candles = []; rpl.err = ''; rpl.loading = true; rpl.seq++; rpl.etaMemo = null;
   openSheet(rplSheetHtml(e));
   const bd = $('#sheetBd'); if (bd) bd.onclick = closeReplayChart;
   const sh = $('#sheet'); if (sh) sh.scrollTop = 0;
@@ -11031,7 +11124,7 @@ function openReplayChart(id){
   rplLoad();
 }
 function closeReplayChart(){
-  rpl.seq++; rpl.e = null; rpl.candles = []; rpl.loading = false; rpl.err = '';
+  rpl.seq++; rpl.e = null; rpl.candles = []; rpl.loading = false; rpl.err = ''; rpl.etaMemo = null;
   closeSheet();
 }
 
@@ -11111,6 +11204,17 @@ function rplChip(ctx, W, xc, y, text, col){
   ctx.strokeStyle = col.bd; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = col.hex; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 5, y + 6.6);
+}
+/* 왼쪽 정렬 캔버스 배지 — 목표선 «위에» ETA 를 얹습니다(이슈 #73).
+   오른쪽 가격축 폭(padR)은 그대로 두고 캔들 영역 안쪽에서만 그립니다 */
+function rplEtaChip(ctx, x, y, text, col){
+  ctx.font = 'bold 8.5px -apple-system, sans-serif';
+  const w = Math.min(ctx.measureText(text).width + 8, 148);
+  roundRect(ctx, x, y, w, 11, 3.5);
+  ctx.fillStyle = col.bg; ctx.fill();
+  ctx.strokeStyle = col.bd; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = col.hex; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + 4, y + 6);
 }
 function rplDraw(){
   const cv = $('#rplCanvas'); if (!cv) return;
@@ -11260,6 +11364,31 @@ function rplDraw(){
 
   /* 시점 마커 칩 — 진입 · 1차 익절 · 청산(겹치면 아래 줄로) */
   chips.items.forEach(it => { rplChip(ctx, W, it.x + it.w / 2, 3 + it.row * 13, it.text, it.col); });
+
+  /* 1·2차 목표선 «도달 예상» 배지 (이슈 #73) — 선 바로 위·캔들 영역 왼쪽.
+     padR 식은 그대로 두고 캔버스에만 얹으며, 겹치면 위로 밀어 두 줄이 서로 가리지 않게 합니다 */
+  if (e.status === 'open'){
+    const erows = rplEtaRows(e);
+    const todo = [];
+    erows.forEach((r, i) => {
+      if (!isNum(r.target) || r.target <= 0) return;
+      if (i === 1 && isNum(erows[0].target) && Math.abs(erows[0].target - r.target) < 1e-9) return;
+      const lv = levels.find(l => l.role === (i === 0 ? 't1' : 't2'));
+      const lab = lv ? chartEtaBadge(r) : '';
+      if (!lab) return;
+      todo.push({ y:clamp(Y(lv.p) - 13, yP + 1, yP + hPrice - 12), lab:lab, st:r.state });
+    });
+    todo.sort((a, b) => a.y - b.y);
+    todo.forEach((o, i) => {
+      if (i) o.y = Math.max(o.y, todo[i - 1].y + 12);
+      o.y = clamp(o.y, yP + 1, yP + hPrice - 12);
+      const col = o.st === 'stopped' ? { hex:'#fbbf24', bg:'rgba(38,24,4,.9)', bd:'rgba(245,158,11,.55)' }
+        : (o.st === 'done' || o.st === 'tp1') ? { hex:'#a7f3c4', bg:'rgba(6,26,16,.9)', bd:'rgba(34,197,94,.55)' }
+        : o.st === 'ok' ? { hex:'#c9f7d9', bg:'rgba(8,24,16,.88)', bd:'rgba(34,197,94,.46)' }
+        : { hex:'#b9c8dc', bg:'rgba(10,16,26,.9)', bd:'rgba(147,162,182,.42)' };
+      rplEtaChip(ctx, padL + 2, o.y, o.lab, col);
+    });
+  }
 
   /* 시간축 — 앞 3~4개 라벨 */
   const ticks = W < 350 ? 3 : 4;

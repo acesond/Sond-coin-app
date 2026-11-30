@@ -22,6 +22,14 @@
         · 가설선과 같은 가격(dup)·±12% 밖(inRange:false)·1·2차 같은 가격(skip)
         · 구조 — drawChart 가 차트 표시 함수를 쓰고, state.showLines 대입·padR 식·캔들 루프 안 reachEtaCtx 가 그대로
         · #lineLegend 가 «가설 없음» 조기 return 앞에서도 포지션 칩을 그림
+    11) 매매기록 카드(이슈 #73) — jEtaRowHtml
+        · 진행 중 기록만 목표 줄(종료 기록은 줄 자체를 그리지 않음)
+        · 롱/숯 범위·tp1Hit 로 1차 익절·이미 도달·손절 이탈·캔들 없음·현재가 없음·NaN 0
+        · 캔들은 state.mtf 가 아니라 cacheFor(e.sym).mtf · 키별 캐시로 15초 재렌더에 재계산 없음
+        · 쓰기 함수(ensureOpenRecord·savePos·saveTradeLog)를 부르지 않음
+    12) 복기 차트(이슈 #73) — rplEtaRows · rplEtaBadgesHtml · rplDraw 배지
+        · 진행 기록만, rpl 캔들이 아니라 cacheFor(e.sym).mtf 로 ATR · rpl.etaMemo 캐시
+        · 섬머리 HTML 배지 문구·title, 캔버스는 왼쪽 정렬 ETA 배지 · padR 식 불변
 """
 import sys, json, quickjs
 
@@ -100,11 +108,58 @@ assert "'🎯 '" in HTML, '포지션 칩에 🎯 표시가 없습니다'
 assert '.line-legend .ll.eta{' in HTML, '포지션 칩 CSS 가 없습니다'
 assert '⏳ 목표 도달 예상 = 1H·4H ATR(14) 추정' in HTML, 'updateChartHint 에 도달 예상 안내가 없습니다'
 
+# ---- 매매기록 카드(이슈 #73) — jCard 목표 줄 · 캐시 · 쓰기 금지 ----
+JETA = block('const jEtaMemo = {', 'function jCard(e){', 'jEtaRowHtml')
+JCARD = block('function jCard(e){', 'function jMoneyHtml(e, roe){', 'jCard')
+assert 'function jEtaRowHtml(e){' in JETA, '매매기록 도달 예상 함수(jEtaRowHtml)가 없습니다'
+assert "if (!e || e.status !== 'open') return '';" in JETA, '종료 기록에 목표 줄을 그리지 않는 가드가 없습니다'
+assert 'cacheFor(e.sym)' in JETA, '매매기록이 종목별 캐시(cacheFor)를 쓰지 않습니다'
+assert 'state.mtf' not in JETA, '매매기록이 선택 종목 캔들(state.mtf)을 씁니다(함정 3)'
+assert 'posTargetEta(' in JETA and 'posEtaCellHtml(r)' in JETA, '1·2차 칸에 #69 계산·표시를 재사용하지 않습니다'
+assert "cell('1차 목표', rows[0])" in JETA and "cell('2차 목표', rows[1])" in JETA, '1·2차 두 칸이 그려지지 않습니다'
+assert 'e.tp1Hit === true' in JETA, '매매기록의 tp1Hit 를 1차 익절로 넘기지 않습니다(함정 2)'
+assert 'jEtaMemo' in JETA and 'key === key' in JETA, '재렌더용 캐시(jEtaMemo)가 없습니다(함정 3)'
+assert 'jCard' in JCARD and 'jEtaRowHtml(e)' in JCARD, 'jCard 가 목표 줄을 그리지 않습니다'
+assert JCARD.find('class="jline"') < JCARD.find('jEtaRowHtml(e)') < JCARD.find('class="jreason"'), \
+    '목표 줄이 가격 줄과 사유 사이에 오지 않았습니다'
+for bad in ('ensureOpenRecord(', 'savePos(', 'saveTradeLog('):
+    assert bad not in JETA and bad not in JCARD, ('표시 경로에서 쓰기 함수(%s)를 부릅니다' % bad)
+assert '.j-eta{' in HTML and 'flex-wrap:wrap' in block('.j-eta{', '\n', 'j-eta CSS'), '매매기록 목표 줄 CSS(.j-eta)가 없거나 wrap 이 없습니다'
+assert '.j-eta-note{' in HTML, '매매기록 카드 하단 «추정 · 참고용» CSS 가 없습니다'
+assert '.j-eta .eta' in HTML or '.j-eta-c .eta' in HTML, '목표 칸 ETA 글자 CSS 가 없습니다'
+
+# ---- 복기 차트(이슈 #73) — rplEtaRows · 배지 · padR 불변 ----
+RPLETA = block('function rplEtaRows(e){', 'function rplExitKr(e){', 'rplEtaRows')
+RPL_SHEET = block('function rplSheetHtml(e){', 'function rcTrendKr(t){', 'rplSheetHtml')
+RPL_DRAW = block('function rplDraw(){', 'window.addEventListener(\'resize\'', 'rplDraw')
+assert 'function rplEtaBadgesHtml(e){' in RPLETA, '복기 섬머리 ETA 배지 함수(rplEtaBadgesHtml)가 없습니다'
+assert "if (!e || e.status !== 'open') return [];" in RPLETA, '복기 차트도 종료 기록은 ETA 를 만들지 않아야 합니다'
+assert 'cacheFor(e.sym)' in RPLETA, '복기 차트가 종목별 캔들을 쓰지 않습니다'
+assert 'state.mtf' not in RPLETA, '복기 차트가 선택 종목 캔들(state.mtf)을 씁니다'
+assert 'posTargetEta(' in RPLETA, '복기 차트가 #69 계산을 재사용하지 않습니다'
+assert 'rpl.etaMemo' in RPLETA and 'rpl.candles' in RPLETA, '복기 차트 캐시(rpl.etaMemo) 키가 부족합니다'
+assert 'etaMemo:null' in block("const rpl = {", '\n', 'rpl 객체'), 'rpl.etaMemo 필드가 없습니다'
+assert 'rplEtaBadgesHtml(e)' in RPL_SHEET, '복기 섬머리 배지가 rc-badges 에 붙지 않습니다'
+assert 'rc-eta-note' in RPL_SHEET and '추정 · 참고용(확정 예측 아님)' in RPL_SHEET, '복기 모달에 «추정 · 참고용» 안내가 없습니다'
+assert 'etaRows.find(r => r.key === l.role)' in RPL_SHEET, '범례 칩에 목표 ETA 연결이 없습니다'
+assert 'rplEtaRows(' in RPL_DRAW, 'rplDraw 가 목표 ETA 행을 쓰지 않습니다'
+assert 'rplEtaChip(' in RPL_DRAW and 'chartEtaBadge(' in RPL_DRAW, 'rplDraw 가 캔버스 ETA 배지를 그리지 않습니다'
+assert 'reachEtaCtx' not in RPL_DRAW, 'rplDraw 안에서 reachEtaCtx 를 부릅니다(캔들 주기가 바뀌는 자리)'
+assert 'const padL = 2, padR = d >= 7 ? 76 : 56, padB = 15, gap = 7;' in RPL_DRAW, '복기 차트 padR 식이 바뀌었습니다'
+assert '.rc-badge.eta{' in HTML and '.rc-eta-note{' in HTML, '복기 ETA 배지 CSS 가 없습니다'
+
 PRELUDE = r"""
 if (!globalThis.console) globalThis.console = { warn(){}, log(){} };
 function isNum(v){ return typeof v === 'number' && isFinite(v); }
 /* 앱의 escHtml 과 같은 동작(테스트용) — 포지션 칸 HTML 검사에 필요 */
 function escHtml(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* 이슈 #73 — 매매기록 카드·복기 차트가 쓰는 앱 함수의 최소 대역(값만 넘기고 계산은 진짜 함수로) */
+const __cache = {};
+function cacheFor(id){ return __cache[id] || (__cache[id] = { mtf:{ '1H':[], '4H':[] }, mtfAt:0 }); }
+const __px = {};
+function livePriceOf(sym){ return isNum(__px[sym]) ? __px[sym] : NaN; }
+function pxOf(v, sym){ return isNum(v) ? v.toFixed(1) : '—'; }
+const rpl = { e:null, bar:'1H', candles:[], etaMemo:null };
 """
 
 DRIVER = r"""
@@ -373,6 +428,125 @@ globalThis.__run = function(){
      [c1, posEtaCellHtml(D1[0]), posEtaCellHtml(H[0]), posEtaCellHtml(ST[0]), posEtaCellHtml(NC[0]), posEtaCellHtml(NP[0]), posEtaCellHtml(FL[0]), posEtaCellHtml(AG[0])]
        .every(h => !/NaN|Infinity|undefined/.test(h)));
 
+  /* ================= 11) 매매기록 카드 목표·도달 예상 (이슈 #73) ================= */
+  const jrec = (o) => Object.assign({ id:'r1', sym:'BTCUSDT', entry:100, stop:98, t1:104, t2:110,
+    side:'long', status:'open' }, o || {});
+  /* 카드 한 장 — 종목별 캐시와 현재가를 직접 세팅(앱과 같은 경로) */
+  const CARD = (e, px, cs1, cs4, mtfAt) => {
+    const c = cacheFor(e.sym);
+    c.mtf['1H'] = cs1 || []; c.mtf['4H'] = cs4 || []; c.mtfAt = mtfAt || 0;
+    if (isNum(px)) __px[e.sym] = px; else delete __px[e.sym];
+    return jEtaRowHtml(e);
+  };
+  const cl = CARD(jrec({ status:'closed', exitPrice:106, roe:30 }), 106, cs1, cs4);
+  ok('11-1 종료 기록은 목표 줄 자체를 그리지 않는다', cl === '', cl);
+  const lc = CARD(jrec({}), 100, cs1, cs4, NOW);
+  ok('11-2 진행 중 롱 — 1·2차 두 칸', lc.indexOf('1차 목표') > 0 && lc.indexOf('2차 목표') > 0 && lc.indexOf('class="j-eta"') >= 0);
+  ok('11-3 목표가가 카드에 숫자로 보임(104.0 · 110.0)', lc.indexOf('104.0') > 0 && lc.indexOf('110.0') > 0, lc.slice(0, 120));
+  ok('11-4 TP1 범위 «🕒 약 2~7시간»', lc.indexOf('🕒 약 2~7시간') > 0, lc.slice(0, 220));
+  ok('11-5 카드 하단 «추정 · 참고용(확정 예측 아님)»', lc.indexOf('j-eta-note') > 0 && lc.indexOf('추정 · 참고용(확정 예측 아님)') > 0);
+  ok('11-6 카드 HTML 에 NaN·Infinity·undefined 없음', !/NaN|Infinity|undefined/.test(lc), lc.slice(0, 200));
+  const sc = CARD(jrec({ side:'short', stop:102, t1:96, t2:92 }), 100, cs1, cs4);
+  ok('11-7 숏 기록도 범위 표시', sc.indexOf('96.0') > 0 && sc.indexOf('🕒') > 0 && !/NaN|Infinity/.test(sc), sc.slice(0, 160));
+  /* tp1Hit — 매매기록에는 half 필드가 없습니다 */
+  const hc = CARD(jrec({ t1:103, tp1Hit:true }), 104, cs1, cs4);
+  ok('11-8 tp1Hit → 1차 칸 «✅ 1차 익절 완료»', hc.indexOf('✅ 1차 익절 완료') > 0, hc.slice(0, 200));
+  ok('11-9 tp1Hit 뒤 ETA 는 2차 하나', hc.split('🕒 약').length - 1 === 1, hc.split('🕒 약').length - 1);
+  const dc = CARD(jrec({}), 105, cs1, cs4);
+  ok('11-10 이미 지난 1차는 «✅ 1차 목표 도달»', dc.indexOf('✅ 1차 목표 도달') > 0, dc.slice(0, 200));
+  const stc = CARD(jrec({}), 97, cs1, cs4);
+  ok('11-11 손절선 아래는 «🚨 손절선 이탈»', stc.indexOf('🚨 손절선 이탈') > 0 && stc.indexOf('🕒 약') < 0, stc.slice(0, 200));
+  const nc = CARD(jrec({}), 100, [], []);
+  ok('11-12 캔들 없으면 «— 캔들 부족» · 계산 없음', nc.indexOf('— 캔들 부족') > 0 && nc.indexOf('🕒 약') < 0, nc.slice(0, 200));
+  const npx = CARD(jrec({}), NaN, cs1, cs4);
+  ok('11-13 현재가 없으면 «— 현재가 없음»', npx.indexOf('— 현재가 없음') > 0, npx.slice(0, 200));
+  const ntgt = CARD(jrec({ t1:NaN, t2:0 }), 100, cs1, cs4);
+  ok('11-14 목표가 없는 기록은 «— 목표 없음»', ntgt.indexOf('— 목표 없음') > 0 && !/NaN/.test(ntgt), ntgt.slice(0, 200));
+
+  /* 캐시 — 15초 재렌더에서 다시 계산하지 않습니다 */
+  let __ptCalls = 0;
+  const __pt0 = posTargetEta;
+  globalThis.posTargetEta = function(o){ __ptCalls++; return __pt0(o); };
+  CARD(jrec({ id:'memo1' }), 100, cs1, cs4, NOW);
+  CARD(jrec({ id:'memo1' }), 100, cs1, cs4, NOW);
+  ok('11-15 같은 캔들·현재가면 두 번째 그리기는 계산 0회(총 1회)', __ptCalls === 1, __ptCalls);
+  CARD(jrec({ id:'memo1' }), 101, cs1, cs4, NOW);
+  ok('11-16 현재가가 바뀌면 다시 계산', __ptCalls === 2, __ptCalls);
+  CARD(jrec({ id:'memo2' }), 101, cs1, cs4, NOW);
+  ok('11-17 다른 기록은 따로 계산', __ptCalls === 3, __ptCalls);
+  globalThis.posTargetEta = __pt0;
+
+  CARD(jrec({ id:'r1' }), 100, cs1, cs4, NOW);   /* 이후 섹션에 영향 없게 원상복구 */
+
+  /* ================= 12) 복기 차트 목표 도달 예상 (이슈 #73) ================= */
+  const RROWS = (e, px, cs1, cs4) => {
+    const c = cacheFor(e.sym);
+    c.mtf['1H'] = cs1 || []; c.mtf['4H'] = cs4 || []; c.mtfAt = NOW;
+    if (isNum(px)) __px[e.sym] = px; else delete __px[e.sym];
+    rpl.etaMemo = null; rpl.candles = [];
+    return rplEtaRows(e);
+  };
+  const rClosed = RROWS(jrec({ status:'closed' }), 106, cs1, cs4);
+  ok('12-1 종료 기록은 ETA 행 없음(선·마커만)', Array.isArray(rClosed) && rClosed.length === 0, JSON.stringify(rClosed));
+  const rOpen = RROWS(jrec({ id:'rpl1' }), 100, cs1, cs4);
+  ok('12-2 진행 기록은 1·2차 두 행', rOpen.length === 2 && rOpen[0].key === 't1' && rOpen[1].key === 't2');
+  ok('12-3 두 행 모두 ok · «약 2~7시간»', rOpen[0].state === 'ok' && rOpen[0].text === '약 2~7시간', rOpen[0].text);
+  ok('12-4 예상 시각 범위가 함께 나옴', /^약 \d\d\/\d\d \d\d:\d\d~/.test(rOpen[0].win), rOpen[0].win);
+  /* rpl 캔들은 매매 구간만이라 ATR 로 쓰면 틀립니다 — mtf 캔들만 쓰는지 */
+  rpl.candles = flatCs(6, 300, 1, 100);
+  const rAgain = rplEtaRows(jrec({ id:'rpl1' }), 100);
+  ok('12-5 rpl 캔들이 아니라 종목 캔들(ATR)을 쓴다', Math.abs(rAgain[0].hMin - 2) < 1e-9, rAgain[0].hMin);
+  /* 캐시 */
+  let __pt2 = 0;
+  const __ptB = posTargetEta;
+  globalThis.posTargetEta = function(o){ __pt2++; return __ptB(o); };
+  rpl.etaMemo = null; rpl.candles = [];
+  rplEtaRows(jrec({ id:'rpl1' }), 100); rplEtaRows(jrec({ id:'rpl1' }), 100);
+  ok('12-6 같은 조건 재그리기는 계산 0회(rpl.etaMemo)', __pt2 === 1, __pt2);
+  rpl.bar = '4H'; rplEtaRows(jrec({ id:'rpl1' }), 100);
+  ok('12-7 봉 주기가 바뀌면 다시 계산', __pt2 === 2, __pt2);
+  rpl.bar = '1H';
+  globalThis.posTargetEta = __ptB;
+
+  /* 상태별 — rplEtaRows 는 현재가를 livePriceOf 로 읽습니다 */
+  rpl.etaMemo = null; rpl.candles = []; __px['BTCUSDT'] = 104;
+  const rHalf = rplEtaRows(jrec({ id:'r1', t1:103, tp1Hit:true }));
+  ok('12-8 tp1Hit → 1차 «tp1» · 2차만 ETA', rHalf[0].state === 'tp1' && rHalf[1].state === 'ok', rHalf[0].state);
+  rpl.etaMemo = null; rpl.candles = []; __px['BTCUSDT'] = 105;
+  const rDone = rplEtaRows(jrec({ id:'r1' }));
+  ok('12-9 이미 지난 목표는 done', rDone[0].state === 'done', rDone[0].state);
+  rpl.etaMemo = null; rpl.candles = []; __px['BTCUSDT'] = 97;
+  const rSt = rplEtaRows(jrec({ id:'r1' }));
+  ok('12-10 손절선 아래는 stopped', rSt[0].state === 'stopped', rSt[0].state);
+  rpl.etaMemo = null; rpl.candles = []; __px['BTCUSDT'] = 100;
+  const rNa = rplEtaRows(jrec({ id:'r1' }));
+  ok('12-11a 정상 캔들이면 na 아님', rNa[0].state === 'ok', rNa[0].state);
+  cacheFor('BTCUSDT').mtf['1H'] = []; cacheFor('BTCUSDT').mtf['4H'] = [];
+  rpl.etaMemo = null;
+  const rNoCs = rplEtaRows(jrec({ id:'r1' }));
+  ok('12-11 캔들 없으면 na(«캔들 부족»)', rNoCs[0].state === 'na' && /캔들/.test(rNoCs[0].short), rNoCs[0].short);
+
+  /* 섬머리 배지 */
+  const c2 = cacheFor('BTCUSDT'); c2.mtf['1H'] = cs1; c2.mtf['4H'] = cs4; c2.mtfAt = NOW;
+  __px['BTCUSDT'] = 100; rpl.etaMemo = null; rpl.candles = [];
+  const bHtml = rplEtaBadgesHtml(jrec({ id:'r1' }));
+  ok('12-12 배지 두 개 — «🕒 1차 약 2~7시간»', bHtml.indexOf('🕒 1차 약 2~7시간') > 0, bHtml.slice(0, 200));
+  ok('12-13 2차 배지도 함께', bHtml.indexOf('🕒 2차') > 0);
+  ok('12-14 title 에 예상 시각·«추정 · 참고용»', /title="[^"]*\d\d\/\d\d \d\d:\d\d~[^"]*추정 · 참고용\(확정 예측 아님\)/.test(bHtml), bHtml.slice(0, 260));
+  ok('12-15 배지 HTML 에 NaN·Infinity·undefined 없음', !/NaN|Infinity|undefined/.test(bHtml), bHtml.slice(0, 200));
+  rpl.etaMemo = null; rpl.candles = []; __px['BTCUSDT'] = 105;
+  const bDone = rplEtaBadgesHtml(jrec({ id:'r1' }));
+  ok('12-16 도달 배지 «✅ 1차 도달»', bDone.indexOf('✅ 1차 도달') > 0, bDone.slice(0, 120));
+  __px['BTCUSDT'] = 97; rpl.etaMemo = null;
+  const bSt = rplEtaBadgesHtml(jrec({ id:'r1' }));
+  ok('12-17 손절 이탈 배지 «🚨 1차 손절선 이탈»', bSt.indexOf('🚨 1차 손절선 이탈') > 0, bSt.slice(0, 160));
+  cacheFor('BTCUSDT').mtf['1H'] = []; cacheFor('BTCUSDT').mtf['4H'] = [];
+  __px['BTCUSDT'] = 100; rpl.etaMemo = null;
+  const bNa = rplEtaBadgesHtml(jrec({ id:'r1' }));
+  ok('12-18 캔들 없음 배지 «— 1차 캔들 부족»', bNa.indexOf('— 1차 캔들 부족') > 0 && !/NaN|Infinity/.test(bNa), bNa.slice(0, 160));
+  ok('12-19 종료 기록 배지는 빈 문자열', rplEtaBadgesHtml(jrec({ status:'closed' })) === '');
+  c2.mtf['1H'] = cs1; c2.mtf['4H'] = cs4; __px['BTCUSDT'] = 100; rpl.etaMemo = null;
+
   return out;
 };
 """
@@ -382,6 +556,8 @@ ctx.set_memory_limit(400 * 1024 * 1024)
 ctx.eval(PRELUDE)
 ctx.eval(ATR_MOD)
 ctx.eval(ETA_MOD)
+ctx.eval(JETA)
+ctx.eval(RPLETA)
 ctx.eval(DRIVER)
 res = json.loads(ctx.eval('JSON.stringify(__run())'))
 fails = [r for r in res if not r['pass']]

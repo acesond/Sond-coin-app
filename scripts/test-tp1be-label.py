@@ -23,6 +23,13 @@ i = HTML.find(S1); j = HTML.find(E1, i)
 assert i > 0 and j > i, '청산 계산·모달 블록을 찾지 못했습니다'
 EXIT_MODULE = HTML[i:j]
 
+# 매매기록 카드의 목표·도달 예상 줄 (이슈 #73) — jCard 가 jEtaRowHtml 을 부르므로 함께 올립니다
+S3 = 'const jEtaMemo = {'
+E3 = 'function jCard(e){'
+i3 = HTML.find(S3); j3 = HTML.find(E3, i3)
+assert i3 > 0 and j3 > i3, 'jEtaRowHtml 블록을 찾지 못했습니다'
+JETA_MODULE = HTML[i3:j3]
+
 # 매매기록 카드
 S2 = 'function jCard(e){'
 E2 = 'function jMoneyHtml(e, roe){'
@@ -102,6 +109,14 @@ function openSheet(html){ __sheetHtml = html; }
 function closeSheet(){ __sheetHtml = ''; }
 function $(s){ return __els[s] || { addEventListener(){}, onclick:null, dataset:{} }; }
 function $$(){ return []; }
+/* 이슈 #73 — jCard 의 목표·도달 예상 줄이 쓰는 함수(이 테스트는 청산 표기만 봅니다) */
+function cacheFor(){ return { mtf:{ '1H':[], '4H':[] }, mtfAt:0 }; }
+function reachEtaCtx(){ return { ok:false, why:'캔들 부족', short:'캔들 부족' }; }
+function posTargetEta(o){
+  return [{ key:'t1', label:'1차 목표', target:o.t1, state:'na', text:'—', short:'캔들 부족', win:'', why:'' },
+          { key:'t2', label:'2차 목표', target:o.t2, state:'na', text:'—', short:'캔들 부족', win:'', why:'' }];
+}
+function posEtaCellHtml(r){ return '<span class="eta na">— ' + (r.short || '계산 불가') + '</span>'; }
 """
 
 DRIVER = r"""
@@ -181,6 +196,7 @@ globalThis.__run = function(){
 ctx = quickjs.Context()
 ctx.eval(PRELUDE)
 ctx.eval(EXIT_MODULE)
+ctx.eval(JETA_MODULE)
 ctx.eval(JCARD_MODULE)
 ctx.eval(DRIVER)
 res = json.loads(ctx.eval('JSON.stringify(__run())'))
