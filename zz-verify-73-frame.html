@@ -52,8 +52,8 @@ async function waitFor(fn, ms){
     w.eval("(function(){var px=livePriceOf('BTCUSDT')||88000;" +
       "var cs=(cacheFor('BTCUSDT').mtf['1H']||[]).filter(function(c){return c.conf!==false;});" +
       "var n=cs.length;var mv=n>13?cs[n-1].c-cs[n-13].c:0;" +
-      "var long=mv>=0;var r=function(k){return Math.round(px*(long?k:(2-k))*10)/10;};" +
-      "var st=long?r(0.98):r(2-0.98);var t1=long?r(1.02):r(2-1.02);var t2=long?r(1.04):r(2-1.04);" +
+      "var long=mv>=0;var r=function(f){return Math.round(px*f*10)/10;};" +
+      "var st=long?r(0.98):r(1.02);var t1=long?r(1.02):r(0.98);var t2=long?r(1.04):r(0.96);" +
       "tradeLog=[{id:'vt73',sym:'BTCUSDT',code:'BTC',side:long?'long':'short',lev:5,entry:r(1),stop:st,t1:t1,t2:t2," +
       "at:Date.now()-5400000,status:'open',margin:120,feeMode:'taker',feeRate:0.001,memo:''}];" +
       "setPage('journal');renderJournal();var el=document.getElementById('jList');if(el)el.scrollIntoView({block:'start'});})()");
