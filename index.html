@@ -915,6 +915,8 @@ body.sheet-open{overflow:hidden}
 .line-legend .ll i{width:7px; height:2.5px; border-radius:1px; display:inline-block; flex:none}
 .line-legend .ll b{color:#c8d6e8; font-weight:700; font-variant-numeric:tabular-nums}
 .line-legend .ll.on{border-color:rgba(91,140,255,.42); background:#0f1b2c}
+.line-legend .ll.eta{border-color:rgba(34,197,94,.30); background:#0b1622}
+.line-legend .ll .llb{color:#a7f3c4; font-variant-numeric:tabular-nums; letter-spacing:-.1px}
 /* 판정 연동 가설선 — 차트에 깔린 4개 선이 어느 가설 기준인지 */
 .hyp-src{display:flex; align-items:center; gap:5px; flex-wrap:wrap; font-size:10px; color:var(--dim2); padding:7px 3px 0; line-height:1.4}
 .hyp-src:empty{display:none}
@@ -2555,6 +2557,65 @@ function posEtaCellHtml(r){
     : r.state === 'reverse' ? '방향 반대' : '추정 불가';
   return '<span class="eta na" ' + tip([r.text, r.why]) + '>⏸ ' + escHtml(brief) + '</span>';
 }
+/* ---------------- 차트 1·2차 목표선 도달 예상 (2026-11-30 · 이슈 #69 재오픈) ----------------
+   성훈님 요청: "차트에도 표시되게해줘 예상시간으로"
+   포지션 카드에서 쓰는 posTargetEta 를 차트에서 한 번 더 부르는 «표시 계층» 뿐입니다(새 공식 없음).
+   · 캔버스에는 title 툴팁이 없어 문구를 짧은 배지로 줄입니다 — 상태별 문구는 chartEtaBadge
+   · 가설선과 같은 가격이면 새 선을 긋지 않고(dup) 그 선에 배지만 붙입니다 — 라벨은 «1차 목표»
+   · 현재가 ±12% 밖(먼 목표)은 세로 범위를 늘리지 않고 «화면 밖» 표시줄로 (inRange:false)
+   순수 함수 — scripts/test-reach-eta.py 가 quickjs 로 직접 부릅니다. */
+const ETA_BADGE_MAX = 15;      /* 캔버스 배지 글자 수 상한 — 8.5px 글꼴로 390px 캔들 영역(약 280~328px)에 한 줄 */
+/* 상태 → 캔버스 문구. 자리가 좁으면 «약» 을 빼고, 그래도 넘치면 '' (배지 생략·축 가격표만, 함정 9) */
+function chartEtaBadge(r, o){
+  o = o || {};
+  if (!r) return '';
+  const cap = isNum(o.max) ? o.max : ETA_BADGE_MAX;
+  const fits = t => (t && t.length <= cap) ? t : '';
+  const st = r.state;
+  if (st === 'ok'){
+    const t = String(r.text || '—');
+    const bare = t.replace(/^약\s*/, '');
+    return fits('⏳ ' + t) || fits('⏳ ' + bare) || fits('⏳ ' + bare.split(' ')[0]) || '';
+  }
+  if (st === 'tp1') return fits('✅ 1차 익절 완료') || fits('✅ 1차 익절') || '';
+  if (st === 'done') return '✅ 도달';
+  if (st === 'stopped') return fits('🚨 손절선 이탈') || '🚨 이탈';
+  if (st === 'na') return fits('— ' + (r.short || '계산 불가')) || '— —';
+  if (st === 'flat') return '⏸ 횡보';
+  if (st === 'against') return '⏸ 역방향';
+  return '⏸ 방향 반대';
+}
+/* 1·2차 목표 행 — 계산은 posTargetEta 그대로. o = { price, ctx, cs1h, cs4h, now, hyps:[{p}], badge:{max} }
+   state: posTargetEta 그대로(ok·done·tp1·stopped·flat·against·reverse·na) */
+function chartEtaTargets(pos, o){
+  o = o || {};
+  const p = pos || {};
+  const side = p.side === 'short' ? 'short' : 'long';
+  const price = isNum(o.price) ? o.price : NaN;
+  const rows = posTargetEta({ entry:p.entry, stop:p.stop, t1:p.t1, t2:p.t2, side:side,
+    price:price, ctx:o.ctx, cs1h:o.cs1h, cs4h:o.cs4h, half:!!p.half, now:o.now });
+  const hyps = Array.isArray(o.hyps) ? o.hyps : [];
+  /* 가격이 같은지 — 가설선 비교와 같은 상대 0.0002 기준(기존 diff() 규칙) */
+  const same = (a, b) => isNum(a) && isNum(b) && a > 0 && b > 0 && Math.abs(a - b) / Math.max(1e-9, Math.abs(b)) <= 0.0002;
+  const out = [];
+  rows.forEach((r, i) => {
+    const key = i === 0 ? 't1' : 't2';
+    const row = {
+      key:key, role:key, side:side,
+      lab:(i === 0 ? '1차' : '2차'), name:(i === 0 ? '1차 목표' : '2차 목표'),
+      target:r.target, state:r.state, text:(r.text || ''), win:(r.win || ''),
+      why:(r.why || ''), short:(r.short || ''), pct:r.pct,
+      hMin:r.hMin, hMax:r.hMax, atMin:r.atMin, atMax:r.atMax,
+      dup:hyps.some(h => same(r.target, h && h.p)),        /* 가설선과 같은 가격 — 선은 한 번만 */
+      skip:(i === 1 && same(rows[0].target, r.target)),    /* 1차와 같은 가격 — 한 줄만 */
+      inRange:isNum(r.target) && r.target > 0 && isNum(price) && price > 0 &&
+              Math.abs(r.target / price - 1) <= 0.12       /* near() 규칙과 같은 ±12% */
+    };
+    row.badge = chartEtaBadge(row, o.badge);
+    out.push(row);
+  });
+  return out;
+}
 /* 반대 방향으로 ATR×2.5 넘게 밀린 자리만 피벗으로 인정 — 잔파동을 걸러 3~9개 수준의 모노웨이브만 남깁니다 */
 function extractMonowaves(cs, atr){
   const n = cs.length;
@@ -3946,16 +4007,21 @@ function updateChartHint(){
   if (state.showLines) on.push('점선 = 가설선');
   if (state.showLines && extraChartLevels().length) on.push('보라 = 평단 · 금 = 물타기 · 하늘 = 예약');
   if (state.fibOn) on.push('보라·금 점선 = 피보나치');
+  /* 진행 중 포지션이 있으면 차트에 1·2차 목표선 + ⏳ 도달 예상 배지가 붙습니다 (이슈 #69 재오픈) */
+  if (chartPos()) on.push('⏳ 목표 도달 예상 = 1H·4H ATR(14) 추정');
   el.textContent = on.length ? on.join(' · ') : '보조선 숨김';
 }
 function renderLineLegend(){
   const el = $('#lineLegend'), src = $('#hypSrc');
   if (!el) return;
   const b = state.showLines ? hypBound() : null;
-  if (!b){ el.innerHTML = ''; if (src) src.innerHTML = ''; return; }
+  /* 포지션 1·2차 목표 칩(이슈 #69 재오픈) — 캔버스엔 title 툴팁이 없어 같은 값을 HTML 칩으로.
+     가설이 없어도(아래 조기 return) 포지션이 있으면 칩을 그립니다. state.showLines 와 무관. */
+  const posChips = posEtaLegendHtml(b);
+  if (!b){ el.innerHTML = posChips; if (src) src.innerHTML = ''; return; }
   if (src) src.innerHTML = boundLabelHtml(b);
   const price = currentPrice();
-  el.innerHTML = hypLines(b).map(l => {
+  el.innerHTML = posChips + hypLines(b).map(l => {
     const c = roleColor(l);
     const d = isNum(price) ? (l.p - price) / price * 100 : NaN;
     return '<span class="ll' + (l.role === 'entry' ? ' on' : '') + '"><i style="background:' + c.hex + '"></i>' + l.name +
@@ -6965,6 +7031,47 @@ function chartInit(){
   canvas.addEventListener('touchmove', ev => { if (ydrag || pinch) ev.preventDefault(); }, { passive: false });
   drawChart();
 }
+/* 차트 도달 예상의 포지션 소스 — state.pos(이 기기)가 비어 있으면 매매기록의 «진행 중» 기록을 읽기만 합니다.
+   15:21 사고의 원인인 ensureOpenRecord()·savePos() 같은 쓰기 호출은 절대 하지 않습니다(함정 1). */
+function chartPos(){
+  const p = posOf(state.sym);
+  if (p) return { entry:p.entry, stop:p.stop, t1:p.t1, t2:p.t2, side:(p.side === 'short' ? 'short' : 'long'), half:!!p.half, src:'pos' };
+  let rec = null;
+  try { rec = (tradeLog || []).find(e => e && e.status === 'open' && e.sym === state.sym) || null; }
+  catch (e){ rec = null; }
+  if (!rec) return null;
+  return { entry:rec.entry, stop:rec.stop, t1:rec.t1, t2:rec.t2, side:(rec.side === 'short' ? 'short' : 'long'), half:false, src:'log' };
+}
+/* drawChart 는 마우스 move·핀치·휠마다 불립니다 — 행을 캐시해 reachEtaCtx·계산을 반복하지 않습니다(함정 7).
+   키: sym|mtfAt|side|stop|t1|t2|half|price · 가설선 토글·포지션 소스가 바뀌면 함께 다시 계산 */
+function chartEtaRows(bound){
+  const p = chartPos();
+  if (!p) return [];
+  const price = currentPrice();
+  const key = [state.sym, state.mtfAt, p.side, p.stop, p.t1, p.t2, p.half ? 1 : 0, price].join('|');
+  const m = chart.etaMemo;
+  if (m && m.key === key && m.linesOn === !!state.showLines && m.src === p.src) return m.rows;
+  const rows = chartEtaTargets(p, { price:price, ctx:reachEtaCtx(state.mtf['1H'], state.mtf['4H']),
+    hyps:(state.showLines && bound) ? hypLines(bound) : [], now:Date.now() });
+  chart.etaMemo = { key:key, rows:rows, linesOn:!!state.showLines, src:p.src };
+  return rows;
+}
+/* #lineLegend — 캔버스에는 title 툴팁이 없으니 같은 값을 HTML 칩으로 한 번 더 (가설선 칩과 같은 모양) */
+function posEtaLegendHtml(bound){
+  const rows = chartEtaRows(bound);
+  if (!rows.length) return '';
+  const price = currentPrice();
+  return rows.map(r => {
+    if (!isNum(r.target) || r.target <= 0 || r.skip) return '';
+    const c = roleColor({ role:r.role, side:r.side });
+    const pct = (isNum(price) && price > 0) ? (r.target - price) / price * 100 : NaN;
+    const tip = [r.win, r.why, '추정 · 참고용(확정 예측 아님)'].filter(Boolean).join(' · ');
+    return '<span class="ll eta" title="' + escHtml(tip) + '"><i style="background:' + c.hex + '"></i>🎯 ' + r.lab +
+      ' <b>' + fmtPx(r.target) + '</b>' +
+      (isNum(pct) ? '<span style="opacity:.75">' + fmtPct(pct) + '</span>' : '') +
+      (r.badge ? ' <span class="llb">' + escHtml(r.badge) + '</span>' : '') + '</span>';
+  }).join('');
+}
 function drawChart(){
   const canvas = chart.canvas, ctx = chart.ctx;
   if (!canvas || !ctx) return;
@@ -7030,6 +7137,14 @@ function drawChart(){
     if (!isNum(l.p)) return;
     if (l.p < min) min = l.p;
     if (l.p > max) max = l.p;
+  });
+  /* 포지션 1·2차 목표(이슈 #69 재오픈) — 여기서 한 번만 계산해 그리고, 세로 범위에도 넣습니다.
+     단 현재가 ±12%(near 규칙) 안쪽만 — 먼 목표로 스케일을 늘리지 않고 «화면 밖» 표시줄로 알립니다. */
+  const etaRows = chartEtaRows(bound);
+  etaRows.forEach(r => {
+    if (!r.inRange || !isNum(r.target)) return;
+    if (r.target < min) min = r.target;
+    if (r.target > max) max = r.target;
   });
   const padY = (max - min) * 0.10 || max * 0.002;
   min -= padY; max += padY;
@@ -7385,6 +7500,117 @@ function drawChart(){
       ctx.fillStyle = '#0b1320'; ctx.fill(); ctx.strokeStyle = pcol; ctx.lineWidth = 1.2; ctx.stroke();
     });
     /* 경로 위 글자는 찍지 않습니다 — 4개 선이 이미 진입·손절·1차·2차 이름과 가격을 달고 있습니다 */
+  }
+
+  /* ────────── 포지션 1·2차 목표선 + 도달 예상 배지 (이슈 #69 재오픈 · 2026-11-30) ──────────
+     · 그리는 선: 진행 중 포지션의 1차·2차 목표 두 개만 (진입·손절선은 포지션 카드·pos-scale 이 이미 보여 줌)
+     · 표시: 선 오른쪽 끝 «캔버스 안 배지» + 왼쪽 역할 라벨 — state.showLines 와 독립(칩이 꺼져 있어도 그림)
+     · 계산: 위에서 한 번 구한 etaRows (posTargetEta 재사용 · move 마다 다시 계산하지 않음) */
+  if (etaRows.length){
+    const badgeY = clamp(Y(cs[lastIdx].c), yP + 7, yP + hPrice - 7);   /* 현재가 배지가 앉는 높이 */
+    const etaTaken = [badgeY];                       /* 배지가 비켜 갈 높이 — 현재가·물타기·예약 라벨 */
+    extraLv.forEach(l => { if (isNum(l.p)) etaTaken.push(Y(l.p)); });
+    /* 가설선 왼쪽 라벨이 앉은 높이 — 같은 가격(dup)일 때 우리 라벨이 그 라벨을 덮지 않게 »같은 규칙« 으로 미리 계산 */
+    const etaLabY = [];
+    if (state.showLines && bound){
+      let prevLy = -1e9;
+      drawLevels.slice().sort((a, b) => Y(a.p) - Y(b.p)).forEach(l => {
+        if (l.p > max || l.p < min) return;
+        const y0 = Y(l.p), y = Math.max(y0, prevLy + 9.5);
+        prevLy = y;
+        if (y - y0 <= 11) etaLabY.push(y);
+      });
+    }
+    const etaOff = { top:[], bot:[] };
+    etaRows.forEach(r => {
+      if (!isNum(r.target) || r.target <= 0 || r.skip) return;
+      const rc = roleColor({ role:r.role, side:r.side });
+      /* 화면 밖 목표 — 세로 범위를 억지로 늘리지 않고 상·하단 표시줄에 ETA 동봉 */
+      if (r.target > max){ etaOff.top.push(r); return; }
+      if (r.target < min){ etaOff.bot.push(r); return; }
+      const y0 = Y(r.target);
+      if (y0 < yP + 2 || y0 > yP + hPrice - 2) return;
+      /* 선 — 가설선과 같은 가격이면 이미 그 선이 있으니 새로 긋지 않습니다(함정 2) */
+      if (!r.dup){
+        ctx.strokeStyle = rc.line;
+        ctx.setLineDash(r.role === 't1' ? [6, 3] : [2, 4]);
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, y0 + .5); ctx.lineTo(padL + areaW, y0 + .5); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      /* 왼쪽 역할 라벨 — 1차/2차 (가설선과 같은 가격이면 «1차 목표» 로 구분) */
+      const etaLab = r.dup ? r.name : r.lab;
+      ctx.font = 'bold 8px -apple-system, sans-serif';
+      const etaLw = ctx.measureText(etaLab).width;
+      const freeLab = v => v > yP + 6 && v < yP + hPrice - 5 && !etaLabY.some(u => Math.abs(u - v) < 8.5);
+      const etaLy = freeLab(y0) ? y0 : [y0 - 12.5, y0 + 12.5].find(freeLab);
+      if (etaLy != null){
+        etaLabY.push(etaLy);
+        ctx.fillStyle = 'rgba(9,14,22,.90)';
+        roundRect(ctx, padL + 1, etaLy - 5.5, etaLw + 6, 11, 3); ctx.fill();
+        ctx.strokeStyle = rc.soft; ctx.lineWidth = .7;
+        roundRect(ctx, padL + 1, etaLy - 5.5, etaLw + 6, 11, 3); ctx.stroke();
+        ctx.fillStyle = rc.hex; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(etaLab, padL + 4, etaLy);
+      }
+      /* 캔버스 안 배지 — 선 위 → 선 아래 → 왼쪽 끝 순으로 비키고, 자리가 없으면 축 가격표만(함정 9) */
+      const etaBadge = chartEtaBadge(r);
+      let placed = false;
+      if (etaBadge){
+        ctx.font = 'bold 8.5px -apple-system, sans-serif';
+        const bTxtW = ctx.measureText(etaBadge).width;
+        const bW = bTxtW + 8, bH = 12;
+        const freeB = v => v - bH / 2 >= yP + 1 && v + bH / 2 <= yP + hPrice - 1 && !etaTaken.some(u => Math.abs(u - v) < 11);
+        let bY = [y0 - 13, y0 + 13].find(freeB);
+        let bRight = !state.fibOn;                 /* 피보나치 라벨(오른쪽 안쪽)이 켜져 있으면 왼쪽 끝으로 */
+        if (bY == null){
+          bY = freeB(y0) ? y0 : null;
+          if (bY != null) bRight = false;
+        }
+        if (bY != null){
+          const bX = bRight ? (padL + areaW - bW - 3) : (padL + 4);
+          ctx.fillStyle = 'rgba(9,14,22,.92)';
+          roundRect(ctx, bX, bY - bH / 2, bW, bH, 3); ctx.fill();
+          ctx.strokeStyle = rc.soft; ctx.lineWidth = .7;
+          roundRect(ctx, bX, bY - bH / 2, bW, bH, 3); ctx.stroke();
+          ctx.fillStyle = rc.hex; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText(etaBadge, bX + 4, bY);
+          etaTaken.push(bY);
+          placed = true;
+        }
+      }
+      /* 자리가 없으면 배지는 생략하고 축 가격표만 — padR 식은 그대로(함정 8) */
+      if (!placed && !r.dup){
+        const pTxt = fmtN(r.target, d);
+        ctx.font = '9px ui-monospace, sans-serif';
+        const pW = ctx.measureText(pTxt).width;
+        if (pW + 7 <= padR - 3 && Math.abs(badgeY - y0) >= 9.5 && !levelTagYs.some(u => Math.abs(u - y0) < 12)){
+          levelTagYs.push(y0);
+          ctx.fillStyle = 'rgba(9,14,22,.97)';
+          roundRect(ctx, padL + areaW + 2, y0 - 5.5, pW + 7, 11, 3); ctx.fill();
+          ctx.fillStyle = rc.hex; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText(pTxt, padL + areaW + 5.5, y0);
+        }
+      }
+    });
+    /* 화면 밖 표시줄 — 오른쪽은 가설선이 쓰므로 왼쪽에 ETA 를 함께 (넓으면 가격만, 그래도 넓으면 생략) */
+    const etaPast = !atLatest || !!(state.pastLoad && state.pastLoad.loading);
+    ctx.font = '8.5px -apple-system, sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const etaOffDraw = (list, up) => {
+      list.slice(0, 2).forEach((r, k) => {
+        const rc = roleColor({ role:r.role, side:r.side });
+        const arrow = up ? '▲ ' : '▼ ';
+        let t = arrow + (r.dup ? r.name : r.lab) + ' ' + fmtN(r.target, d) + (r.badge ? ' ' + r.badge : '');
+        if (ctx.measureText(t).width > areaW * 0.62) t = arrow + r.lab + ' ' + fmtN(r.target, d);
+        if (ctx.measureText(t).width > areaW * 0.62) return;
+        const yy = up ? (yP + 8 + k * 11) : (yP + hPrice - 8 - (etaPast ? 12 : 0) - k * 11);
+        ctx.fillStyle = rc.hex;
+        ctx.fillText(t, padL + 4, yy);
+      });
+    };
+    etaOffDraw(etaOff.top, true);
+    etaOffDraw(etaOff.bot, false);
   }
 
   /* 마지막 가격 — 최신을 볼 때는 현재가, 과거를 볼 때는 창 끝 봉의 종가.

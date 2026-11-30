@@ -16,6 +16,12 @@
         · 롱/숯 TP1·TP2 범위·시각, 이미 도달, 손절선 이탈, 1차 익절(half) 뒤 TP1 자리
         · 캔들 없음·현재가 없음은 «— 사유», NaN/Infinity 노출 없음
         · renderPosition 구조 — 두 칸에 posEtaCellHtml 이 각각 붙고 하단에 «추정 · 참고용» 한 줄
+    10) 차트 표시(이슈 #69 재오픈) — 차트 1·2차 목표선의 «도달 예상» 배지
+        · chartEtaBadge — 상태를 캔버스 문구로(⏳/✅/🚨/⏸/—), 긴 문구 축약·자리 없으면 생략
+        · chartEtaTargets — posTargetEta 재사용, 롱/숯·done·half·stopped·캔들 없음·현재가 없음·NaN 0
+        · 가설선과 같은 가격(dup)·±12% 밖(inRange:false)·1·2차 같은 가격(skip)
+        · 구조 — drawChart 가 차트 표시 함수를 쓰고, state.showLines 대입·padR 식·캔들 루프 안 reachEtaCtx 가 그대로
+        · #lineLegend 가 «가설 없음» 조기 return 앞에서도 포지션 칩을 그림
 """
 import sys, json, quickjs
 
@@ -61,6 +67,36 @@ assert '추정 · 참고용(확정 예측 아님)' in POS, '포지션 카드 하
 # 범위 가드 — 이번 수정은 renderPosition 만. 계산기·손익비는 그대로
 PLAN = block('function renderPlanner(force){', 'let saveTimer = null;', 'renderPlanner')
 assert 'posTargetEta' not in PLAN and 'posEtaCellHtml' not in PLAN, '이번 범위 밖(계산기)에 도달 예상이 들어갔습니다'
+
+# ---- 차트 표시(이슈 #69 재오픈) — 순수 함수 위치·drawChart 연결·불변 가드 ----
+assert 'function chartEtaBadge(r, o){' in ETA_MOD, '차트 배지 함수(chartEtaBadge)가 posEtaCellHtml 뒤에 없습니다'
+assert 'function chartEtaTargets(pos, o){' in ETA_MOD, '차트 목표 행 함수(chartEtaTargets)가 posEtaCellHtml 뒤에 없습니다'
+assert ETA_MOD.find('function posEtaCellHtml(r){') < ETA_MOD.find('function chartEtaBadge(r, o){') \
+    < ETA_MOD.find('function chartEtaTargets(pos, o){'), '순수 함수가 posEtaCellHtml 바로 뒤에 오지 않았습니다'
+assert 'posTargetEta(' in ETA_MOD and 'chartEtaTargets' in HTML, '차트가 posTargetEta 를 재사용하지 않습니다'
+CHART_ETA = block('function chartPos(){', '/* ------------------------- data flow', 'chartPos~drawChart')
+DRAW = block('function drawChart(){', '/* ------------------------- data flow', 'drawChart')
+assert 'chartEtaRows(bound)' in DRAW, 'drawChart 가 차트 도달 예상 행을 쓰지 않습니다'
+assert 'chartEtaTargets(' in CHART_ETA, '차트 표시 경로가 chartEtaTargets 를 부르지 않습니다'
+assert 'chartEtaBadge(' in DRAW, 'drawChart 가 캔버스 배지를 그리지 않습니다'
+assert 'chart.etaMemo' in CHART_ETA, '차트 도달 예상 캐시(chart.etaMemo)가 없습니다'
+assert 'reachEtaCtx(' not in DRAW, 'drawChart 안에서 reachEtaCtx 를 부릅니다(성능 함정 7)'
+# 세로 범위 — ±12%(near 규칙) 안쪽만 넣고, padR 식은 바꾸지 않음
+RANGE = DRAW[DRAW.find('const extraLv = state.showLines'):DRAW.find('const padY =')]
+assert 'etaRows.forEach' in RANGE and 'r.inRange' in RANGE, '포지션 목표가 세로 범위에 ±12% 규칙으로 들어가지 않습니다'
+assert 'const padL = 4, padR = d >= 7 ? 78 : 58, padT = 6, padB = 15;' in DRAW, 'padR 식이 바뀌었습니다(함정 8)'
+assert HTML.count('state.showLines =') <= 3, 'state.showLines 대입이 늘었습니다(#52 보호)'
+# 그리는 순서 — 캔들 루프 뒤 · 현재가 배지 앞
+assert DRAW.find('/* 캔들 */') < DRAW.find('if (etaRows.length){') < DRAW.find('const last = cs[lastIdx];'), \
+    '포지션 목표선이 캔들 뒤·현재가 배지 앞에 그려지지 않습니다'
+assert 'etaOff.top.push(r)' in DRAW and 'etaOff.bot.push(r)' in DRAW, '화면 밖 목표 표시줄이 없습니다'
+# #lineLegend — 가설 없음 조기 return 앞에서도 포지션 칩
+LL = block('function renderLineLegend(){', 'function renderLegend(hovIdx){', 'renderLineLegend')
+assert 'posEtaLegendHtml(b)' in LL, '#lineLegend 가 포지션 칩을 그리지 않습니다'
+assert LL.find('posEtaLegendHtml(b)') < LL.find('if (!b){'), '포지션 칩이 «가설 없음» 조기 return 뒤에 있습니다'
+assert "'🎯 '" in HTML, '포지션 칩에 🎯 표시가 없습니다'
+assert '.line-legend .ll.eta{' in HTML, '포지션 칩 CSS 가 없습니다'
+assert '⏳ 목표 도달 예상 = 1H·4H ATR(14) 추정' in HTML, 'updateChartHint 에 도달 예상 안내가 없습니다'
 
 PRELUDE = r"""
 if (!globalThis.console) globalThis.console = { warn(){}, log(){} };
@@ -239,6 +275,89 @@ globalThis.__run = function(){
     });
   });
   ok('9-21 어떤 조합에서도 음수·비유한 값 없음', badP === '', badP);
+
+  /* ================= 10) 차트 1·2차 목표선 배지·행 (이슈 #69 재오픈) ================= */
+  const T = (o) => {
+    o = o || {};
+    const pos = Object.assign({ entry:100, stop:98, t1:104, t2:110, side:'long' }, o);
+    return chartEtaTargets(pos, { price:('price' in o) ? o.price : 100, ctx:ctx, now:NOW });
+  };
+  const LT2 = T({ price:100 });
+  ok('10-1 롱 1·2차 두 행 · 역할·이름', LT2.length === 2 && LT2[0].role === 't1' && LT2[1].role === 't2' &&
+     LT2[0].lab === '1차' && LT2[1].name === '2차 목표', LT2.map(r => r.role + '/' + r.lab).join(','));
+  ok('10-2 두 행 모두 ok · 배지 «⏳ 약 2~7시간»', LT2[0].state === 'ok' && LT2[0].badge === '⏳ 약 2~7시간', LT2[0].badge);
+  ok('10-3 ±12% 안이면 inRange (TP1 +4% · TP2 +10%)', LT2[0].inRange === true && LT2[1].inRange === true);
+  ok('10-4 배지에 NaN·Infinity·undefined 없음', LT2.every(r => !/NaN|Infinity|undefined/.test(r.badge)), LT2[0].badge + ' ' + LT2[1].badge);
+
+  /* 숏 */
+  const SH2 = chartEtaTargets({ entry:100, stop:102, t1:96, t2:92, side:'short' }, { price:100, ctx:ctx, now:NOW });
+  ok('10-5 숏 행도 범위 배지', SH2[0].state === 'ok' && SH2[1].state === 'ok' && /^⏳ .+시간/.test(SH2[0].badge), SH2[0].badge);
+
+  /* half · 이미 도달 · 손절 이탈 */
+  const TH = T({ price:104, half:true });
+  ok('10-6 half — 1차 «✅ 1차 익절 완료», ETA 는 2차만', TH[0].badge === '✅ 1차 익절 완료' && /^⏳ /.test(TH[1].badge), TH[0].badge + ' / ' + TH[1].badge);
+  const TD = T({ price:105 });
+  ok('10-7 이미 지난 목표는 «✅ 도달» 뿐', TD[0].state === 'done' && TD[0].badge === '✅ 도달', TD[0].badge);
+  const TS = T({ price:97.5 });
+  ok('10-8 손절선 이탈은 «🚨 손절선 이탈» · ETA 없음', TS[0].badge === '🚨 손절선 이탈' && /^🚨/.test(TS[1].badge), TS[0].badge);
+
+  /* 가설선과 같은 가격(dedupe) — 새 선 없이 배지만 */
+  const THY = chartEtaTargets({ entry:100, stop:98, t1:104, t2:110, side:'long' },
+    { price:100, ctx:ctx, now:NOW, hyps:[{ p:104, role:'t1' }, { p:110, role:'t2' }] });
+  ok('10-9 가설선과 같은 가격이면 dup(선은 한 번만)', THY[0].dup === true && THY[1].dup === true);
+  ok('10-10 dup 행도 배지는 그대로', THY[0].badge === '⏳ 약 2~7시간', THY[0].badge);
+  const THY2 = chartEtaTargets({ entry:100, stop:98, t1:104, t2:110, side:'long' },
+    { price:100, ctx:ctx, now:NOW, hyps:[{ p:104.02 }] });
+  ok('10-11 상대 0.02% 차이도 같은 가격(dup)', THY2[0].dup === true && THY2[1].dup === false);
+  const THY3 = chartEtaTargets({ entry:100, stop:98, t1:104, t2:110, side:'long' },
+    { price:100, ctx:ctx, now:NOW, hyps:[{ p:104.05 }] });
+  ok('10-12 상대 0.05% 차이는 다른 가격', THY3[1].dup === false && THY3[0].dup === false);
+  /* 1차·2차가 같은 가격이면 한 줄만 */
+  const TSK = T({ t1:104, t2:104 });
+  ok('10-13 1·2차 같은 가격이면 2차는 skip', TSK[0].skip === false && TSK[1].skip === true);
+
+  /* ±12% 밖 — 범위를 늘리지 않고 «화면 밖» 표시줄로 */
+  const TF = T({ t1:120, t2:140 });
+  ok('10-14 현재가 +12% 밖 목표는 inRange false', TF[0].inRange === false && TF[1].inRange === false);
+
+  /* 계산 불가 · 방어 */
+  const TN = T({ t1:NaN, t2:0 });
+  ok('10-15 목표가 없음은 «— 목표 없음»', TN[0].badge === '— 목표 없음' && TN[1].badge === '— 목표 없음', TN[0].badge);
+  const TC2 = chartEtaTargets({ entry:100, stop:98, t1:104, t2:110, side:'long' }, { price:100, ctx:undefined, cs1h:[], cs4h:[], now:NOW });
+  ok('10-16 캔들 없음은 «— 캔들 부족»', TC2[0].state === 'na' && /캔들/.test(TC2[0].badge), TC2[0].badge);
+  const TP2 = T({ price:NaN });
+  ok('10-17 현재가 없음은 «— 현재가 없음»', TP2[0].state === 'na' && TP2[0].badge === '— 현재가 없음', TP2[0].badge);
+  const TZ = chartEtaTargets({ entry:100, stop:98, t1:104, t2:110, side:'long' },
+    { price:100, now:NOW, ctx:{ ok:true, atr1h:0, atr4h:0, fast:0, slow:0, flat:false, trend:0 } });
+  ok('10-18 ATR 0 은 «— ATR 0» · 0 나누기 없음', TZ[0].badge === '— ATR 0', TZ[0].badge);
+  /* 횡보 · 역추세 */
+  const TFL = chartEtaTargets({ entry:100, stop:98, t1:104, t2:110, side:'long' }, { price:100, ctx:reachEtaCtx(pFlat1, cs4), now:NOW });
+  ok('10-19 횡보는 «⏸ 횡보»', TFL[0].state === 'flat' && TFL[0].badge === '⏸ 횡보', TFL[0].badge);
+  const TAG2 = chartEtaTargets({ entry:100, stop:80, t1:104, t2:110, side:'long' }, { price:100, ctx:reachEtaCtx(pDown, cs4), now:NOW });
+  ok('10-20 역추세는 «⏸ 역방향»', TAG2[0].state === 'against' && TAG2[0].badge === '⏸ 역방향', TAG2[0].badge);
+
+  /* 배지 문구 — 축약·생략·상태 */
+  const longRow = { state:'ok', text:'약 100시간~7일+ 아주 긴 문구' };
+  const lb = chartEtaBadge(longRow);
+  ok('10-21 긴 문구는 «약» 을 빼고 15자 이내로', lb.length > 0 && lb.length <= 15 && lb.indexOf('약') < 0, lb);
+  ok('10-22 자리가 아주 좁으면 배지 생략(빈 문자열)', chartEtaBadge(longRow, { max:6 }) === '', chartEtaBadge(longRow, { max:6 }));
+  ok('10-23 «⏳ 약 8시간~1.2일»', chartEtaBadge({ state:'ok', text:'약 8시간~1.2일' }) === '⏳ 약 8시간~1.2일', chartEtaBadge({ state:'ok', text:'약 8시간~1.2일' }));
+  ok('10-24 상태별 문구', chartEtaBadge({ state:'done' }) === '✅ 도달' && chartEtaBadge({ state:'stopped' }) === '🚨 손절선 이탈' &&
+     chartEtaBadge({ state:'flat' }) === '⏸ 횡보' && chartEtaBadge({ state:'reverse' }) === '⏸ 방향 반대' && chartEtaBadge({ state:'tp1' }) === '✅ 1차 익절 완료');
+  ok('10-25 빈 행은 빈 문자열', chartEtaBadge(null) === '' && chartEtaBadge(undefined) === '');
+  let badC = '';
+  [NaN, 0, 1, 100, 1e6].forEach(tp => {
+    ['long', 'short'].forEach(sd => {
+      [NaN, 0, 1, 100, 5000].forEach(px => {
+        chartEtaTargets({ entry:100, stop:sd === 'long' ? 98 : 102, t1:tp, t2:tp * 1.5, side:sd, half:tp % 2 === 0 },
+          { price:px, ctx:ctx, now:NOW }).forEach(r => {
+            if (/NaN|Infinity|undefined/.test(String(r.badge))) badC += 'badge ';
+            if (r.badge && r.badge.length > 15) badC += 'long ';
+          });
+      });
+    });
+  });
+  ok('10-26 어떤 조합에서도 배지에 비유한 값·길이 초과 없음', badC === '', badC);
 
   /* 칸 표시(posEtaCellHtml) — 390px 이라 짧은 시간만, 시각은 title */
   const c1 = posEtaCellHtml(L[0]);
