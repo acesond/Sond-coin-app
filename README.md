@@ -17,7 +17,7 @@
 - `.github/workflows/coin-alert.yml` — 15분마다 위 스크립트를 실행하는 GitHub Actions 워크플로 (`actions/cache`에 60분 쿨다운 상태 저장)
 - `scripts/apps-script-sync.gs` — 구글 시트 동기화 서버 코드(Apps Script V8). v2부터 매매기록·자산과 **분리해 예약주문**도 저장합니다(`예약주문`·`_OrdersJSON` 탭). 예약주문 시트에 `감시 기준`(가설 / 🤖 자동 1 / 직접 입력) 칸이 있습니다. 시트 배포 방법은 파일 머리말 참고.
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
-- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세) 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수) 테스트(모두 가짜 서버·가짜 네트워크).
 
 ## 매매기록 · 바이낸스 수수료
 
@@ -55,6 +55,17 @@
 - 진입가 줄은 눌림 대기처럼 현재가 아래(위)에 있어도 이동 시간을 계산하고(방향 판정 없음), 목표가 줄만 가설 방향과 어긋나는지 봅니다.
 - **추정 · 참고용(확정 예측 아님)** — 화면에 그 문구를 함께 적고, 손익비·3중 점검·ntfy 알림 판정은 건드리지 않습니다.
 - 계산부는 순수 함수 `reachEtaCtx()` · `reachEta()`(계수·상한은 `ETA_CFG`)로 분리해 `scripts/test-reach-eta.py` 가 `quickjs` 로 직접 부릅니다.
+
+## 차트 십자선 · 툴팁 (2026-11-30 추가, 이슈 #53)
+
+- 바이낸스 USDT-M 차트처럼 **마우스를 올리면**(누르지 않은 hover) 점선 십자선이 따라옵니다.
+  - **세로 점선**(가리키는 봉) + **가로 점선**(커서 높이 가격) + 교차점 점.
+  - **오른쪽 Y축 배지** — 봉 종가가 아니라 **커서 y 위치의 가격**과 **현재가 대비 %**(`70,302.3` / `+17.60%`) 두 줄.
+  - **하단 X축 배지** — `2026/11/26 01:00` 형식으로 축 라벨을 덮는 너비.
+  - **상단 범례 줄(`#chartLegend`)** 이 가리키는 봉의 값으로 바뀝니다 — `시각 · O · H · L · C · CHG % · RANGE % · RSI · VOL`. 숫자 색은 봉 방향(양봉 초록·음봉 빨강)을 따릅니다.
+  - **거래량 패널** 라벨이 커서 봉 값으로 — `Vol 71.5K · 1.21×`(직전 20봉 평균 대비).
+- **모바일** — 손가락으로 **길게(0.38초) 누른 채 끌면** 십자선이 손가락을 따라오고, 손을 떼면 **2.6초 뒤** 사라집니다. 짧은 탭도 2.6초 표시. **짧은 스와이프는 그대로 차트 팬**, 두 손가락은 핀치 확대·축소(이슈 #57)입니다.
+- 계산부는 순수 함수 `hoverIndexAt()`·`hoverPriceAt()`·`hoverPctVs()`·`candleStats()`·`hoverGeo()`·`volMultAt()`·`kstFull()` 로 분리해 `scripts/test-chart-crosshair.py` 가 `quickjs` 로 직접 부릅니다. `NaN`/`Infinity`·0 나누기·패널 밖 좌표는 clamp 또는 `—` 로 막습니다.
 
 ## 자동 알림 (ntfy)
 

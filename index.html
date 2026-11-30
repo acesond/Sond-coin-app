@@ -3878,19 +3878,45 @@ function renderLineLegend(){
       (isNum(d) ? '<span style="opacity:.75">' + fmtPct(d) + '</span>' : '') + '</span>';
   }).join('');
 }
-function renderLegend(){
-  const cs = state.candles;
+function renderLegend(hovIdx){
+  const cs = state.candles || [];
   const el = $('#chartLegend');
-  if (!cs.length){ el.innerHTML = '<span>캔들 불러오는 중…</span>'; return; }
-  const c = cs[cs.length-1];
-  const prev = cs.length > 1 ? cs[cs.length-2] : c;
+  if (!el) return;
+  if (!cs.length){ el.innerHTML = '<span>캔들 불러오는 중…</span>'; chart.legendKey = ''; return; }
+  /* 십자선이 가리키는 봉이 있으면 그 봉의 값으로 바꿉니다 (이슈 #53) */
+  const hov = isNum(hovIdx) && hovIdx >= 0 && hovIdx < cs.length;
+  const idx = hov ? hovIdx : cs.length - 1;
+  const c = cs[idx];
+  const key = idx + '|' + (hov ? 'h' : 'l') + '|' + cs.length + '|' + c.t + '|' + c.o + '|' + c.h + '|' + c.l + '|' + c.c;
+  if (chart.legendKey === key) return;      /* 같은 봉·같은 값이면 DOM 을 다시 그리지 않음 */
+  chart.legendKey = key;
+  const prev = idx > 0 ? cs[idx - 1] : c;
   const chg = prev.c ? (c.c - prev.c) / prev.c * 100 : 0;
   const closes = cs.map(x => x.c);
   const r = rsiSeries(closes, 14);
-  const rsi = r[r.length-1];
+  const rsi = r[idx];
+  const st = candleStats(c);
+  const dir = c.c >= c.o ? 'var(--up)' : 'var(--down)';
+  const barLabel = (BARS.find(b => b.k === state.bar) || {}).label || '';
+  if (hov){
+    /* 바이낸스처럼 가리키는 봉의 값 — 시각 · O/H/L/C · CHANGE % · Range % */
+    const vm = volMultAt(cs, idx, 20);
+    el.innerHTML =
+      '<span class="lg"><b>' + symOf(state.sym).code + '</b> <span style="color:#9fb3cc">' + kstFull(c.t) + '</span></span>' +
+      '<span class="lg">O <b class="num" style="color:' + dir + '">' + fmtPx(c.o) + '</b></span>' +
+      '<span class="lg">H <b class="num" style="color:' + dir + '">' + fmtPx(c.h) + '</b></span>' +
+      '<span class="lg">L <b class="num" style="color:' + dir + '">' + fmtPx(c.l) + '</b></span>' +
+      '<span class="lg">C <b class="num" style="color:' + dir + '">' + fmtPx(c.c) + '</b></span>' +
+      '<span class="lg">CHG <b class="num" style="color:' + (st.change >= 0 ? 'var(--up)' : 'var(--down)') + '">' + (isNum(st.change) ? (st.change > 0 ? '+' : '') + st.change.toFixed(2) + '%' : '—') + '</b></span>' +
+      '<span class="lg">RANGE <b class="num">' + (isNum(st.range) ? st.range.toFixed(2) + '%' : '—') + '</b></span>' +
+      '<span class="lg">RSI <b class="num" style="color:' + rsiColor(rsi) + '">' + (rsi == null ? '—' : rsi.toFixed(1)) + '</b></span>' +
+      '<span class="lg">VOL <b class="num">' + fmtVol(vm.vol) + (isNum(vm.mult) ? ' (' + vm.mult.toFixed(2) + '×)' : '') + '</b></span>' +
+      (c.conf ? '<span class="lg" style="color:var(--warn)">형성 중</span>' : '');
+    return;
+  }
   const vol = volumeStats(cs);
   el.innerHTML =
-    '<span class="lg"><b>' + symOf(state.sym).code + '</b> ' + (BARS.find(b => b.k === state.bar) || {}).label + '</span>' +
+    '<span class="lg"><b>' + symOf(state.sym).code + '</b> ' + barLabel + '</span>' +
     '<span class="lg">시 <b class="num">' + fmtPx(c.o) + '</b></span>' +
     '<span class="lg">고 <b class="num">' + fmtPx(c.h) + '</b></span>' +
     '<span class="lg">저 <b class="num">' + fmtPx(c.l) + '</b></span>' +
@@ -3898,7 +3924,7 @@ function renderLegend(){
     '<span class="lg">RSI <b class="num" style="color:' + rsiColor(rsi) + '">' + (rsi == null ? '—' : rsi.toFixed(1)) + '</b></span>' +
     '<span class="lg">거래량 <b class="num">' + (vol.mult == null ? '—' : vol.mult.toFixed(2) + '×') + '</b></span>' +
     (c.conf ? '' : '<span class="lg" style="color:var(--warn)">형성 중</span>') +
-    '<div class="legend-easy">봉 하나 = ' + ((BARS.find(b => b.k === state.bar) || {}).label || '') + ' 동안의 시·고·저·종가.' +
+    '<div class="legend-easy">봉 하나 = ' + barLabel + ' 동안의 시·고·저·종가.' +
       (state.bar === '1W' ? ' <b>주봉은 월요일 00:00 UTC(한국 시간 월요일 09:00)에 시작합니다.</b>' : '') +
       ' 거래량 2.00× 이상은 20봉 평균의 두 배(힘 실린 봉), RSI 30 아래는 과매도 · 70 위는 과매수입니다.</div>';
 }
@@ -6550,6 +6576,68 @@ async function loadOlderCandles(){
   drawChart();
   return true;
 }
+/* ------------------- 십자선 좌표 (2026-11-30 · 이슈 #53) -------------------
+   바이낸스처럼 «마우스가 있는 봉·가격» 을 읽는 계산부만 떼어 순수 함수로 둡니다.
+   scripts/test-chart-crosshair.py 가 quickjs 로 직접 부릅니다. NaN·0 나누기 방어 포함. */
+function hoverIndexAt(g, x){
+  if (!g || !isNum(x) || !isNum(g.start) || !isNum(g.end) || !(g.step > 0)) return NaN;
+  if (g.end <= g.start) return NaN;
+  const i = g.start + Math.floor((x - g.padL) / g.step);
+  return clamp(i, g.start, g.end - 1);
+}
+/* 커서 y → 가격. 패널 밖으로 나가면 보이는 범위 [min, max] 로 자릅니다 */
+function hoverPriceAt(g, y){
+  if (!g || !isNum(y) || !(g.hPrice > 0) || !isNum(g.min) || !isNum(g.max) || !(g.max > g.min)) return NaN;
+  const p = g.max - (y - g.yP) / g.hPrice * (g.max - g.min);
+  return isNum(p) ? clamp(p, g.min, g.max) : NaN;
+}
+/* 기준가(현재가) 대비 % — 기준이 0·비유한이면 NaN */
+function hoverPctVs(price, ref){
+  if (!isNum(price) || !isNum(ref) || ref <= 0) return NaN;
+  const v = (price / ref - 1) * 100;
+  return isNum(v) ? v : NaN;
+}
+/* 봉의 변동률(종가/시가) · 범위%(고저/시가) — 시가 0·비유한 방어 */
+function candleStats(c){
+  if (!c || !isNum(c.o) || !isNum(c.h) || !isNum(c.l) || !isNum(c.c) || c.o <= 0) return { change:NaN, range:NaN };
+  const ch = (c.c - c.o) / c.o * 100, rg = (c.h - c.l) / c.o * 100;
+  return { change: isNum(ch) ? ch : NaN, range: isNum(rg) ? rg : NaN };
+}
+/* 화면 좌표(x,y) → { i 봉, price 커서 y 가격, pct 현재가 대비, y 가격이 놓이는 화면 y } */
+function hoverGeo(g, x, y, refPrice){
+  const i = hoverIndexAt(g, x);
+  const price = hoverPriceAt(g, y);
+  if (!isNum(i) || !isNum(price)) return null;
+  return { i:i, price:price, pct:hoverPctVs(price, refPrice),
+           y:g.yP + (g.max - price) / (g.max - g.min) * g.hPrice };
+}
+/* 커서 봉 거래량의 직전 n봉 평균 대비 배수 — 화면 거래량 패널 값 */
+function volMultAt(cs, i, n){
+  const k = isNum(n) && n > 0 ? Math.round(n) : 20;
+  if (!Array.isArray(cs) || !isNum(i) || i < 0 || i >= cs.length) return { mult:NaN, avg:NaN, vol:NaN };
+  let sum = 0, cnt = 0;
+  for (let j = Math.max(0, i - k); j < i; j++){
+    const v = cs[j] && cs[j].v;
+    if (isNum(v) && v >= 0){ sum += v; cnt++; }
+  }
+  const cur = cs[i] && cs[i].v;
+  const avg = cnt ? sum / cnt : NaN;
+  return { mult: (isNum(avg) && avg > 0 && isNum(cur)) ? cur / avg : NaN, avg:avg, vol:isNum(cur) ? cur : NaN };
+}
+/* KST «YYYY/MM/DD HH:MM» — 하단 축 배지용 (Intl 없으면 직접 계산) */
+function kstFull(ts){
+  if (!isNum(ts)) return '—';
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit',
+      day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).formatToParts(new Date(ts));
+    const g = t => (parts.find(p => p.type === t) || {}).value || '';
+    const y = g('year'), m = g('month'), dd = g('day'), hh = g('hour'), mi = g('minute');
+    if (y && m && dd && hh && mi) return y + '/' + m + '/' + dd + ' ' + hh + ':' + mi;
+  } catch (e){}
+  const k = new Date(ts + 9 * 3600 * 1000);
+  const p = n => (n < 10 ? '0' : '') + n;
+  return k.getUTCFullYear() + '/' + p(k.getUTCMonth() + 1) + '/' + p(k.getUTCDate()) + ' ' + p(k.getUTCHours()) + ':' + p(k.getUTCMinutes());
+}
 function chartInit(){
   chart.canvas = $('#chart');
   chart.ctx = chart.canvas.getContext('2d');
@@ -6558,6 +6646,7 @@ function chartInit(){
 
   const canvas = chart.canvas;
   let hideTimer = null;
+  let lpTimer = null;                    /* 모바일 «길게 누르기» — 십자선 모드 (이슈 #53) */
   let ydrag = null, lastTap = null;      /* 가격축 세로 드래그 상태 · 더블탭 판정 */
   let pdrag = null;                      /* 캔들 영역 한 손가락·마우스 — 임계값 전엔 탭, 넘으면 팬 */
   let pinch = null;                      /* 두 손가락 핀치 확대·축소 */
@@ -6566,9 +6655,21 @@ function chartInit(){
   const pick = ev => {
     const g = chart.geo; if (!g) return;
     const p = pt(ev);
-    const idx = g.start + Math.floor((p.x - g.padL) / g.step);
-    if (idx >= g.start && idx < g.end && p.y > 0 && p.y < g.H){ state.hover = { i: idx }; drawChart(); }
+    const h = hoverGeo(g, p.x, p.y, currentPrice());
+    if (h){ state.hover = { i:h.i, y:h.y }; drawChart(); }
   };
+  /* 십자선 hover 반영 — 같은 봉·같은 높이면 다시 그리지 않음 */
+  const setHover = (g, x, y) => {
+    const h = hoverGeo(g, x, y, currentPrice());
+    if (!h) return false;
+    const cur = state.hover;
+    if (cur && cur.i === h.i && isNum(cur.y) && Math.abs(cur.y - h.y) < 0.8) return true;
+    state.hover = { i:h.i, y:h.y };
+    drawChart();
+    return true;
+  };
+  /* 캔들 패널 안인지 */
+  const inPrice = (g, p) => !!g && p.x >= g.padL && p.x <= g.padL + g.areaW && p.y >= g.yP && p.y <= g.yP + g.hPrice;
   /* 가격축에서 시작하면 세로 배율 드래그 — 시작 시점의 범위·자동 범위·기준 y를 고정합니다 (#56) */
   const yStart = ev => {
     const g = chart.geo; if (!g) return false;
@@ -6641,8 +6742,20 @@ function chartInit(){
       return;
     }
     const p = pt(ev);
-    pdrag = { id: ev.pointerId, x: p.x, y: p.y, mode: '', win: winAt(), touch: ev.pointerType !== 'mouse' };
+    pdrag = { id: ev.pointerId, x: p.x, y: p.y, lx: p.x, ly: p.y, mode: '', win: winAt(), touch: ev.pointerType !== 'mouse' };
     if (canvas.setPointerCapture) { try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} }
+    /* 모바일 — 380ms 이상 움직이지 않고 누르고 있으면 십자선 모드로 들어갑니다.
+       짧은 스와이프는 그대로 팬(#57), 손을 떼면 2.6초 뒤 사라집니다 */
+    if (pdrag.touch){
+      if (lpTimer) clearTimeout(lpTimer);
+      lpTimer = setTimeout(() => {
+        lpTimer = null;
+        if (!pdrag || pdrag.mode) return;
+        const g = chart.geo; if (!g) return;
+        pdrag.mode = 'hover';
+        setHover(g, pdrag.lx, pdrag.ly);
+      }, 380);
+    }
   });
   canvas.addEventListener('pointermove', ev => {
     if (ptrs.has(ev.pointerId)) ptrs.set(ev.pointerId, pt(ev));
@@ -6650,12 +6763,20 @@ function chartInit(){
     if (yMove(ev)) { ev.preventDefault(); return; }
     if (pdrag && ev.pointerId === pdrag.id){
       const p = pt(ev);
+      pdrag.lx = p.x; pdrag.ly = p.y;
       const dx = p.x - pdrag.x, dy = p.y - pdrag.y;
       if (!pdrag.mode){
         const m = xgestureMode(dx, dy, { touch: pdrag.touch, thresh: XPAN_THRESHOLD });
         if (!m) return;                 /* 임계값 전 — hover 도 팬도 아직 시작하지 않습니다 */
         pdrag.mode = m;
+        if (lpTimer){ clearTimeout(lpTimer); lpTimer = null; }
         if (m === 'pan'){ state.hover = null; canvas.style.cursor = 'grabbing'; drawChart(); }
+      }
+      if (pdrag.mode === 'hover'){       /* 길게 누른 채 끌기 — 십자선이 손가락을 따라옵니다 */
+        const g = chart.geo;
+        if (g) setHover(g, p.x, p.y);
+        ev.preventDefault();
+        return;
       }
       if (pdrag.mode === 'pan'){
         const w = pdrag.win;
@@ -6670,7 +6791,12 @@ function chartInit(){
       return;
     }
     const g = chart.geo;
-    if (g){ const p = pt(ev); canvas.style.cursor = yzoomAxisHit(g, p.x, p.y) ? 'ns-resize' : ''; }
+    if (g){
+      const p = pt(ev);
+      canvas.style.cursor = yzoomAxisHit(g, p.x, p.y) ? 'ns-resize' : '';
+      /* 데스크톱 마우스 — 누르지 않은 hover 에서도 십자선이 따라옵니다 (이슈 #53) */
+      if (ev.pointerType !== 'touch' && inPrice(g, p) && !yzoomAxisHit(g, p.x, p.y)) setHover(g, p.x, p.y);
+    }
   });
   const endDrag = ev => {
     if (ev && ev.pointerId != null) ptrs.delete(ev.pointerId);
@@ -6691,10 +6817,18 @@ function chartInit(){
     }
     if (!pdrag) return;
     if (ev && ev.pointerId != null && ev.pointerId !== pdrag.id) return;
-    const moved = !!pdrag.mode;
+    if (lpTimer){ clearTimeout(lpTimer); lpTimer = null; }
+    const mode = pdrag.mode;
+    const moved = !!mode;
     const p = ev && ev.clientX != null ? pt(ev) : { x: NaN, y: NaN };
     pdrag = null;
     canvas.style.cursor = '';
+    if (mode === 'hover'){
+      /* 길게 눌러 본 십자선 — 손을 떼면 2.6초 뒤 사라집니다 */
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => { state.hover = null; drawChart(); }, 2600);
+      return;
+    }
     if (moved){ if (state.hover){ state.hover = null; drawChart(); } return; }
     /* 짧은 탭 — 캔들 값(2.6초). 같은 자리 두 번이면 최신 복귀 (모바일 더블탭) */
     const now = Date.now();
@@ -6887,6 +7021,7 @@ function drawChart(){
   ctx.restore();
 
   /* 거래량 */
+  const hvIdx = (state.hover && isNum(state.hover.i) && state.hover.i >= start && state.hover.i < end) ? state.hover.i : -1;
   for (let i = start; i < end; i++){
     const c = cs[i];
     const up = c.c >= c.o;
@@ -6895,7 +7030,14 @@ function drawChart(){
     ctx.fillRect(X(i) - bw / 2, yV + hVol - h, Math.max(1, bw), h);
   }
   ctx.fillStyle = '#4c5a6e'; ctx.font = '9px -apple-system, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('거래량', padL + 2, yV + 8);
+  if (hvIdx >= 0){
+    /* 커서 봉의 거래량 값 — Vol 과 직전 20봉 평균 대비 배수 (이슈 #53) */
+    const vm = volMultAt(cs, hvIdx, 20);
+    ctx.fillStyle = 'rgba(163,190,220,.95)';
+    ctx.fillText('Vol ' + fmtVol(vm.vol) + (isNum(vm.mult) ? ' · ' + vm.mult.toFixed(2) + '×' : ''), padL + 2, yV + 8);
+  } else {
+    ctx.fillText('거래량', padL + 2, yV + 8);
+  }
 
   /* RSI */
   const closes = cs.map(c => c.c);
@@ -7203,43 +7345,53 @@ function drawChart(){
     ctx.fillText(kst(cs[i].t, withDate), X(i), H - padB + 8);
   }
 
-  /* 크로스헤어 + 툴팁 */
-  if (state.hover && state.hover.i >= start && state.hover.i < end){
-    const i = state.hover.i, c = cs[i], x = X(i), y = Y(c.c);
-    ctx.strokeStyle = 'rgba(190,210,240,.4)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(x, yP); ctx.lineTo(x, yP + hPrice); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + areaW, y); ctx.stroke();
+  /* 크로스헤어 + 툴팁 (2026-11-30 · 이슈 #53 — 바이낸스 스타일) */
+  if (hvIdx >= 0){
+    const i = hvIdx, c = cs[i], x = X(i);
+    const rawY = (state.hover && isNum(state.hover.y)) ? state.hover.y : Y(c.c);
+    const y = clamp(rawY, yP + 1, yP + hPrice - 1);
+    const cp = hoverPriceAt(chart.geo, y);
+    const price = isNum(cp) ? cp : c.c;
+    /* ── 점선 십자선 — 세로(봉 위치) + 가로(가격 위치) ── */
+    ctx.save();
+    ctx.strokeStyle = 'rgba(200,216,238,.55)';
+    ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, yP); ctx.lineTo(Math.round(x) + .5, yP + hPrice); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, Math.round(y) + .5); ctx.lineTo(padL + areaW, Math.round(y) + .5); ctx.stroke();
     ctx.setLineDash([]);
-    const pt = fmtN(c.c, d);
+    ctx.fillStyle = 'rgba(210,224,244,.9)';
+    ctx.beginPath(); ctx.arc(x, y, 2.1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    /* ── 오른쪽 Y축 배지 — 커서 y 가격 + 현재가 대비 % (두 줄) ── */
+    const pct = hoverPctVs(price, currentPrice());
+    const l1 = fmtN(price, d);
+    const l2 = isNum(pct) ? (pct > 0 ? '+' : '') + pct.toFixed(2) + '%' : '—';
     ctx.font = 'bold 9.5px ui-monospace, sans-serif';
-    const ptw = ctx.measureText(pt).width;
-    ctx.fillStyle = '#25354b';
-    roundRect(ctx, padL + areaW + 2, y - 8, Math.min(padR - 3, ptw + 8), 16, 3); ctx.fill();
-    ctx.fillStyle = '#dce7f7'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(pt, padL + areaW + 5, y);
-    ctx.fillStyle = '#25354b';
-    roundRect(ctx, x - 24, H - padB - 1, 48, 13, 3); ctx.fill();
-    ctx.fillStyle = '#dce7f7'; ctx.textAlign = 'center';
-    ctx.fillText(kst(c.t, withDate), x, H - padB + 5.5);
-
-    const lines = [
-      kst(c.t, true) + ' KST',
-      '시 ' + fmtN(c.o, d) + '  고 ' + fmtN(c.h, d),
-      '저 ' + fmtN(c.l, d) + '  종 ' + fmtN(c.c, d),
-      'RSI ' + (rsi[i] == null ? '—' : rsi[i].toFixed(1)) + '  거래량 ' + fmtVol(c.v)
-    ];
-    const bw2 = 168, bh = 52, bx = padL + 4, by = yP + 3;
-    ctx.fillStyle = 'rgba(9,14,22,.93)';
-    roundRect(ctx, bx, by, bw2, bh, 6); ctx.fill();
-    ctx.strokeStyle = 'rgba(48,66,92,.9)'; ctx.lineWidth = 1;
-    roundRect(ctx, bx, by, bw2, bh, 6); ctx.stroke();
+    const w1 = ctx.measureText(l1).width;
+    ctx.font = '8.5px ui-monospace, sans-serif';
+    const w2 = ctx.measureText(l2).width;
+    const ybw = Math.min(padR - 3, Math.max(w1, w2) + 10);
+    const ybh = 26, yby = clamp(y - ybh / 2, yP - 1, yP + hPrice - ybh + 1);
+    ctx.fillStyle = '#2b3d55';
+    roundRect(ctx, padL + areaW + 2, yby, ybw, ybh, 4); ctx.fill();
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    lines.forEach((t, k) => {
-      ctx.font = k === 0 ? '9px -apple-system, sans-serif' : '9.5px ui-monospace, sans-serif';
-      ctx.fillStyle = k === 0 ? '#8fa2bb' : '#dbe6f5';
-      ctx.fillText(t, bx + 7, by + 8 + k * 11.5);
-    });
+    ctx.fillStyle = '#e8f1ff'; ctx.font = 'bold 9.5px ui-monospace, sans-serif';
+    ctx.fillText(l1, padL + areaW + 6, yby + 8);
+    ctx.fillStyle = isNum(pct) ? (pct >= 0 ? '#4ade80' : '#fb7185') : '#93a3b8';
+    ctx.font = '8.5px ui-monospace, sans-serif';
+    ctx.fillText(l2, padL + areaW + 6, yby + 18);
+    /* ── 하단 X축 배지 — YYYY/MM/DD HH:MM (축 라벨을 덮는 너비) ── */
+    const xt = kstFull(c.t);
+    ctx.font = 'bold 9px -apple-system, sans-serif';
+    const xbw = Math.max(92, ctx.measureText(xt).width + 16);
+    const xbx = clamp(x - xbw / 2, padL, Math.max(padL, padL + areaW - xbw));
+    ctx.fillStyle = '#2b3d55';
+    roundRect(ctx, xbx, H - padB - 1, xbw, 14, 4); ctx.fill();
+    ctx.fillStyle = '#dce7f7'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(xt, xbx + xbw / 2, H - padB + 6);
   }
+  /* 상단 범례 줄 — 가리키는 봉이 있으면 그 봉 값으로 (없으면 마지막 봉) */
+  renderLegend(hvIdx >= 0 ? hvIdx : null);
   applyYScaleUi();
   applyPanUi();
 }
