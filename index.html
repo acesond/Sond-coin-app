@@ -2451,7 +2451,12 @@ function reachEta(o){
   const atMax = now + Math.min(hMax, ETA_CFG.CAP_H) * 3600000;
   const text = etaRangeTxt(hMin, hMax);
   const win = '약 ' + etaClock(atMin) + '~' + etaClock(atMax) + '경';
-  const atrTxt = v => isNum(v) && v > 0 ? String(Math.round(v * 100) / 100) : '—';
+  /* ATR 표기 — 4자리 유효숫자. BTC 552.3 처럼 큰 값도, DOGE 0.00074 처럼 작은 값도 0 으로 뭉개지 않게 */
+  const atrTxt = v => {
+    if (!isNum(v) || v <= 0) return '—';
+    const m = Math.pow(10, 3 - Math.floor(Math.log10(v)));
+    return String(Math.round(v * m) / m);
+  };
   return Object.assign(mk('ok', base), { ok:true, hMin:hMin, hMax:hMax, atMin:atMin, atMax:atMax, text:text, win:win,
     why:'1H ATR ' + atrTxt(C.atr1h) + ' · 4H ATR ' + atrTxt(C.atr4h) + ' 기준' });
 }
