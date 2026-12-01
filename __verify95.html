@@ -39,7 +39,8 @@
     }));
     localStorage.setItem('maeyo.journal.period.v1', JSON.stringify('month'));
     localStorage.setItem('maeyo.journal.pick.v1', JSON.stringify({ month:'2026-12', week:'2026-12-07' }));
-    if (window.SOND_LOCK_HASH){ localStorage.setItem('sond_coin_auth_v1', String(window.SOND_LOCK_HASH).toLowerCase()); }
+    /* 이 기기에서 잠금을 푼 상태로 검증합니다 — 값은 index.html 의 공개 data-lock-hash 그대로입니다 */
+    localStorage.setItem('sond_coin_auth_v1', '2793555c73023ed59676061b54054f385fe8a89ee98e4a724a2f84cb91b89782');
     document.getElementById('msg').textContent = '검증용 기록 6건·출금 1건을 넣었습니다. 앱으로 이동합니다…';
   } catch (e) {
     document.getElementById('msg').textContent = '저장 실패: ' + e;
