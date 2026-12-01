@@ -691,6 +691,8 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .sp-row{display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 8px; padding:4px 0; border-top:1px dashed rgba(147,162,182,.16); font-size:9.5px; font-variant-numeric:tabular-nums}
 .sp-row:first-child{border-top:0; padding-top:1px}
 .sp-row.sum{border-top:1px solid rgba(34,197,94,.3); margin-top:1px; padding-top:5px}
+.sp-row.alt .sp-k{color:#a8bad3}
+.sp-row.alt.first{margin-top:3px; padding-top:5px; border-top:1px solid rgba(147,162,182,.3)}
 .sp-k{flex:1 1 auto; min-width:0; color:#c3d3e6; font-weight:700; line-height:1.4; word-break:keep-all}
 .sp-k small{display:block; font-size:8.5px; color:#7f93af; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .sp-v{flex:0 0 auto; margin-left:auto; text-align:right; font-weight:800; color:#dbe6f5; white-space:nowrap; letter-spacing:-.2px}
@@ -5350,6 +5352,8 @@ function roundTripFee(e, rate){
      1차·2차를 모두 익절하면 기존 전량 왕복 수수료(fee)와 정확히 같습니다.
    · ROE(%) = 순손익 ÷ 증거금 × 100 (계산기의 다른 수익률과 같은 기준)
    · 실효 손익비 = 분할 합산 순익 ÷ 손절 시 순손실(손실 + 왕복 수수료)
+   · ② 1차만 도달 후 남은 50% 본절 청산 = 1차 순손익 − 남은 절반 왕복 수수료 (이슈 #92)
+   · ③ 1차 전 손절 = calcPlan lossNet 그대로 (손실 + 전량 왕복 수수료, 음수) (이슈 #92)
    · 증거금 없음·목표 미입력은 reason 으로, 목표가가 진입가 반대쪽이면 badDir 로 방어합니다. */
 function splitExitCalc(p, base){
   const b = base || {};
@@ -5361,6 +5365,7 @@ function splitExitCalc(p, base){
   const out = { ok:false, side:side, size:size, halfSize:isNum(size) && size > 0 ? size / 2 : NaN,
                 gross1:NaN, gross2:NaN, net1:NaN, net2:NaN, sumNet:NaN,
                 roe1:NaN, roe2:NaN, sumRoe:NaN, effRR:NaN, lossNet:NaN, feeHalf:NaN,
+                beNet:null, beRoe:null, slNet:null, slRoe:null,   /* ② 본절 청산 · ③ 1차 전 손절 (#92) */
                 badDir:false, reason:'' };
   if (!(isNum(size) && size > 0)){ out.reason = 'margin'; return out; }
   if (!(isNum(entry) && entry > 0) || !(isNum(t1) && t1 > 0) || !(isNum(t2) && t2 > 0)){
@@ -5382,12 +5387,22 @@ function splitExitCalc(p, base){
     out.roe2 = r2(out.net2 / margin * 100);
     out.sumRoe = r2(out.sumNet / margin * 100);
   }
+  /* ② 1차 50%만 익절 → 남은 50% 본절 청산 (이슈 #92)
+     본절분은 gross 0 이므로 1차 순손익에서 남은 절반의 왕복 수수료만 더 차감합니다.
+     화면에서 「1차 순손익 − 절반 수수료 = ②」 로 눈으로 더해지도록 계산합니다. */
+  out.beNet = r2(out.net1 - out.feeHalf);
+  if (isNum(margin) && margin > 0) out.beRoe = r2(out.beNet / margin * 100);
   /* 손절 시 순손실 — 전량 청산기준 손실 + 전량 왕복 수수료 (손절 방향이 틀리면 계산하지 않음) */
   if (b.okRisk !== false){
     if (isNum(b.lossNet)) out.lossNet = Math.abs(b.lossNet);
     else if (isNum(b.risk) && b.risk > 0) out.lossNet = r2(r2(size * b.risk / entry) + r2(size * rate));
   }
   if (isNum(out.lossNet) && out.lossNet > 0) out.effRR = r2(out.sumNet / out.lossNet);
+  /* ③ 1차 전 손절 — calcPlan 의 lossNet(손실 + 전량 왕복 수수료) 부호 그대로 (이슈 #92) */
+  if (isNum(out.lossNet) && out.lossNet > 0){
+    out.slNet = -out.lossNet;
+    if (isNum(margin) && margin > 0) out.slRoe = r2(out.slNet / margin * 100);
+  }
   out.ok = isNum(out.sumNet);
   return out;
 }
@@ -6328,7 +6343,7 @@ function renderFeeBox(c){
   }
   el.innerHTML =
     '<span class="fee-i">예상 왕복 수수료 <b class="down">-' + c.fee.toFixed(2) + '</b> USDT</span>' +
-    '<span class="fee-i fee-net">순손익 <b class="down">' + (isNum(c.lossNet) ? c.lossNet.toFixed(2) : '—') + '</b> / ' +
+    '<span class="fee-i fee-net">순손익 (전량 청산 기준) <b class="down">' + (isNum(c.lossNet) ? c.lossNet.toFixed(2) : '—') + '</b> / ' +
       '<b class="up">' + (isNum(c.profit1Net) ? '+' + c.profit1Net.toFixed(2) : '—') + '</b> USDT</span>';
 }
 /* ---------- 분할 익절 박스 — 1차 50% + 2차 잔여 50% (이슈 #90) ----------
@@ -6370,6 +6385,9 @@ function renderSplitBox(c, p){
   h += row('1차 50% 익절', '목표 ' + fmtPx(p.t1) + ' · 절반 청산', s.net1, s.roe1, '');
   h += row('2차 나머지 50% 익절', '목표 ' + fmtPx(p.t2) + ' · 전량 청산', s.net2, s.roe2, '');
   h += row('분할 익절 합산', '1차 50% + 2차 50%', s.sumNet, s.sumRoe, 'sum');
+  /* ② · ③ — ① 합산 아래에 1차만 도달했을 때의 대안 두 줄 (이슈 #92) */
+  h += row('1차 50% → 남은 50% 본절 청산', '1차만 도달 후 본절 — 2차 못 감', s.beNet, s.beRoe, 'alt first');
+  h += row('1차 전 손절', '손실 + 왕복 수수료', s.slNet, s.slRoe, 'alt');
   const rrCls = !isNum(s.effRR) ? 'mut' : s.effRR >= 3 ? 'up' : s.effRR >= 1 ? 'warn' : 'down';
   h += '<div class="sp-row"><span class="sp-k">실효 손익비<small>합산 순익 ÷ 손절 순손실 ' +
         (isNum(s.lossNet) ? '-' + s.lossNet.toFixed(2) : '—') + ' USDT</small></span>' +

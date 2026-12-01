@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""분할 익절 순손익(1차 50% + 2차 잔여 50%) 테스트 — 이슈 #90 (2026-12-01)
+"""분할 익절 순손익(1차 50% + 2차 50%) · 본절 청산·손절 행 테스트 — 이슈 #90 · #92 (2026-12-01)
    실행: python3 scripts/test-split-exit.py
 
-   · 요청: 코인 «내 타점 · 손익비 계산기»에 순손익 1차 50% 익절 2차 전체익절 계산 추가
+   · 요청: 코인 《내 타점 · 손익비 계산기》에 순손익 1차 50% 익절 2차 전체익절 계산 추가(#90),
+     그 합산 아래에 ② 본절 청산 · ③ 1차 전 손절 행 추가와 수수료 줄 라벨 정리(#92)
    · 확인하는 것
      1) 1차 목표 50% 익절 순익·순손익(금액)·ROE, 2차 목표 나머지 50% 전량 익절 순손익·ROE
      2) 1차 + 2차 합산 순손익·합산 ROE·실효 손익비(합산 순익 ÷ 손절 순손실)
@@ -12,6 +13,8 @@
      5) 방어 — 증거금 없음 / 진입·목표 미입력 / 손절 방향 오류 / 목표가 반대 방향
      6) DOM — 분할 익절 박스(#spOut·#spBadge)가 계산기 카드 안에 있고 renderPlanner 가 갱신,
         안내 문구·경고가 실제로 그려짐, 390px 가로 넘침 방지 CSS(줄바꿈)
+     7) #92 — ② 1차만 도달 후 본절 청산 · ③ 1차 전 손절 값·ROE(롱·숏·지정가), ②<① 순서,
+        M=0 · okRisk=false 방어, #spOut 문구, #feeOut 「순손익 (전량 청산 기준)」 라벨
 """
 import sys, json, quickjs
 
@@ -30,6 +33,8 @@ def block(start, end, label):
 CALC_MOD = block('const FEE_RATES = {', '/* 가설 카드 미니 차트', '손익비 계산기')
 # 분할 익절 박스 렌더
 SPLIT_MOD = block('/* ---------- 분할 익절 박스', 'function renderPlanner(force){', '분할 익절 박스')
+# 수수료 줄(#feeOut) 렌더 — 순손익 라벨에 기준 표기 (#92)
+FEE_MOD = block('function renderFeeBox(c){', '/* ---------- 분할 익절 박스', '수수료 줄')
 
 # --- 구조(계약) 확인 — 화면이 실제로 새 계산을 쓰는지 ---
 assert 'const split = splitExitCalc(p, {' in CALC_MOD, 'calcPlan 이 splitExitCalc 를 부르지 않습니다'
@@ -42,6 +47,10 @@ assert PLANSEC.find('id="spOut"') < PLANSEC.find('id="wdBox"'), '분할 익절 �
 # 레이아웃 — 390px 에서 가로 넘침이 없도록 값 칸이 줄바꿈된다
 assert '.sp-row{display:flex; align-items:baseline; flex-wrap:wrap;' in HTML, '분할 익절 줄이 줄바꿈되지 않습니다'
 assert 'margin-left:auto; text-align:right; font-weight:800' in HTML, '분할 익절 값 칸 정렬이 없습니다'
+# #92 — 수수료 줄 라벨은 「순손익 (전량 청산 기준)」, 값 계산(calcPlan)은 그대로
+assert '순손익 (전량 청산 기준)' in FEE_MOD, '#feeOut 라벨에 전량 청산 기준이 없습니다'
+assert 'const lossNet = size ? -(loss + fee) : NaN;' in HTML, 'calcPlan lossNet 정의가 바뀌었습니다'
+assert 'out.beNet' in CALC_MOD and 'out.slNet' in CALC_MOD, 'splitExitCalc 에 ②·③ 필드가 없습니다'
 
 PRELUDE = r"""
 globalThis.window = globalThis;
@@ -49,7 +58,7 @@ if (!globalThis.console) globalThis.console = { warn(){}, log(){} };
 function isNum(v){ return typeof v === 'number' && isFinite(v); }
 function fmtPx(v){ return isNum(v) ? v.toFixed(2) : '—'; }
 function El(id){ this.id = id; this.innerHTML = ''; this.textContent = ''; this.className = ''; }
-const __els = { '#spOut': new El('#spOut'), '#spBadge': new El('#spBadge') };
+const __els = { '#spOut': new El('#spOut'), '#spBadge': new El('#spBadge'), '#feeOut': new El('#feeOut') };
 function $(s){ return __els[s] || null; }
 const state = { feeMode: 'taker' };
 """
@@ -176,6 +185,67 @@ globalThis.__run = function(){
       renderSplitBox(null, {});   /* c 없음 */
       return __els['#spOut'].innerHTML.indexOf('증거금을 넣으면') >= 0 && typeof before === 'string';
     })(), '');
+
+    /* ===== 7) #92 — ② 1차 50%만 후 본절 청산 · ③ 1차 전 손절 =====
+       검산 기준: 증거금 100 · 5배 (포지션 500) */
+    const BTC_L = { side:'long', entry:59040, stop:58640, t1:59894, t2:60613, lev:5, margin:100, feeMode:'taker' };
+    const BTC_S = { side:'short', entry:60560, stop:60900, t1:59650, t2:58900, lev:5, margin:100, feeMode:'taker' };
+    const cBL = calcPlan(BTC_L), sBL = cBL.split;
+    const cBS = calcPlan(BTC_S), sBS = cBS.split;
+    ok('7-0 ① 롱 합산 +9.78 (기존 유지)', near(sBL.sumNet, 9.78) && near(sBL.sumRoe, 9.78), sBL.sumNet + ' / ' + sBL.sumRoe);
+    ok('7-0b ① 숏 합산 +10.11 (기존 유지)', near(sBS.sumNet, 10.11) && near(sBS.sumRoe, 10.11), sBS.sumNet + ' / ' + sBS.sumRoe);
+    ok('7-1 ② 롱 값 +3.12', near(sBL.beNet, 3.12), sBL.beNet);
+    ok('7-2 ② 롱 ROE +3.12%', near(sBL.beRoe, 3.12), sBL.beRoe);
+    ok('7-3 ③ 롱 값 −3.89', near(sBL.slNet, -3.89), sBL.slNet);
+    ok('7-4 ③ 롱 ROE −3.89%', near(sBL.slRoe, -3.89), sBL.slRoe);
+    ok('7-5 ② 숏 값 +3.26', near(sBS.beNet, 3.26), sBS.beNet);
+    ok('7-6 ② 숏 ROE +3.26%', near(sBS.beRoe, 3.26), sBS.beRoe);
+    ok('7-7 ③ 숏 값 −3.31', near(sBS.slNet, -3.31), sBS.slNet);
+    ok('7-8 ③ 숏 ROE −3.31%', near(sBS.slRoe, -3.31), sBS.slRoe);
+    const cBLM = calcPlan(Object.assign({}, BTC_L, { feeMode:'maker' })), sBLM = cBLM.split;
+    const cBSM = calcPlan(Object.assign({}, BTC_S, { feeMode:'maker' })), sBSM = cBSM.split;
+    ok('7-9 롱 지정가 ② +3.42', near(sBLM.beNet, 3.42), sBLM.beNet);
+    ok('7-10 롱 지정가 ③ −3.59', near(sBLM.slNet, -3.59), sBLM.slNet);
+    ok('7-11 숏 지정가 ② +3.56', near(sBSM.beNet, 3.56), sBSM.beNet);
+    ok('7-12 숏 지정가 ③ −3.01', near(sBSM.slNet, -3.01), sBSM.slNet);
+    ok('7-13 ② = 1차 순손익 − 절반 수수료 (롱·숏)',
+       near(sBL.beNet, sBL.net1 - sBL.feeHalf) && near(sBS.beNet, sBS.net1 - sBS.feeHalf), '');
+    ok('7-14 ③ = calcPlan lossNet 그대로(음수)',
+       near(sBL.slNet, cBL.lossNet) && near(sBS.slNet, cBS.lossNet), sBL.slNet + ' / ' + cBL.lossNet);
+    ok('7-15 ② < ① 순서 (롱·숏·지정가) — ② 가 ① 보다 크거나 같으면 실패',
+       sBL.beNet < sBL.sumNet && sBS.beNet < sBS.sumNet && sBLM.beNet < sBLM.sumNet && sBSM.beNet < sBSM.sumNet,
+       sBL.beNet + ' < ' + sBL.sumNet);
+    const zeroM = calcPlan(Object.assign({}, BTC_L, { margin:0 })).split;
+    ok('7-16 M=0 이면 ②·③ 모두 —',
+       !isNum(zeroM.beNet) && !isNum(zeroM.beRoe) && !isNum(zeroM.slNet) && !isNum(zeroM.slRoe),
+       [zeroM.beNet, zeroM.beRoe, zeroM.slNet, zeroM.slRoe].join(','));
+    const noRisk = calcPlan(Object.assign({}, BTC_L, { stop:59100 })).split;
+    ok('7-17 okRisk=false 면 ③ —, ② 는 그대로',
+       !isNum(noRisk.slNet) && !isNum(noRisk.slRoe) && near(noRisk.beNet, 3.12), noRisk.slNet + ' / ' + noRisk.beNet);
+
+    /* ②·③ 화면 — 순서와 문구 */
+    state.feeMode = 'taker';
+    renderSplitBox(cBL, BTC_L);
+    const hb = __els['#spOut'].innerHTML;
+    const i1 = hb.indexOf('분할 익절 합산'), i2 = hb.indexOf('1차 50% → 남은 50% 본절 청산'),
+          i3 = hb.indexOf('1차 전 손절'), i4 = hb.indexOf('실효 손익비');
+    ok('7-18 #spOut ② 라벨 문구', i2 > 0 && hb.indexOf('1차만 도달 후 본절 — 2차 못 감') > 0, '');
+    ok('7-19 #spOut ③ 라벨·부제', i3 > 0 && hb.indexOf('손실 + 왕복 수수료') > 0, '');
+    ok('7-20 순서 ① 합산 < ② < ③ < 실효 손익비', i1 > 0 && i1 < i2 && i2 < i3 && i3 < i4, [i1, i2, i3, i4].join(' '));
+    ok('7-21 ② 값·ROE 표기(+3.12 / ROE +3.12%)', hb.indexOf('+3.12') > 0 && hb.indexOf('ROE +3.12%') > 0, '');
+    ok('7-22 ③ 값·ROE 표기(−3.89 / ROE −3.89%)', hb.indexOf('-3.89') > 0 && hb.indexOf('ROE -3.89%') > 0, '');
+    ok('7-23 ① 3줄 유지(1차·2차·합산)', hb.indexOf('1차 50% 익절') > 0 && hb.indexOf('2차 나머지 50% 익절') > 0 && i1 > 0, '');
+    ok('7-24 ③ 이 ② 보다 위로 가면 실패(라벨 위치)', hb.indexOf('1차 전 손절') > hb.indexOf('본절 청산'), '');
+    renderSplitBox(calcPlan(Object.assign({}, BTC_L, { margin:0 })), Object.assign({}, BTC_L, { margin:0 }));
+    ok('7-25 M=0 이면 ②·③ 줄 자체가 안 나옴', __els['#spOut'].innerHTML.indexOf('본절 청산') < 0 &&
+       __els['#spOut'].innerHTML.indexOf('1차 전 손절') < 0, '');
+
+    /* #feeOut — 라벨만 「순손익 (전량 청산 기준)」, 값은 그대로 (−3.89 / +6.73) */
+    renderFeeBox(cBL);
+    const hf = __els['#feeOut'].innerHTML;
+    ok('7-26 #feeOut 라벨에 전량 포함', hf.indexOf('순손익 (전량 청산 기준)') > 0, '');
+    ok('7-27 #feeOut 값 불변 (−3.89 / +6.73)', hf.indexOf('-3.89') > 0 && hf.indexOf('+6.73') > 0, '');
+    ok('7-28 #feeOut 예상 왕복 수수료 −0.50 유지', hf.indexOf('예상 왕복 수수료') > 0 && hf.indexOf('-0.50') > 0, '');
   } catch (e) {
     __out.push({ name: '예외', pass: false, extra: String(e && e.stack || e) });
   }
@@ -184,7 +254,7 @@ globalThis.__run = function(){
 """
 
 ctx = quickjs.Context()
-ctx.eval(PRELUDE + CALC_MOD + SPLIT_MOD + DRIVER)
+ctx.eval(PRELUDE + CALC_MOD + FEE_MOD + SPLIT_MOD + DRIVER)
 ctx.eval('__run()')
 for _ in range(2000):
     if not ctx.execute_pending_job():
