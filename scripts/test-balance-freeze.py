@@ -128,15 +128,17 @@ globalThis.__run = function(){
     ok('1-1 가용이 입력값', near(availAsset(), target1), availAsset());
     ok('1-2 총 자산 = 가용 + 묶인 증거금', near(currentAsset(), total1), currentAsset());
     ok('1-3 실현 손익 = 매매 손익 + 잔액 맞추기 12', near(shownReal(), r2(real0 + 12)), shownReal());
-    ok('1-4 초기 금액(시드)은 그대로 730', near(baseAsset(), 730), baseAsset());
+    ok('1-4 초기 금액(시드)은 그대로 734', near(baseAsset(), 734), baseAsset());
+    ok('1-4b 맞추기가 초기 금액(initial)을 건드리지 않음', near(assetState.initial, 734), assetState.initial);
     ok('1-5 앵커에 종료 기록 5건', !!assetState.anchor && assetState.anchor.pnlIds.length === 5, assetState.anchor && assetState.anchor.pnlIds.length);
     ok('1-6 맞춘 직후 고정 차이 0', near(assetFrozenDrift(), 0), assetFrozenDrift());
     ok('1-7 계산식 유지', identity(), JSON.stringify([baseAsset(), shownReal(), totalWithdrawals(), currentAsset()]));
     renderAssetCard();
     const h1 = __els['#jAsset'].innerHTML;
-    ok('1-8 카드 식이 「초기 + 실현 손익 − 총 출금」', h1.indexOf('초기 <b class="num">730.00</b>') >= 0 && h1.indexOf('− 총 출금') >= 0, '');
+    ok('1-8 카드 식이 「초기 + 실현 손익 − 총 출금」', h1.indexOf('초기 <b class="num">734.00</b>') >= 0 && h1.indexOf('− 총 출금') >= 0, '');
     ok('1-9 실현 손익 내역(매매 + 잔액 맞추기)이 보인다', h1.indexOf('실현 손익 = 매매 손익') >= 0 && h1.indexOf('잔액 맞추기') >= 0, '');
     ok('1-10 지난 기록 고정 안내', h1.indexOf('지난 기록 고정') >= 0, '');
+    ok('1-11 초기 금액 고정 안내(🔒)', h1.indexOf('🔒 초기 금액 고정') >= 0, '');
 
     /* ── 2) 지난 기록 치유 — 증거금이 비던 기록이 채워져 손익이 다시 계산돼도 잔액·실현 손익 그대로 ── */
     const real2 = realizedPnlUsd(), corr2 = autoAdj();
@@ -149,7 +151,7 @@ globalThis.__run = function(){
     ok('2-2 손익이 실제로 다시 계산됨', !near(realizedPnlUsd(), real2), realizedPnlUsd() + ' vs ' + real2);
     ok('2-3 잔액 그대로', near(currentAsset(), total1), currentAsset());
     ok('2-4 실현 손익 그대로', near(shownReal(), r2(real0 + 12)), shownReal());
-    ok('2-5 초기 금액(시드) 그대로 730', near(baseAsset(), 730), baseAsset());
+    ok('2-5 초기 금액(시드) 그대로 734', near(baseAsset(), 734) && near(assetState.initial, 734), assetState.initial);
     ok('2-6 자동 보정 1건 남음', autoAdj() === corr2 + 1, autoAdj());
     ok('2-7 계산식 유지', identity(), JSON.stringify([baseAsset(), shownReal(), totalWithdrawals(), currentAsset()]));
 
@@ -203,7 +205,7 @@ globalThis.__run = function(){
     const target8 = r2(availAsset() + 3);
     fixCurrentAsset(String(target8));
     ok('8-1 다시 맞추면 가용이 그 값', near(availAsset(), target8), availAsset());
-    ok('8-2 초기 금액(시드) 그대로 730', near(baseAsset(), 730), baseAsset());
+    ok('8-2 초기 금액(시드) 그대로 734', near(baseAsset(), 734), baseAsset());
     ok('8-3 맞춘 직후 고정 차이 0', near(assetFrozenDrift(), 0), assetFrozenDrift());
     ok('8-4 계산식 유지', identity(), '');
 
@@ -211,7 +213,7 @@ globalThis.__run = function(){
     const before9 = currentAsset();
     setInitialAmount('700');
     ok('9-1 시드 700', near(baseAsset(), 700), baseAsset());
-    ok('9-2 잔액은 시드 차이(−30)만큼', near(currentAsset(), r2(before9 - 30)), currentAsset());
+    ok('9-2 잔액은 시드 차이(−34)만큼', near(currentAsset(), r2(before9 - 34)), currentAsset());
     ok('9-3 계산식 유지', identity(), '');
     ok('9-4 앵커 새로 잡힘', near(reconcileAssetFrozen(), 0), '');
 
@@ -227,7 +229,8 @@ globalThis.__run = function(){
     const bare = { id:'tl-bare', sym:'XRPUSDT', status:'open', lev:5, entry:0.95, at:Date.parse('2026-12-02T01:00:00+09:00') };
     tradeLog = tradeLog.concat([bare]);
     ok('11-1 보정이 섞인 기준값이 아니라 시드', near(guessMarginFor(bare), seedNow), guessMarginFor(bare) + ' vs ' + seedNow);
-    ok('11-2 시트 기준값(initial)과는 다르다', Math.abs(assetState.initial - seedNow) > 0.005, assetState.initial + ' / ' + seedNow);
+    ok('11-2 시트 기준값(초기 + 보정)과는 다르다', Math.abs(syncEffectiveInit() - seedNow) > 0.005, syncEffectiveInit() + ' / ' + seedNow);
+    ok('11-3 증거금 복구가 초기 금액을 안 바꿈', near(assetState.initial, seedNow), assetState.initial);
 
     /* ── 12) 진행 중 포지션이 있어도 가용 기준으로 맞춘다 ── */
     const avail12 = availAsset(), tied12 = tiedMarginUsd();

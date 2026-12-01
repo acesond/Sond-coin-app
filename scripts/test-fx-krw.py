@@ -109,9 +109,9 @@ globalThis.__run = async function(){
     renderAssetCard();
     const h = __els['#jAsset'].innerHTML;
     ok('3-1 원화 환산 줄', h.indexOf('원화 환산') >= 0 && h.indexOf('id="assKrw"') >= 0, '');
-    ok('3-2 현재 자산 원화 1,115,875원', h.indexOf('약 1,115,875원') >= 0, '');
+    ok('3-2 현재 자산 원화 1,121,525원', h.indexOf('약 1,121,525원') >= 0, '');
     ok('3-3 환율 배지 노출', h.indexOf('환율 1,412.5원 · 실시간') >= 0 && h.indexOf('ass-fx live') >= 0, '');
-    ok('3-4 초기·실현 원화 보조', h.indexOf('초기 ≈ 1,031,125원') >= 0 && h.indexOf('실현 +84,750원') >= 0, '');
+    ok('3-4 초기·실현 원화 보조', h.indexOf('초기 ≈ 1,036,775원') >= 0 && h.indexOf('실현 +84,750원') >= 0, '');
     ok('3-5 보조 줄 id', h.indexOf('id="assKrwSub"') >= 0, '');
 
     /* 4) 1차 실패 → 2차(frankfurter) 폴백 */
@@ -164,7 +164,7 @@ globalThis.__run = async function(){
     updateFxDisplays();
     ok('9-1 인플레이스 갱신', __els['#assKrw'].textContent === '약 1,200,000원', __els['#assKrw'].textContent);
     ok('9-2 배지 클래스 갱신', __els['#assFxBadge'].className === 'ass-fx live', __els['#assFxBadge'].className);
-    ok('9-3 보조 줄 갱신', __els['#assKrwSub'].textContent.indexOf('초기 ≈ 1,095,000원') === 0, __els['#assKrwSub'].textContent);
+    ok('9-3 보조 줄 갱신', __els['#assKrwSub'].textContent.indexOf('초기 ≈ 1,101,000원') === 0, __els['#assKrwSub'].textContent);
 
     /* 10) 5분 주기 · 화면 복귀 갱신 등록 */
     __intervals = []; __vis = [];

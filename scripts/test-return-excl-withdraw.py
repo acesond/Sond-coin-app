@@ -32,7 +32,7 @@ PERIOD = block('/* ---------- 기간 보기: KST 기준 주(월~일)·월 묶음
 STATS = block('function renderJournalStats(cardsArg){', 'function scanPick(', '요약 카드') if 'function scanPick(' in HTML else block('function renderJournalStats(cardsArg){', 'function renderPeriodPick(){', '요약 카드')
 
 # --- 구조(계약) 확인 ---
-assert 'function currentAsset(){ return assetState.initial + realizedPnlUsd() - totalWithdrawals(); }' in HTML, '총 자산 정의가 바뀌었습니다'
+assert 'function currentAsset(){ return Math.round((baseAsset() + totalCorrections() + realizedPnlUsd() - totalWithdrawals()) * 100) / 100; }' in HTML, '총 자산 정의가 바뀌었습니다'
 CARD = block('function renderAssetCard(){', 'function backfillSeedSnap', '자산현황 카드')
 RATE_BLOCK = CARD[CARD.find('순수 매매 수익률'):CARD.find('원화 환산')]
 assert '순수 매매 수익률' in CARD and 'retBase' in CARD, '자산현황 카드에 순수 매매 수익률이 없습니다'
@@ -99,43 +99,43 @@ globalThis.__run = function(){
   try {
     loadAssetState();
     /* 1) 출금이 없을 때 */
-    ok('1-1 총 자산 = 730 + 60.96(11월 −40 + 12월 +100.96)', near(currentAsset(), 790.96), currentAsset());
-    ok('1-2 기준 시드 730', near(baseAsset(), 730), baseAsset());
+    ok('1-1 총 자산 = 734 + 60.96(11월 −40 + 12월 +100.96)', near(currentAsset(), 794.96), currentAsset());
+    ok('1-2 기준 시드 734', near(baseAsset(), 734), baseAsset());
     const r0 = tradeReturnPct();
-    ok('1-3 수익률 = 60.96 / 730 = +8.35%', near(r0, 60.96 / 730 * 100), r0);
-    ok('1-4 진행 중 미실현은 수익률에 없음', near(r0, realizedPnlUsd() / 730 * 100), realizedPnlUsd());
+    ok('1-3 수익률 = 60.96 / 734 = +8.30%', near(r0, 60.96 / 734 * 100), r0);
+    ok('1-4 진행 중 미실현은 수익률에 없음', near(r0, realizedPnlUsd() / 734 * 100), realizedPnlUsd());
 
     /* 2) 출금 300 을 넣어도 수익률은 그대로 */
     addWithdrawal({ value: '300' }, { value: '원금 회수' });
-    ok('2-1 잔액은 490.96 으로 줄어듦', near(currentAsset(), 490.96), currentAsset());
+    ok('2-1 잔액은 494.96 으로 줄어듦', near(currentAsset(), 494.96), currentAsset());
     ok('2-2 총 출금 300', near(totalWithdrawals(), 300), totalWithdrawals());
-    ok('2-3 수익률 그대로 +8.35%', near(tradeReturnPct(), r0), tradeReturnPct());
-    ok('2-4 초기 시드도 그대로 730', near(baseAsset(), 730), baseAsset());
+    ok('2-3 수익률 그대로 +8.30%', near(tradeReturnPct(), r0), tradeReturnPct());
+    ok('2-4 초기 시드도 그대로 734', near(baseAsset(), 734), baseAsset());
     ok('2-5 실현 손익도 그대로 60.96', near(realizedPnlUsd(), 60.96), realizedPnlUsd());
     ok('2-6 출금 안내에 수익률 그대로', (__toasts[__toasts.length - 1] || '').indexOf('수익률은 그대로(출금 제외)') >= 0, __toasts[__toasts.length - 1]);
 
     /* 3) 출금을 두 번 더 넣어도, 지워도 수익률은 고정 */
     addWithdrawal({ value: '150.25' }, { value: '생활비' });
-    ok('3-1 출금 2건 450.25 · 잔액 340.71', near(totalWithdrawals(), 450.25) && near(currentAsset(), 340.71), JSON.stringify([totalWithdrawals(), currentAsset()]));
+    ok('3-1 출금 2건 450.25 · 잔액 344.71', near(totalWithdrawals(), 450.25) && near(currentAsset(), 344.71), JSON.stringify([totalWithdrawals(), currentAsset()]));
     ok('3-2 수익률 그대로', near(tradeReturnPct(), r0), tradeReturnPct());
     const last = assetState.withdrawals[assetState.withdrawals.length - 1];
     delWithdrawal(last.id);
-    ok('3-3 출금 삭제 뒤 잔액 490.96', near(currentAsset(), 490.96), currentAsset());
+    ok('3-3 출금 삭제 뒤 잔액 494.96', near(currentAsset(), 494.96), currentAsset());
     ok('3-4 출금 삭제 뒤 수익률 그대로', near(tradeReturnPct(), r0), tradeReturnPct());
     assetState.withdrawals = []; saveAssetState();
-    ok('3-5 출금 0건이면 잔액 790.96', near(currentAsset(), 790.96), currentAsset());
+    ok('3-5 출금 0건이면 잔액 794.96', near(currentAsset(), 794.96), currentAsset());
 
     /* 4) 잔액 보정도 수익률을 흔들지 않는다 (보정은 분모에서 빠지는 몫) */
     fixCurrentAsset('500');
     ok('4-1 보정 뒤 가용 500 · 총 자산 700(묶인 200)', near(availAsset(), 500) && near(currentAsset(), 700), JSON.stringify([availAsset(), currentAsset()]));
-    ok('4-2 보정 뒤에도 기준 시드 730', near(baseAsset(), 730), baseAsset());
-    ok('4-3 보정 뒤에도 수익률 +8.35%', near(tradeReturnPct(), r0), tradeReturnPct());
+    ok('4-2 보정 뒤에도 기준 시드 734', near(baseAsset(), 734) && near(assetState.initial, 734), assetState.initial);
+    ok('4-3 보정 뒤에도 수익률 +8.30%', near(tradeReturnPct(), r0), tradeReturnPct());
     assetState.corr = []; saveAssetState();
-    assetState.initial = 730; saveAssetState();
+    assetState.initial = 734; saveAssetState();
 
     /* 5) 기간(월·주) 수익률의 분모에도 출금·보정이 안 들어간다 */
     const startNoWd = periodStartAsset('month', '2026-12');
-    ok('5-1 12월 시작 자산 = 시드 + 이전 누적(−40) = 690', near(startNoWd, 690), startNoWd);
+    ok('5-1 12월 시작 자산 = 시드 + 이전 누적(−40) = 694', near(startNoWd, 694), startNoWd);
     addWithdrawal({ value: '200' }, { value: '출금' });
     ok('5-2 출금을 넣어도 기간 시작 자산 그대로', near(periodStartAsset('month', '2026-12'), startNoWd), periodStartAsset('month', '2026-12'));
     ok('5-3 기간 수익률도 그대로 = 100.96 / 690', near(periodSummary(tradeLog.filter(e => periodKeyOf(e.at, 'month') === '2026-12'), 'month', '2026-12').rate,
@@ -146,17 +146,17 @@ globalThis.__run = function(){
     addWithdrawal({ value: '300' }, { value: '원금 회수' });
     renderAssetCard();
     const h = __els['#jAsset'].innerHTML;
-    ok('6-1 카드에 순수 매매 수익률 +8.4%', h.indexOf('순수 매매 수익률') >= 0 && h.indexOf('+8.4%') >= 0, '');
-    ok('6-2 수익률 식 = 실현 순손익 ÷ 초기 시드 730', h.indexOf('실현 순손익 +60.96 U ÷ 초기 시드 730.00 U') >= 0, '');
+    ok('6-1 카드에 순수 매매 수익률 +8.3%', h.indexOf('순수 매매 수익률') >= 0 && h.indexOf('+8.3%') >= 0, '');
+    ok('6-2 수익률 식 = 실현 순손익 ÷ 초기 시드 734', h.indexOf('실현 순손익 +60.96 U ÷ 초기 시드 734.00 U') >= 0, '');
     ok('6-3 출금은 수익률에서 빠짐 안내', h.indexOf('출금 300.00 U는 수익률에서 빠짐(잔액에서만 −)') >= 0, '');
     ok('6-4 출금 내역 머리에 수익률 제외', h.indexOf('출금 내역 1건 · 수익률 제외') >= 0, '');
-    ok('6-5 잔액 계산식은 출금을 뺀다', h.indexOf('− 총 출금') >= 0 && h.indexOf('490.96') >= 0, '');
+    ok('6-5 잔액 계산식은 출금을 뺀다', h.indexOf('− 총 출금') >= 0 && h.indexOf('494.96') >= 0, '');
     /* 7) 전체 탭 요약도 같은 수익률 */
     jFilter.period = 'all';
     renderJournalStats(journalCardsStub());
     const st = __els['#jStats'].innerHTML;
-    ok('7-1 전체 탭 수익률 +8.4%', st.indexOf('수익률') >= 0 && st.indexOf('+8.4%') >= 0, '');
-    ok('7-2 전체 탭 분모 = 초기 시드 730', st.indexOf('초기 시드 730.00 기준') >= 0, '');
+    ok('7-1 전체 탭 수익률 +8.3%', st.indexOf('수익률') >= 0 && st.indexOf('+8.3%') >= 0, '');
+    ok('7-2 전체 탭 분모 = 초기 시드 734', st.indexOf('초기 시드 734.00 기준') >= 0, '');
     ok('7-3 전체 탭에 출금액이 안 나온다', st.indexOf('300') < 0, st.slice(0, 200));
     /* 8) 종료 기록이 없으면 수익률 없음 */
     const keep = tradeLog; tradeLog = [keep[2]];   /* 진행 중 1건만 */

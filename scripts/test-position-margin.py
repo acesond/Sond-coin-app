@@ -268,7 +268,8 @@ DRIVER = r"""
  ok('4-3 총 자산 = 500 + 266.5 = 766.5', near(currentAsset(), 766.5), currentAsset());
  ok('4-4 차액만큼 보정 1건(734.48 → 726.30)', assetState.corr.length === 1 &&
     near(assetState.corr[0].delta, -8.18), JSON.stringify(assetState.corr));
- ok('4-5 기준값(initial)이 차액만큼 이동', near(assetState.initial, 726.3), assetState.initial);
+ ok('4-5 초기 금액(initial)은 그대로 — 맞추기는 보정으로만', near(assetState.initial, init0) && near(totalCorrections(), -8.18),
+    assetState.initial + ' / ' + totalCorrections());
  ok('4-6 실현 손익은 그대로 40.2', near(realizedPnlUsd(), 40.2), realizedPnlUsd());
  ok('4-7 화면상 초기 금액(시드) 보존 734.48', near(baseAsset(), 734.48), baseAsset());
  ok('4-8 청산하면 500 + 266.5 = 766.5 가 전액 가용', (function(){

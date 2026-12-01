@@ -67,7 +67,7 @@ const localStorage = {};
 function isNum(v){ return typeof v === 'number' && isFinite(v); }
 
 /* 가짜 Apps Script 서버 */
-const SRV = { updatedAt: 0, journal: [], orders: [], ordersUpdatedAt: 0, asset: { initial: 730, withdrawals: [] }, mode: 'ok', jsonp: 'ok', saves: [], pulls: 0, legacyOrders: false };
+const SRV = { updatedAt: 0, journal: [], orders: [], ordersUpdatedAt: 0, asset: { initial: 734, withdrawals: [] }, mode: 'ok', jsonp: 'ok', saves: [], pulls: 0, legacyOrders: false };
 const clone = o => JSON.parse(JSON.stringify(o));
 function srvGet(){ SRV.pulls++; const d = { ok:true, schema:1, updatedAt: SRV.updatedAt || 1, count: SRV.journal.length, journal: clone(SRV.journal), asset: clone(SRV.asset) };
   if (!SRV.legacyOrders){ d.orders = clone(SRV.orders); d.ordersUpdatedAt = SRV.ordersUpdatedAt; d.orderCount = SRV.orders.length; }
@@ -103,7 +103,7 @@ function renderJournal(){ __render.journal++; }
 function refreshAutoMargin(){ __render.auto++; }
 function updateJournalBadges(){ __render.badge++; }
 let tradeLog = [];
-let assetState = { initial: 730, withdrawals: [] };
+let assetState = { fmt: 2, initial: 734, withdrawals: [] };
 const ORDERS_KEY = 'maeyo.orders.v1';
 let orderLog = [];
 function saveOrdersRaw(){ store(ORDERS_KEY, orderLog); }
@@ -128,11 +128,11 @@ const ENTRY2 = { id:'tl-test-1', sym:'ETHUSDT', code:'ETH', side:'long', lev:5, 
 function badge(){ const e = __els['#syncPillTop']; return { cls: e.className, txt: e.innerHTML.replace(/<[^>]+>/g,'') }; }
 function reset(opt){
   Object.keys(localStorage).forEach(k => delete localStorage[k]);
-  SRV.updatedAt = 0; SRV.journal = []; SRV.asset = { initial: 730, withdrawals: [] };
+  SRV.updatedAt = 0; SRV.journal = []; SRV.asset = { initial: 734, withdrawals: [] };
   SRV.orders = []; SRV.ordersUpdatedAt = 0; SRV.legacyOrders = false;
   SRV.mode = 'ok'; SRV.jsonp = 'ok'; SRV.saves = []; SRV.pulls = 0;
   __timers.length = 0; __log.length = 0;
-  tradeLog = [clone(SEED)]; assetState = { initial: 730, withdrawals: [] };
+  tradeLog = [clone(SEED)]; assetState = { fmt: 2, initial: 734, withdrawals: [] };
   orderLog = [];
   syncBusy = false; syncApplying = false; clearTimeout(syncTimer); syncTimer = null;
   syncState = { kind:'idle', at:0, msg:'' };
@@ -143,6 +143,11 @@ const __out = [];
 const T0J = 1795500000000;
 function ok(name, cond, extra){ __out.push({ name, pass: !!cond, extra: extra === undefined ? '' : extra }); }
 async function pump(n){ for (let i = 0; i < (n || 12); i++){ await Promise.resolve(); } }
+/* 자산 모듈 스텁 — 초기 금액(시드)과 보정을 따로 두는 형식(#103). 계산 자체는 test-asset-adjust.py 가 봅니다 */
+const ASSET_FMT = 2;
+function baseAsset(){ return Math.round((isNum(parseFloat(assetState.initial)) ? parseFloat(assetState.initial) : 734) * 100) / 100; }
+function totalCorrections(){ return Math.round(((Array.isArray(assetState.corr) ? assetState.corr : []).reduce((a, c) => a + (+c.delta || 0), 0)) * 100) / 100; }
+function syncEffectiveInit(){ return Math.round((baseAsset() + totalCorrections()) * 100) / 100; }
 /* 맞춘 잔액 고정 헬퍼(#101) — 불린 횟수만 세는 스텁(계산 자체는 test-balance-freeze.py 가 봅니다) */
 let __anchor = 0, __reconcile = 0;
 function assetAnchorOf(){ __anchor++; return { at: Date.now(), pnlSum: 0, pnlIds: ['STUB'], wdSum: 0, wdIds: [] }; }
@@ -159,7 +164,7 @@ globalThis.__run = async function(){
   await pump(30);
   ok('1-1 첫 동기화 성공 배지', badge().cls.indexOf('ok') >= 0, badge().txt);
   ok('1-2 서버 기록 1건 유지', SRV.journal.length === 1, SRV.journal.map(e => e.id).join(','));
-  ok('1-3 자산 730 유지', SRV.asset.initial === 730, SRV.asset.initial);
+  ok('1-3 자산 734 유지', SRV.asset.initial === 734, SRV.asset.initial);
   ok('1-4 기록 화면 다시 그려짐', __render.journal > 0, __render.journal);
   ok('1-5 updatedAt 저장', syncLastTs() > 0, syncLastTs());
 
@@ -395,22 +400,20 @@ globalThis.__run = async function(){
   store(SYNC_TS_KEY, T0J);
   tradeLog = clone(J6);
   SRV.journal = clone(J6); SRV.updatedAt = T0J;
-  assetState = { initial: 833.80, withdrawals: [],
+  assetState = { fmt: ASSET_FMT, initial: 837.01, withdrawals: [],
     corr: [{ id:'adj1', at: T0J, delta: -3.21, memo:'바이낸스 잔액 맞추기' }] };
   saveAssetState();
   flushTimers();
   await pump(30);
-  ok('18-1 시트에 보정 반영 기준값 저장', SRV.asset.initial === 833.8, SRV.asset.initial);
+  ok('18-1 시트에 보정 반영 기준값(초기+보정) 저장', SRV.asset.initial === 833.8, SRV.asset.initial);
   ok('18-2 시트에는 보정 내역을 올리지 않음(형식 그대로)', !('corr' in (SRV.asset || {})) && SRV.asset.withdrawals.length === 0,
      JSON.stringify(SRV.asset));
   syncNow();
   await pump(40);
-  ok('18-3 왕복 뒤 기준값 유지', assetState.initial === 833.8, assetState.initial);
+  ok('18-3 왕복 뒤 기준값 유지', syncEffectiveInit() === 833.8, syncEffectiveInit());
   ok('18-4 왕복 뒤 보정 내역 유지', (assetState.corr || []).length === 1 && assetState.corr[0].delta === -3.21,
      JSON.stringify(assetState.corr));
-  const corrSum = (assetState.corr || []).reduce((a, c) => a + (+c.delta || 0), 0);
-  ok('18-5 왕복 뒤 화면상 초기 금액(기준값 − 보정합) 유지', Math.abs((assetState.initial - corrSum) - 837.01) < 0.005,
-     assetState.initial + ' / ' + corrSum);
+  ok('18-5 왕복 뒤 화면상 초기 금액 837.01 유지', Math.abs(baseAsset() - 837.01) < 0.005, baseAsset());
   const srvAsset18 = clone(SRV.asset);       /* 시트에 올라간 기준값 — 다른 기기가 받을 값 */
   reset({});                                  /* 다른 기기(보정 내역 없는 기기)에서 열기 */
   store(SYNC_TS_KEY, T0J);
@@ -418,22 +421,26 @@ globalThis.__run = async function(){
   SRV.journal = clone(J6); SRV.asset = srvAsset18; SRV.updatedAt = T0J + 60000;
   syncNow();
   await pump(40);
-  ok('18-6 다른 기기도 맞춘 기준값을 받음', assetState.initial === 833.8, assetState.initial);
-  ok('18-7 다른 기기엔 보정 내역 없음', (assetState.corr || []).length === 0, JSON.stringify(assetState.corr));
+  ok('18-6 다른 기기도 맞춘 잔액 기준값을 받음', syncEffectiveInit() === 833.8, syncEffectiveInit());
+  ok('18-7 다른 기기의 초기 금액은 734 그대로(바뀌지 않음)', assetState.initial === 734, assetState.initial);
+  ok('18-8 다른 기기는 차액을 잔액 보정으로 복원', (assetState.corr || []).length === 1 &&
+     Math.abs(totalCorrections() - 99.8) < 0.005, JSON.stringify(assetState.corr));
 
   /* 19) 다른 기기가 초기 금액을 바꾸면 이 기기의 보정 내역은 정리되고 새 기준을 따름 */
   reset({});
   store(SYNC_TS_KEY, T0J);
   tradeLog = clone(J6);
   SRV.journal = clone(J6);
-  assetState = { initial: 833.80, withdrawals: [], corr: [{ id:'adj1', at: T0J, delta: -3.21 }] };
+  assetState = { fmt: ASSET_FMT, initial: 837.01, withdrawals: [], corr: [{ id:'adj1', at: T0J, delta: -3.21 }] };
   SRV.asset = { initial: 900, withdrawals: [] };
   SRV.updatedAt = T0J + 60000;
   syncNow();
   await pump(40);
-  ok('19-1 다른 기기 기준값 적용', assetState.initial === 900, assetState.initial);
-  ok('19-2 옛 보정 내역 정리', (assetState.corr || []).length === 0, JSON.stringify(assetState.corr));
-  ok('19-3 시트 예약주문·기록 그대로', SRV.journal.length === 6, SRV.journal.length);
+  ok('19-1 다른 기기 기준값(900)을 총 자산 기준으로 따름', syncEffectiveInit() === 900, syncEffectiveInit());
+  ok('19-2 초기 금액은 837.01 그대로(바뀌지 않음)', assetState.initial === 837.01, assetState.initial);
+  ok('19-3 옛 보정 내역은 지우고 차액을 새 보정 한 건으로', (assetState.corr || []).length === 1 &&
+     Math.abs(totalCorrections() - 62.99) < 0.005, JSON.stringify(assetState.corr));
+  ok('19-4 시트 예약주문·기록 그대로', SRV.journal.length === 6, SRV.journal.length);
 
   /* 20) 이 기기에서 초기 금액을 저장했는데 다른 기기가 먼저 저장(stale) — 방금 넣은 값이 살아남고 시트에도 올라감 */
   reset({ serverHasSeed: true });
@@ -477,14 +484,14 @@ globalThis.__run = async function(){
   tradeLog = clone(J6);
   SRV.journal = clone(J6); SRV.asset = { initial: 833.80, withdrawals: [] }; SRV.updatedAt = T0J;
   const ANCH = { at: T0J, pnlSum: 60, pnlIds: ['tl-1', 'tl-2'], wdSum: 0, wdIds: [] };
-  assetState = { initial: 833.80, withdrawals: [],
+  assetState = { fmt: ASSET_FMT, initial: 837.01, withdrawals: [],
     corr: [{ id:'adj1', at: T0J, delta: -3.21, memo:'바이낸스 잔액 맞추기' }], anchor: clone(ANCH) };
   syncNow();
   await pump(40);
   ok('22-1 시트 왕복 뒤 앵커 유지', !!assetState.anchor && assetState.anchor.pnlIds.length === 2, JSON.stringify(assetState.anchor));
   ok('22-2 시트에는 앵커를 올리지 않음(형식 그대로)', !('anchor' in (SRV.asset || {})) && !('corr' in (SRV.asset || {})),
      JSON.stringify(SRV.asset));
-  ok('22-3 왕복 뒤 보정·기준값 그대로', assetState.initial === 833.8 && assetState.corr.length === 1, assetState.initial);
+  ok('22-3 왕복 뒤 초기 금액·보정 그대로', assetState.initial === 837.01 && assetState.corr.length === 1, assetState.initial);
 
   /* 23) 아직 못 올린 자산(pending)에 앵커가 들어 있어도 pull에 덮이지 않음 */
   reset({ serverHasSeed: true });
@@ -504,25 +511,27 @@ globalThis.__run = async function(){
   store(SYNC_TS_KEY, T0J);
   tradeLog = clone(J6);
   SRV.journal = clone(J6); SRV.asset = { initial: 900, withdrawals: [] }; SRV.updatedAt = T0J + 60000;
-  assetState = { initial: 833.80, withdrawals: [], corr: [], anchor: clone(ANCH) };
+  assetState = { fmt: ASSET_FMT, initial: 833.80, withdrawals: [], corr: [], anchor: clone(ANCH) };
   __anchor = 0; __reconcile = 0;
   syncNow();
   await pump(40);
   ok('24-1 새 기준을 받으면 앵커를 새로 잡음', __anchor === 1, __anchor);
-  ok('24-2 초기 금액은 시트 값', assetState.initial === 900, assetState.initial);
-  ok('24-3 흡수(고정) 호출도 지나감', __reconcile >= 1, __reconcile);
+  ok('24-2 초기 금액은 833.80 그대로 — 시트 값으로 바뀌지 않음', assetState.initial === 833.8, assetState.initial);
+  ok('24-3 시트 기준값(900)은 차액을 보정으로 반영', syncEffectiveInit() === 900 && Math.abs(totalCorrections() - 66.2) < 0.005,
+     syncEffectiveInit() + ' / ' + totalCorrections());
+  ok('24-4 흡수(고정) 호출도 지나감', __reconcile >= 1, __reconcile);
 
   /* 25) 기준값이 그대로면 앵커를 건드리지 않고, 아직 못 올린 값(pending)이면 시트 값도 안 따른다 */
   reset({});
   store(SYNC_TS_KEY, T0J);
   tradeLog = clone(J6);
   SRV.journal = clone(J6); SRV.asset = { initial: 833.80, withdrawals: [] }; SRV.updatedAt = T0J + 60000;
-  assetState = { initial: 833.80, withdrawals: [], corr: [], anchor: clone(ANCH) };
+  assetState = { fmt: ASSET_FMT, initial: 833.80, withdrawals: [], corr: [], anchor: clone(ANCH) };
   __anchor = 0;
   syncNow();
   await pump(40);
   ok('25-1 같은 기준이면 앵커 그대로', __anchor === 0 && assetState.anchor.pnlIds[0] === 'tl-1', __anchor);
-  assetState = { initial: 734.48, withdrawals: [], corr: [], anchor: clone(ANCH) };
+  assetState = { fmt: ASSET_FMT, initial: 734.48, withdrawals: [], corr: [], anchor: clone(ANCH) };
   syncMarkAssetPending();
   __anchor = 0;
   SRV.mode = 'down';
@@ -530,6 +539,42 @@ globalThis.__run = async function(){
   await pump(30);
   ok('25-2 못 올린 값이 있으면 시트 값으로 안 덮고 앵커도 그대로', assetState.initial === 734.48 && __anchor === 0,
      assetState.initial + ' / anchor=' + __anchor);
+
+  /* 26) 초기 금액 고정(#103) — 다른 기기가 맞춘 기준값을 받아도 초기 금액은 734 그대로,
+        그 기기에서 기록을 저장(push)해도 시트의 «기준값» 은 그대로입니다 */
+  reset({});
+  store(SYNC_TS_KEY, T0J);
+  tradeLog = clone(J6);
+  SRV.journal = clone(J6); SRV.asset = { initial: 833.8, withdrawals: [] }; SRV.updatedAt = T0J + 60000;
+  syncNow();
+  await pump(40);
+  ok('26-1 다른 기기 기준값을 받은 뒤에도 초기 금액 734', assetState.initial === 734, assetState.initial);
+  ok('26-2 차액은 잔액 보정으로 복원(833.80)', syncEffectiveInit() === 833.8 && Math.abs(totalCorrections() - 99.8) < 0.005,
+     syncEffectiveInit() + ' / ' + totalCorrections());
+  saveTradeLog();
+  flushTimers();
+  await pump(40);
+  ok('26-3 기록 저장(push) 뒤에도 시트 기준값 833.80 유지', SRV.asset.initial === 833.8, SRV.asset.initial);
+  ok('26-4 그 뒤에도 초기 금액 734', assetState.initial === 734, assetState.initial);
+
+  /* 27) 출처(가설/자동)는 «마지막으로 고른 쪽» 이 이김(#104) — 옛 사본이 되돌리지 않게 */
+  reset({});
+  store(SYNC_TS_KEY, T0J);
+  tradeLog = [Object.assign(clone(SEED), { src: 'h1', slot: 'h1', srcAt: 100 })];
+  SRV.journal = [Object.assign(clone(SEED), { src: 'auto1', slot: '', srcAt: 999 })];
+  SRV.updatedAt = T0J + 60000;
+  syncNow();
+  await pump(40);
+  const gotSrc = tradeLog.find(e => e.id === SEED.id) || {};
+  ok('27-1 더 늦게 고른 출처(시트)가 이김', gotSrc.src === 'auto1' && gotSrc.slot === '', gotSrc.src + ' / ' + gotSrc.slot);
+  tradeLog = [Object.assign(clone(SEED), { src: 'manual', slot: '', srcAt: 5000 })];
+  SRV.journal = [Object.assign(clone(SEED), { src: 'auto1', slot: '', srcAt: 999 })];
+  syncNow();
+  await pump(40);
+  const gotSrc2 = tradeLog.find(e => e.id === SEED.id) || {};
+  ok('27-2 이 기기에서 더 늦게 고른 출처가 남음', gotSrc2.src === 'manual', gotSrc2.src);
+  ok('27-3 시트에도 그 출처가 올라감', (SRV.journal.find(e => e.id === SEED.id) || {}).src === 'manual',
+     (SRV.journal.find(e => e.id === SEED.id) || {}).src);
 
   globalThis.__result = JSON.stringify({ results: __out, log: __log });
   return 1;

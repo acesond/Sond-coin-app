@@ -61,7 +61,7 @@ function isNum(v){ return typeof v === 'number' && isFinite(v); }
 function escHtml(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function heldTime(ts){ return isNum(ts) ? '3일 2시간' : '—'; }
 function roeTxt(v){ return isNum(v) ? (v > 0 ? '+' : '') + v.toFixed(2) + '%' : '—'; }
-function baseAsset(){ return 730; }
+function baseAsset(){ return 730; }   /* 기간 계산만 보는 스텁 — 제품 기본 초기 금액(734)과 무관한 고정값 */
 function netPnlUsd(e, roe){ return isNum(e && e.pnl) ? e.pnl : NaN; }
 let tradeLog = [];
 const jFilter = { period:'all', sym:'ALL', result:'all', month:'2026-12', week:'2026-11-30' };
