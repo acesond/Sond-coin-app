@@ -7488,7 +7488,8 @@ function posEtaLegendHtml(bound){
      창이 바뀌면 항상 그 창에서 다시 계산합니다(전체 캔들 기준이 아님).
    · 계산·배치는 아래 순수 함수가 전담하고 drawChart 는 그리기만 합니다 — 테스트가 브라우저 없이 돌게. */
 const HILO_BOX_H = 13;      /* 태그 높이(px) — 8.5~9.5px 글자 한 줄 + 위아래 2px */
-const HILO_TAG_GAP = 12;    /* 축 가격표·현재가 배지·다른 태그와 비켜야 하는 최소 세로 간격 */
+const HILO_TAG_PAD = 6;     /* 태그를 캔들 꼬리 «바깥»에 붙이는 간격(px) — 4~8px (이슈 #93) */
+const HILO_TAG_NUDGE = 8;   /* 글자와 겹칠 때 허용하는 미세 이동 한도(px) — 이보다 멀어지지 않습니다 */
 
 /* 그려진 캔들 구간의 최고가·최저가 봉 — 순수 함수.
    경계 clamp, 창 밖 고저점 무시, 같은 값이면 먼저 나온 봉(왼쪽)을 씁니다. */
@@ -7510,32 +7511,27 @@ function hiloOfWindow(cs, start, end){
   return { ok:true, bars:e - s, start:s, end:e, hi:hi, lo:lo, hiIdx:hiIdx, loIdx:loIdx, span:hi - lo };
 }
 
-/* 태그 y — 캔들 꼬리 바깥(위/아래)에서 시작해 taken(축 가격표·현재가 배지·다른 태그)과
-   12px 이내로 겹치면 바깥으로 밀고, 패널 위·아래 끝은 clamp 합니다. 밀 자리가 없으면 반대쪽에서 찾습니다. */
+/* 태그 y — «캔들 꼬리 바로 위/아래»가 기본값입니다(이슈 #93).
+   꼬리에서 HILO_TAG_PAD(6px) 떨어진 자리에 앉히고, 패널 위·아래 끝에 닿을 때만 안쪽으로 clamp 합니다.
+   taken(축 가격표·현재가 배지·다른 태그·차트 안 글자)과 겹치면 캔들 «바깥쪽»으로 최대 HILO_TAG_NUDGE(8px)
+   만큼만 비키고, 그 안에 자리가 없으면 겹치더라도 캔들에 붙은 자리를 지킵니다
+   — «누구의 고점인지» 보이는 것이 겹침 회피보다 우선입니다(#93 이전에는 12px 씩 최대 120px 밀려 멀어졌음). */
 function hiloTagY(baseY, dir, taken, yP, hPrice, boxH, gap){
   const bh = isNum(boxH) && boxH > 0 ? boxH : HILO_BOX_H;
-  const g = isNum(gap) && gap > 0 ? gap : HILO_TAG_GAP;
+  const g = isNum(gap) && gap > 0 ? gap : HILO_TAG_PAD;
   const top = (isNum(yP) ? yP : 0) + bh / 2 + 1;
   const bot = Math.max(top, (isNum(yP) ? yP : 0) + (isNum(hPrice) ? hPrice : 100) - bh / 2 - 1);
   const clampY = v => clamp(isNum(v) ? v : top, top, bot);
   const list = (Array.isArray(taken) ? taken : []).filter(v => isNum(v));
   const d = dir < 0 ? -1 : 1;
-  const free = v => !list.some(t => Math.abs(t - v) < g);
-  const walk = (from, step) => {
-    let y = clampY(from), last = null;
-    for (let k = 0; k < 10; k++){
-      if (last != null && y === last) break;   /* 더 밀 자리가 없음 */
-      last = y;
-      if (free(y)) return { y:y, free:true };
-      y = clampY(y + step);
-    }
-    return { y:y, free:free(y) };
-  };
-  const out = walk((isNum(baseY) ? baseY : top) + d * (bh / 2 + 2), d * g);
-  if (out.free) return out.y;
-  /* 패널 끝에 붙어 밀 자리가 없을 때만 반대쪽(캔들 안쪽)에서 빈자리를 찾습니다 — 값은 끝까지 보이게 */
-  const alt = walk((isNum(baseY) ? baseY : top) - d * (bh / 2 + 2), -d * g);
-  return alt.free ? alt.y : out.y;
+  const base = clampY((isNum(baseY) ? baseY : top) + d * (bh / 2 + g));
+  const free = v => !list.some(t => Math.abs(t - v) < bh + 2);
+  if (free(base)) return base;
+  for (let k = 2; k <= HILO_TAG_NUDGE; k += 2){
+    const v = clampY(base + d * k);
+    if (free(v)) return v;
+  }
+  return base;   /* 최대 8px 안에 빈자리가 없으면 캔들에 붙은 자리를 그대로 (위치 우선) */
 }
 /* 태그 x — 해당 봉 위치에 두고, 캔들 영역 안쪽으로 clamp(양끝 잘림 방지) */
 function hiloTagX(cx, w, padL, areaW){
@@ -7543,6 +7539,20 @@ function hiloTagX(cx, w, padL, areaW){
   const left = (isNum(padL) ? padL : 0) + 1 + half;
   const right = Math.max(left, (isNum(padL) ? padL : 0) + (isNum(areaW) ? areaW : 0) - 1 - half);
   return clamp(isNum(cx) ? cx : left, left, right);
+}
+/* 두 태그가 «같은 높이»에서 만날 때(고저 범위가 좁을 때)만 좌우로 최소 이동합니다.
+   세로 위치는 캔들에 붙인 값 그대로 두고, 가로로 겹치지 않는 쪽을 고릅니다 — 이슈 #93. */
+function hiloTagXShift(x, w, otherX, otherW, padL, areaW){
+  const ow = isNum(otherW) && otherW > 0 ? otherW : 0;
+  const ww = isNum(w) && w > 0 ? w : 0;
+  if (!isNum(x) || !isNum(otherX)) return x;
+  const need = (ww + ow) / 2 + 3;
+  if (Math.abs(otherX - x) >= need) return x;
+  const left = hiloTagX(-Infinity, ww, padL, areaW), right = hiloTagX(Infinity, ww, padL, areaW);
+  const a = clamp(x - need, left, right), b = clamp(x + need, left, right);
+  if (Math.abs(otherX - a) >= need) return a;
+  if (Math.abs(otherX - b) >= need) return b;
+  return x;
 }
 function drawChart(){
   const canvas = chart.canvas, ctx = chart.ctx;
@@ -8208,24 +8218,33 @@ function drawChart(){
     ctx.fillStyle = '#dce7f7'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(xt, xbx + xbw / 2, H - padB + 6);
   }
-  /* 최고점·최저점 가격 태그 — 캔들 영역 안쪽, 축 가격표·현재가 배지·가설선 라벨·다른 태그와 12px 이상 비켜서 (이슈 #91).
-     배경 점선·점 마커는 캔들 뒤에 있고, 이 태그만 맨 위에 그립니다(십자선·가설선과 조화). */
+  /* 최고점·최저점 가격 태그 — «해당 봉의 실제 꼬리 바로 위/아래»에 6px 간격으로 붙입니다(이슈 #93).
+     축 가격표·현재가 배지·차트 안 글자와 겹칠 때만 최대 8px 바깥으로 미세 이동하고, 두 태그가 같은
+     높이에서 만나면 좌우로만 최소 이동합니다. 배경 점선·점 마커는 캔들 뒤에 있고, 이 태그만 맨 위에 그립니다. */
   chart.hilo = (hlw && hlw.ok)
-    ? { hi:hlw.hi, lo:hlw.lo, hiIdx:hlw.hiIdx, loIdx:hlw.loIdx, bars:hlw.bars }
+    ? { hi:hlw.hi, lo:hlw.lo, hiIdx:hlw.hiIdx, loIdx:hlw.loIdx, bars:hlw.bars, tags:{} }
     : null;
   if (chart.hilo){
     const nowY = clamp(Y(cs[lastIdx].c), yP + 7, yP + hPrice - 7);   /* 현재가 배지가 사는 자리 */
     const taken = levelTagYs.concat(textYs, [nowY]);
     if (hovBadgeY != null) taken.push(hovBadgeY);
     ctx.font = 'bold 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-    [{ hi:true,  p:hlw.hi, idx:hlw.hiIdx, y0:Y(csMax) - 1, dir:-1, fill:'rgba(34,197,94,.16)',  line:'rgba(34,197,94,.80)',  tx:'#4ade80' },
-     { hi:false, p:hlw.lo, idx:hlw.loIdx, y0:Y(csMin) + 1, dir: 1, fill:'rgba(244,63,94,.16)', line:'rgba(244,63,94,.80)', tx:'#fb7185' }
+    const placed = [];
+    [{ hi:true,  p:hlw.hi, idx:hlw.hiIdx, tail:Y(hlw.hi), dir:-1, fill:'rgba(34,197,94,.16)',  line:'rgba(34,197,94,.80)',  tx:'#4ade80' },
+     { hi:false, p:hlw.lo, idx:hlw.loIdx, tail:Y(hlw.lo), dir: 1, fill:'rgba(244,63,94,.16)', line:'rgba(244,63,94,.80)', tx:'#fb7185' }
     ].forEach(t => {
       const label = (t.hi ? '최고 ' : '최저 ') + fmtN(t.p, d);
       const w = ctx.measureText(label).width + 9;
-      const x = hiloTagX(X(t.idx), w, padL, areaW);
-      const y = hiloTagY(t.y0, t.dir, taken, yP, hPrice, HILO_BOX_H);
-      taken.push(y);                     /* 두 번째 태그가 첫 태그와도 12px 이상 비키게 */
+      const y = hiloTagY(t.tail, t.dir, taken, yP, hPrice, HILO_BOX_H);
+      let x = hiloTagX(X(t.idx), w, padL, areaW);
+      /* 이미 놓인 태그와 세로로 겹치면 가로로만 비켜서 — 캔들에 붙인 높이는 그대로 */
+      placed.forEach(o => { if (Math.abs(o.y - y) < HILO_BOX_H + 2) x = hiloTagXShift(x, w, o.x, o.w, padL, areaW); });
+      placed.push({ x:x, y:y, w:w });
+      chart.hilo.tags[t.hi ? 'hi' : 'lo'] = { x:x, y:y, w:w, tail:t.tail, idx:t.idx };
+      taken.push(y);                     /* 두 번째 태그가 첫 태그와도 15px 이상 비키게 */
+      /* 바탕을 먼저 «불투명»으로 채워 — 뒤에 지나가는 글자와 섞여 읽기 어려워지지 않게(#93) */
+      ctx.fillStyle = '#101826';
+      roundRect(ctx, x - w / 2, y - HILO_BOX_H / 2, w, HILO_BOX_H, 3); ctx.fill();
       ctx.fillStyle = t.fill;
       roundRect(ctx, x - w / 2, y - HILO_BOX_H / 2, w, HILO_BOX_H, 3); ctx.fill();
       ctx.strokeStyle = t.line; ctx.lineWidth = 1;

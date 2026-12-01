@@ -7,9 +7,11 @@
    · 확인하는 것
      A. 계산 (순수 함수)  1) hiloOfWindow — 그려진 캔들 구간(start~end) 기준 최고가·최저가 봉,
                             창 밖 고저점 무시, 경계 clamp, 같은 값이면 왼쪽 봉, 빈·깨진 입력 방어
-                          2) hiloTagY — 캔들 꼬리 바깥 시작, taken(축 가격표·현재가 배지·다른 태그)과
-                            12px 이내면 밀기, 패널 위/아래 clamp, 같은 봉·좁은 스케일에서도 안 붙음
+                          2) hiloTagY — #93: 최고 태그는 꼬리 «위» 6px, 최저 태그는 꼬리 «아래» 6px,
+                            겹친다고 최대 8px 만 바깥으로 미세 이동(반대편·먼 곳으로 밀지 않음),
+                            패널 위/아래 끝만 clamp, 같은 봉·좁은 스케일에서도 안 붙음
                           3) hiloTagX — 태그가 캔들 영역 밖으로 잘리지 않게 clamp
+                          3b) hiloTagXShift — 두 태그가 같은 높이에서 만날 때만 좌우로 최소 이동
      B. 화면 연결 4) state.hlOn 기본 켜짐 + 저장 키(HL_ON_KEY) + 토글 칩 #hlToggle
                   5) drawChart 가 start~end 로 계산하고, 점선·점 마커는 캔들 뒤 / 태그는 맨 위
                   6) 범례에 «표시 N봉 기준» 표기
@@ -81,6 +83,16 @@ assert 'levelTagYs.concat(textYs, [nowY])' in DRAW, '축 가격표·현재가 �
 assert 'const textYs = [];' in DRAW, '차트 안 글자 높이(textYs)를 모으지 않습니다'
 assert DRAW.count('textYs.push(') >= 5, '역할 라벨·화면 밖 줄·ETA 배지·피보나치 라벨을 textYs 에 넣지 않습니다'
 assert 'taken.push(y);' in DRAW, '최고·최저 태그끼리의 겹침을 피하지 않습니다'
+# #93 — 태그는 «실제 꼬리 픽셀» 기준으로 붙이고, 이동은 8px 이내·좌우만
+assert 'const HILO_TAG_PAD = 6;' in HTML, '#93 꼬리 간격 상수(6px)가 없습니다'
+assert 'const HILO_TAG_NUDGE = 8;' in HTML, '#93 미세 이동 한도(8px)가 없습니다'
+assert 'HILO_TAG_GAP' not in HTML, '옛 12px 밀기 상수(HILO_TAG_GAP)가 남아 있습니다'
+assert 'tail:Y(hlw.hi)' in DRAW and 'tail:Y(hlw.lo)' in DRAW, '태그가 실제 고가·저가 픽셀(tail) 기준이 아닙니다'
+assert 'const y = hiloTagY(t.tail, t.dir, taken, yP, hPrice, HILO_BOX_H);' in DRAW, \
+    '태그 y 를 꼬리 기준으로 계산하지 않습니다'
+assert 'hiloTagXShift(x, w, o.x, o.w, padL, areaW)' in DRAW, '두 태그가 같은 높이일 때 좌우 회피를 하지 않습니다'
+assert 'chart.hilo.tags[t.hi ? \'hi\' : \'lo\'] = { x:x, y:y, w:w, tail:t.tail, idx:t.idx };' in DRAW, \
+    '태그 위치를 chart.hilo.tags 로 남기지 않습니다(실측 불가)'
 assert not re.search(r'(?<![.\w])store\(', DRAW) and 'localStorage' not in DRAW, 'drawChart 안에서 저장소를 읽거나 씁니다'
 TAGBLK = DRAW[DRAW.find('/* 최고점·최저점 가격 태그'):]
 assert 'state.hover' not in TAGBLK and 'state.yscale' not in TAGBLK and 'state.viewEndT' not in TAGBLK, \
@@ -146,33 +158,54 @@ __run = function(){
   ok('1-13 240봉 대조(60~180 창)', r.hiIdx === bHiI && r.loIdx === bLoI && r.hi === bHi && r.lo === bLo,
      r.hiIdx + ',' + r.loIdx + ' vs ' + bHiI + ',' + bLoI);
 
-  /* ================= 2) hiloTagY — clamp·겹침 회피 ================= */
-  const Y0 = 6, HP = 200, BH = 13, G = 12;
-  let y = hiloTagY(60, -1, [], Y0, HP, BH, G);
-  ok('2-1 겹침 없음 → 꼬리 바깥(위)으로', Math.abs(y - (60 - (BH / 2 + 2))) < 0.001, y);
-  y = hiloTagY(60, 1, [], Y0, HP, BH, G);
-  ok('2-2 최저 태그는 아래쪽으로', Math.abs(y - (60 + (BH / 2 + 2))) < 0.001, y);
+  /* ================= 2) hiloTagY — 꼬리 위/아래 붙임 (#93) ================= */
+  const Y0 = 6, HP = 200, BH = 13, PAD = 6, NUDGE = 8;   /* drawChart 와 같은 값 */
+  const tail = 100;
+  const prefHi = tail - (BH / 2 + PAD), prefLo = tail + (BH / 2 + PAD);
+  let y = hiloTagY(tail, -1, [], Y0, HP, BH);
+  ok('2-1 최고 태그 = 꼬리 «위» 6px 간격', Math.abs((tail - (y + BH / 2)) - PAD) < 0.001, y);
+  y = hiloTagY(tail, 1, [], Y0, HP, BH);
+  ok('2-2 최저 태그 = 꼬리 «아래» 6px 간격', Math.abs(((y - BH / 2) - tail) - PAD) < 0.001, y);
+  ok('2-3 간격은 4~8px 범위', PAD >= 4 && PAD <= 8, PAD);
 
-  y = hiloTagY(60, -1, [55], Y0, HP, BH, G);
-  ok('2-3 12px 이내 겹치면 위로 밀기', Math.abs(y - 55) >= G - 0.001, y);
-  y = hiloTagY(60, -1, [60], Y0, HP, BH, G);
-  ok('2-4 같은 자리면 12px 이상 벌어짐', Math.abs(y - 60) >= G - 0.001, y);
+  y = hiloTagY(tail, -1, [tail - 3], Y0, HP, BH);
+  ok('2-4 겹치는 글자가 있으면 최소한으로 벌어진다(15px)', Math.abs(y - (tail - 3)) >= BH + 2 - 0.001, y);
+  ok('2-5 그래도 꼬리에서 8px 넘게 멀어지지 않는다(#93)', Math.abs(y - prefHi) <= NUDGE + 0.001, y);
+  ok('2-6 꼬리 «반대편»으로 넘어가지 않는다(#93)', y + BH / 2 <= tail + 0.001, y);
 
+  /* 차트 안 글자가 빽빽할 때(옛 #91 은 12px 씩 최대 120px 밀렸음) */
   const dense = [];
-  for (let v = Y0; v <= 60; v += 4) dense.push(v);
-  y = hiloTagY(60, -1, dense, Y0, HP, BH, G);
-  ok('2-5 위가 꽉 차면 패널 위끝 clamp 안', y >= Y0 + BH / 2 + 0.999 && y <= Y0 + HP - BH / 2, y);
+  for (let v = Y0; v <= tail + 40; v += 4) dense.push(v);
+  y = hiloTagY(tail, -1, dense, Y0, HP, BH);
+  ok('2-7 글자가 빽빽해도 이동은 8px 이내', Math.abs(y - prefHi) <= NUDGE + 0.001, y);
+  ok('2-8 패널 위·아래 밖으로 나가지 않는다', y >= Y0 + BH / 2 + 0.999 && y <= Y0 + HP - BH / 2 - 0.999, y);
+  y = hiloTagY(tail, 1, dense, Y0, HP, BH);
+  ok('2-9 최저 태그도 8px 이내 이동', Math.abs(y - prefLo) <= NUDGE + 0.001, y);
+  ok('2-10 최저 태그는 꼬리 아래쪽 유지', y - BH / 2 >= tail - 0.001, y);
 
-  const yHi = hiloTagY(40, -1, [], Y0, HP, BH, G);
-  const yLo = hiloTagY(40, 1, [yHi], Y0, HP, BH, G);
-  ok('2-6 min≈max(같은 봉) — 두 태그가 12px 이상', Math.abs(yHi - yLo) >= G - 0.001, yHi + '/' + yLo);
+  const yHi = hiloTagY(40, -1, [], Y0, HP, BH);
+  const yLo = hiloTagY(40, 1, [yHi], Y0, HP, BH);
+  ok('2-11 min≈max(같은 봉) — 두 태그가 15px 이상', Math.abs(yHi - yLo) >= BH + 2 - 0.001, yHi + '/' + yLo);
 
-  const bottom = hiloTagY(Y0 + HP, 1, [], Y0, HP, BH, G);
-  ok('2-7 아래끝 넘김 clamp', bottom <= Y0 + HP - BH / 2 + 0.001 && bottom > Y0 + HP - 30, bottom);
-  const top = hiloTagY(Y0, -1, [], Y0, HP, BH, G);
-  ok('2-8 위끝 넘김 clamp', top >= Y0 + BH / 2 - 0.001 && top < Y0 + 20, top);
-  const nan = hiloTagY(NaN, -1, [NaN, 'x'], Y0, HP, BH, G);
-  ok('2-9 NaN 입력에도 패널 안', isNum(nan) && nan >= Y0 && nan <= Y0 + HP, nan);
+  const bottom = hiloTagY(Y0 + HP, 1, [], Y0, HP, BH);
+  ok('2-12 아래끝 넘김 clamp', bottom <= Y0 + HP - BH / 2 - 0.999 && bottom > Y0 + HP - 30, bottom);
+  const top = hiloTagY(Y0, -1, [], Y0, HP, BH);
+  ok('2-13 위끝 넘김 clamp', top >= Y0 + BH / 2 + 0.999 && top < Y0 + 20, top);
+  const nan = hiloTagY(NaN, -1, [NaN, 'x'], Y0, HP, BH);
+  ok('2-14 NaN 입력에도 패널 안', isNum(nan) && nan >= Y0 && nan <= Y0 + HP, nan);
+
+  /* 창 안 여러 위치에서 «항상» 꼬리 위/아래인지 한 번에 훑기 */
+  let sideOk = true, nearOk = true, sideBad = '';
+  for (const tl of [Y0 + 20, 60, 100, 150, Y0 + HP - 30]){
+    const gotHi = hiloTagY(tl, -1, [tl - 1], Y0, HP, BH);
+    const gotLo = hiloTagY(tl, 1, [tl + 1], Y0, HP, BH);
+    if (gotHi + BH / 2 > tl + 0.001 || gotLo - BH / 2 < tl - 0.001){ sideOk = false; sideBad += tl + ':hi' + gotHi + ',lo' + gotLo + ' '; }
+    if (Math.abs(gotHi - (tl - (BH / 2 + PAD))) > NUDGE + 0.001 || Math.abs(gotLo - (tl + (BH / 2 + PAD))) > NUDGE + 0.001){
+      nearOk = false; sideBad += tl + ':far ';
+    }
+  }
+  ok('2-15 어떤 꼬리 위치에서도 최고=위·최저=아래', sideOk, sideBad);
+  ok('2-16 어떤 꼬리 위치에서도 이동 8px 이내', nearOk, sideBad);
 
   /* ================= 3) hiloTagX — 캔들 영역 clamp ================= */
   ok('3-1 가운데는 그대로', hiloTagX(300, 40, 4, 600) === 300, hiloTagX(300, 40, 4, 600));
@@ -181,6 +214,16 @@ __run = function(){
   ok('3-4 NaN 은 왼쪽 기준', hiloTagX(NaN, 40, 4, 600) === 4 + 1 + 20, hiloTagX(NaN, 40, 4, 600));
   const x1 = hiloTagX(10, 60, 4, 600), x2 = hiloTagX(590, 60, 4, 600);
   ok('3-5 양끝 모두 영역 안', x1 - 30 >= 4 && x2 + 30 <= 604, x1 + '/' + x2);
+
+  /* ================= 4) hiloTagXShift — 같은 높이에서 만날 때만 좌우 이동 ================= */
+  ok('4-1 멀리 있으면 그대로', hiloTagXShift(200, 60, 400, 60, 4, 600) === 200, hiloTagXShift(200, 60, 400, 60, 4, 600));
+  const sh = hiloTagXShift(200, 60, 210, 60, 4, 600);
+  ok('4-2 겹치면 좌우로 벌어진다(need=63)', Math.abs(sh - 210) >= 63 - 0.001, sh);
+  ok('4-3 벌어진 뒤에도 영역 안', sh - 30 >= 4 && sh + 30 <= 604, sh);
+  const shL = hiloTagXShift(40, 60, 45, 60, 4, 600);
+  ok('4-4 왼쪽 끝에서는 오른쪽으로 밀린다', shL >= 35 - 0.001 && shL + 30 <= 604, shL);
+  ok('4-5 NaN 은 숫자가 아니면 그대로 돌려준다', isNaN(hiloTagXShift(NaN, 60, 45, 60, 4, 600)), hiloTagXShift(NaN, 60, 45, 60, 4, 600));
+  ok('4-6 상대 x 가 NaN 이면 그대로', hiloTagXShift(200, 60, NaN, 60, 4, 600) === 200, hiloTagXShift(200, 60, NaN, 60, 4, 600));
   return out;
 };
 """
