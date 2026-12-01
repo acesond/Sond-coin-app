@@ -143,6 +143,10 @@ const __out = [];
 const T0J = 1795500000000;
 function ok(name, cond, extra){ __out.push({ name, pass: !!cond, extra: extra === undefined ? '' : extra }); }
 async function pump(n){ for (let i = 0; i < (n || 12); i++){ await Promise.resolve(); } }
+/* 맞춘 잔액 고정 헬퍼(#101) — 불린 횟수만 세는 스텁(계산 자체는 test-balance-freeze.py 가 봅니다) */
+let __anchor = 0, __reconcile = 0;
+function assetAnchorOf(){ __anchor++; return { at: Date.now(), pnlSum: 0, pnlIds: ['STUB'], wdSum: 0, wdIds: [] }; }
+function reconcileAssetFrozen(){ __reconcile++; return 0; }
 """
 
 DRIVER = r"""
@@ -494,6 +498,38 @@ globalThis.__run = async function(){
   await pump(40);
   ok('23-1 pull이 와도 앵커 유지', !!assetState.anchor && assetState.anchor.pnlIds[0] === 'tl-1', JSON.stringify(assetState.anchor));
   ok('23-2 이 기기 초기 금액 유지', assetState.initial === 734.48, assetState.initial);
+
+  /* 24) 다른 기기가 맞춘 새 기준을 받으면 그 시점 기록부터 고정(앵커 새로) — 다음 재계산에 안 흔들리게 */
+  reset({});
+  store(SYNC_TS_KEY, T0J);
+  tradeLog = clone(J6);
+  SRV.journal = clone(J6); SRV.asset = { initial: 900, withdrawals: [] }; SRV.updatedAt = T0J + 60000;
+  assetState = { initial: 833.80, withdrawals: [], corr: [], anchor: clone(ANCH) };
+  __anchor = 0; __reconcile = 0;
+  syncNow();
+  await pump(40);
+  ok('24-1 새 기준을 받으면 앵커를 새로 잡음', __anchor === 1, __anchor);
+  ok('24-2 초기 금액은 시트 값', assetState.initial === 900, assetState.initial);
+  ok('24-3 흡수(고정) 호출도 지나감', __reconcile >= 1, __reconcile);
+
+  /* 25) 기준값이 그대로면 앵커를 건드리지 않고, 아직 못 올린 값(pending)이면 시트 값도 안 따른다 */
+  reset({});
+  store(SYNC_TS_KEY, T0J);
+  tradeLog = clone(J6);
+  SRV.journal = clone(J6); SRV.asset = { initial: 833.80, withdrawals: [] }; SRV.updatedAt = T0J + 60000;
+  assetState = { initial: 833.80, withdrawals: [], corr: [], anchor: clone(ANCH) };
+  __anchor = 0;
+  syncNow();
+  await pump(40);
+  ok('25-1 같은 기준이면 앵커 그대로', __anchor === 0 && assetState.anchor.pnlIds[0] === 'tl-1', __anchor);
+  assetState = { initial: 734.48, withdrawals: [], corr: [], anchor: clone(ANCH) };
+  syncMarkAssetPending();
+  __anchor = 0;
+  SRV.mode = 'down';
+  syncNow();
+  await pump(30);
+  ok('25-2 못 올린 값이 있으면 시트 값으로 안 덮고 앵커도 그대로', assetState.initial === 734.48 && __anchor === 0,
+     assetState.initial + ' / anchor=' + __anchor);
 
   globalThis.__result = JSON.stringify({ results: __out, log: __log });
   return 1;

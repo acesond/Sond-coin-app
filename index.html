@@ -10126,6 +10126,7 @@ function syncClearAssetPending(){ store(ASSET_PENDING_KEY, null); }
      (이 기기에서만 지운 id는 deletedIds에 남아 옛 복사본이 되살려도 다시 올라가지 않습니다) */
 function syncApply(data){
   if (!data) return;
+  let freshBaseline = false;      /* 시트의 초기 금액(다른 기기에서 맞춘 잔액)을 새로 받아들였는지 (#101) */
   syncApplying = true;
   try {
     if (Array.isArray(data.journal)){
@@ -10168,6 +10169,7 @@ function syncApply(data){
          다른 기기가 초기 금액을 바꿨으면 새 기준을 그대로 따릅니다. */
       const keepCorr = Math.abs(sheetInit - (isNum(assetState.initial) ? assetState.initial : 0)) < 0.005
         ? (Array.isArray(assetState.corr) ? assetState.corr : []) : [];
+      freshBaseline = !isNum(assetState.initial) || Math.abs(sheetInit - assetState.initial) >= 0.005;
       const normC = (typeof normCorrections === 'function') ? normCorrections
         : (l => (Array.isArray(l) ? l : []).filter(c => c && isNum(parseFloat(c.delta))));
       assetState = {
@@ -10195,6 +10197,11 @@ function syncApply(data){
   } finally { syncApplying = false; }
   /* 시트 사본과 합치면서 지난 기록의 손익이 달라졌으면 맞춘 잔액에 흔수(#101) */
   if (typeof reconcileAssetFrozen === 'function') reconcileAssetFrozen();
+  /* 다른 기기에서 맞춘 새 기준을 받았으면 그 시점 기록부터 고정 — 다음 재계산부터 흔들리지 않게 */
+  if (freshBaseline && assetState.anchor && typeof assetAnchorOf === 'function'){
+    assetState.anchor = assetAnchorOf();
+    store(ASSET_KEY, assetState);
+  }
   renderJournal();
   refreshAutoMargin();
   updateJournalBadges();
