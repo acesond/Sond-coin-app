@@ -9,15 +9,15 @@
   .pane{background:#0f1a28;border:1px solid #1e2a3c;border-radius:10px;padding:8px}
   .pane h2{margin:0 0 6px;font-size:12px;font-weight:800;color:#9fb6d8}
   iframe{border:0;background:#0b1420;display:block}
-  #m390{width:390px;height:844px}
-  #m1280{width:1280px;height:900px}
+  #f390{width:390px;height:844px}
+  #f1280{width:1280px;height:900px}
   #out{white-space:pre-wrap;background:#08101a;border:1px solid #1e2a3c;border-radius:10px;padding:10px;margin:12px;font-family:ui-monospace,monospace;font-size:12px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="pane"><h2>390 × 844 (모바일)</h2><iframe id="f390" src="./index.html?v=v390"></iframe></div>
-  <div class="pane"><h2>1280 × 900 (데스크톱)</h2><iframe id="f1280" src="./index.html?v=v1280"></iframe></div>
+  <div class="pane"><h2>390 × 844 (모바일)</h2><iframe id="f390" src="./index.html?v=v390b"></iframe></div>
+  <div class="pane"><h2>1280 × 900 (데스크톱)</h2><iframe id="f1280" src="./index.html?v=v1280b"></iframe></div>
 </div>
 <div id="out">준비 중…</div>
 <script>
@@ -26,12 +26,11 @@
   var lines = [];
   function log(s){ lines.push(s); out.textContent = lines.join('\n'); }
 
-  /* 1) 검증용으로 넣었던 가짜 기록(v95-*)을 이 기기와 시트에서 지웁니다 — 삭제 표시를 남겨 되살아나지 않게. */
+  /* 검증용 가짜 기록(v95-*)이 남아 있으면 이 기기와 시트에서 지웁니다 */
   try {
     var K = 'maeyo.tradeLog.v1';
-    var log2 = JSON.parse(localStorage.getItem(K) || '[]');
-    var gone = [];
-    var keep = log2.filter(function(e){
+    var arr = JSON.parse(localStorage.getItem(K) || '[]');
+    var gone = [], keep = arr.filter(function(e){
       if (e && String(e.id).indexOf('v95-') === 0){ gone.push(String(e.id)); return false; }
       return true;
     });
@@ -41,56 +40,66 @@
       var del = JSON.parse(localStorage.getItem(DEL) || '[]').map(String);
       gone.forEach(function(id){ if (del.indexOf(id) < 0) del.push(id); });
       localStorage.setItem(DEL, JSON.stringify(del));
-      var SD = 'maeyo.seedDeleted.v1';
-      var sd = JSON.parse(localStorage.getItem(SD) || '[]').map(String);
-      gone.forEach(function(id){ if (sd.indexOf(id) < 0) sd.push(id); });
-      localStorage.setItem(SD, JSON.stringify(sd));
       log('· 가짜 기록 ' + gone.length + '건 삭제 표시: ' + gone.join(', ') + ' → 남은 기록 ' + keep.length + '건');
     } else {
-      log('· 가짜 기록 없음(정리 완료 상태) — 남은 기록 ' + keep.length + '건');
+      log('· 가짜 기록 없음 — 남은 기록 ' + arr.length + '건');
     }
-    /* 기간 탭은 월별/2026년 12월로 열어 둡니다 */
     localStorage.setItem('maeyo.journal.period.v1', JSON.stringify('month'));
     localStorage.setItem('maeyo.journal.pick.v1', JSON.stringify({ month: '2026-12', week: '2026-12-07' }));
-  } catch (e){
-    log('· localStorage 정리 실패: ' + e);
-  }
+  } catch (e){ log('· localStorage 정리 실패: ' + e); }
 
-  /* 2) 두 폭에서 매매기록 화면을 띄우고 가로 넘침을 잽니다 */
-  function probe(fr, name, W){
+  function ready(fr){
     try {
-      var d = fr.contentDocument, w = fr.contentWindow;
+      var d = fr.contentDocument;
+      if (!d) return false;
       var tab = d.getElementById('pgJournal');
-      if (tab) tab.click();
-      w.setTimeout(function(){
-        try {
-          var de = d.documentElement;
-          var sw = de.scrollWidth, cw = de.clientWidth;
-          var over = [];
-          Array.prototype.slice.call(d.querySelectorAll('#page-journal *')).forEach(function(el){
-            var r = el.getBoundingClientRect();
-            if (r.width > 0 && r.right > cw + 1 && el.tagName !== 'CANVAS'){
-              over.push(el.tagName.toLowerCase() + '.' + String(el.className || '').split(' ')[0] + '@' + Math.round(r.right));
-            }
-          });
-          var jp = d.getElementById('jPeriod'), pick = d.getElementById('jPick'), stats = d.getElementById('jStats');
-          log('[' + name + '] scrollWidth ' + sw + ' / clientWidth ' + cw + ' → ' + (sw <= cw ? '가로 넘침 없음' : '넘침 ' + (sw - cw) + 'px'));
-          log('[' + name + '] 넘친 요소: ' + (over.length ? over.slice(0, 6).join(' | ') : '없음'));
-          log('[' + name + '] 기간 탭: ' + (jp ? jp.innerText.replace(/\s+/g,' ') : '없음'));
-          log('[' + name + '] 달력 선택기: ' + (pick ? (pick.hidden ? '숨김' : pick.innerText.replace(/\s+/g,' ').slice(0, 120)) : '없음'));
-          log('[' + name + '] 요약: ' + (stats ? stats.innerText.replace(/\s+/g,' ').slice(0, 200) : '없음'));
-          log('[' + name + '] 자산현황 수익률 줄: ' + (function(){
-            var r = d.querySelector('.ass-rate'); return r ? r.innerText.replace(/\s+/g,' ') : '없음';
-          })());
-          log('[' + name + '] 표시 건수: ' + (d.getElementById('pgJournalN') ? d.getElementById('pgJournalN').textContent : '?'));
-        } catch (e2){ log('[' + name + '] 측정 실패: ' + e2); }
-      }, 2600);
-    } catch (e){ log('[' + name + '] 실패: ' + e); }
+      var stats = d.getElementById('jStats');
+      return !!(tab && stats && stats.children.length && d.getElementById('jPeriod') && d.getElementById('jPeriod').children.length);
+    } catch (e){ return false; }
   }
-  setTimeout(function(){
-    probe(document.getElementById('f390'), '390x844', 390);
-    probe(document.getElementById('f1280'), '1280x900', 1280);
-  }, 1800);
+  function measure(fr, name){
+    try {
+      var d = fr.contentDocument, de = d.documentElement;
+      var cw = de.clientWidth, sw = de.scrollWidth;
+      var over = [];
+      Array.prototype.slice.call(d.querySelectorAll('#page-journal *')).forEach(function(el){
+        if (el.tagName === 'CANVAS') return;
+        var r = el.getBoundingClientRect();
+        if (r.width > 0 && r.right > cw + 1) over.push(el.tagName.toLowerCase() + '.' + String(el.className || '').split(' ')[0] + '@' + Math.round(r.right));
+      });
+      var jp = d.getElementById('jPeriod'), pick = d.getElementById('jPick'), stats = d.getElementById('jStats');
+      var rate = d.querySelector('.ass-rate');
+      log('[' + name + '] 가로 ' + sw + ' / ' + cw + ' → ' + (sw <= cw ? '넘침 없음' : '넘침 ' + (sw - cw) + 'px'));
+      log('[' + name + '] 넘친 요소: ' + (over.length ? over.slice(0, 6).join(' | ') : '없음'));
+      log('[' + name + '] 기간 탭: ' + (jp ? jp.innerText.replace(/\s+/g, ' ') : '없음'));
+      log('[' + name + '] 선택기: ' + (pick ? (pick.hidden ? '숨김' : pick.innerText.replace(/\s+/g, ' ').slice(0, 140)) : '없음'));
+      log('[' + name + '] 요약: ' + (stats ? stats.innerText.replace(/\s+/g, ' ').slice(0, 230) : '없음'));
+      log('[' + name + '] 수익률 줄: ' + (rate ? rate.innerText.replace(/\s+/g, ' ') : '없음'));
+      log('[' + name + '] 목록 첫 줄: ' + (function(){
+        var el = d.querySelector('#jList .jcard'); return el ? el.innerText.replace(/\s+/g, ' ').slice(0, 90) : '없음';
+      })());
+      log('[' + name + '] 건수 배지: ' + (d.getElementById('pgJournalN') ? d.getElementById('pgJournalN').textContent : '?'));
+    } catch (e){ log('[' + name + '] 측정 실패: ' + e); }
+  }
+  var tries = 0;
+  var timer = setInterval(function(){
+    tries++;
+    ['f390', 'f1280'].forEach(function(id){
+      var fr = document.getElementById(id);
+      if (fr.dataset.done) return;
+      if (!ready(fr)) return;
+      try { fr.contentDocument.getElementById('pgJournal').click(); } catch (e){}
+      fr.dataset.done = '1';
+      setTimeout(function(){
+        try { fr.contentDocument.getElementById('pgJournal').click(); } catch (e){}   /* 다시 매매기록으로 */
+        setTimeout(function(){
+          measure(fr, id === 'f390' ? '390x844' : '1280x900');
+        }, 900);
+      }, 1200);
+    });
+    if (tries > 40) clearInterval(timer);
+    if (document.getElementById('f390').dataset.done && document.getElementById('f1280').dataset.done) clearInterval(timer);
+  }, 500);
 })();
 </script>
 </body>
