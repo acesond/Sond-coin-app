@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>검증용 하네스 — #95·#96 (임시)</title>
+<style>body{font-family:system-ui,sans-serif;background:#0b1420;color:#dbe6f5;padding:20px;font-size:14px;line-height:1.6}</style>
+</head>
+<body>
+<p id="msg">검증용 기록을 넣는 중…</p>
+<script>
+(function(){
+  var KST = function(s){ return Date.parse(s + '+09:00'); };
+  var log = [
+    { id:'v95-a', sym:'BTCUSDT', code:'BTC', side:'short', lev:5, margin:1000, entry:62000,
+      at:KST('2026-11-10T01:00:00'), status:'closed', exitReason:'tp2', exitAt:KST('2026-11-11T09:00:00'),
+      exitPrice:60770, roe:10, pnl:100, feeRate:0.001, fee:2, pnlNet:98, memo:'11월 1주 검증 기록' },
+    { id:'v95-b', sym:'ETHUSDT', code:'ETH', side:'long', lev:5, margin:800, entry:3200,
+      at:KST('2026-11-25T10:00:00'), status:'closed', exitReason:'stop', exitAt:KST('2026-11-25T18:00:00'),
+      exitPrice:3168, roe:-5, pnl:-40, feeRate:0.001, fee:1.6, pnlNet:-41.6, memo:'11월 넷째 주 손절' },
+    { id:'v95-c', sym:'BTCUSDT', code:'BTC', side:'long', lev:5, margin:500, entry:60000,
+      at:KST('2026-12-01T09:00:00'), status:'closed', exitReason:'tp1be', exitAt:KST('2026-12-02T11:00:00'),
+      exitPrice:60960, roe:8, pnl:40, feeRate:0.001, fee:1, pnlNet:39, memo:'12월 첫 주 1차 익절' },
+    { id:'v95-d', sym:'SOLUSDT', code:'SOL', side:'long', lev:5, margin:300, entry:150,
+      at:KST('2026-12-02T15:00:00'), status:'open', exitReason:null, exitAt:null,
+      exitPrice:null, roe:null, pnl:null, memo:'12월 첫 주 진행 중' },
+    { id:'v95-e', sym:'XRPUSDT', code:'XRP', side:'long', lev:5, margin:300, entry:2.1,
+      at:KST('2026-12-08T10:00:00'), status:'closed', exitReason:'manual', exitAt:KST('2026-12-08T20:00:00'),
+      exitPrice:2.1, roe:0, pnl:0, feeRate:0.001, fee:0.6, pnlNet:-0.6, memo:'12월 둘째 주 본전' },
+    { id:'v95-f', sym:'BNBUSDT', code:'BNB', side:'short', lev:5, margin:600, entry:600,
+      at:KST('2026-12-09T08:00:00'), status:'closed', exitReason:'tp2', exitAt:KST('2026-12-10T12:00:00'),
+      exitPrice:576, roe:20, pnl:120, feeRate:0.001, fee:1.2, pnlNet:118.8, memo:'12월 둘째 주 2차 익절' }
+  ];
+  try {
+    localStorage.setItem('maeyo.tradeLog.v1', JSON.stringify(log));
+    localStorage.setItem('maeyo.assetState.v1', JSON.stringify({
+      initial: 730,
+      withdrawals: [{ id:'wdv1', at: KST('2026-12-01T12:00:00'), usd: 300, memo:'원금 회수(검증)' }],
+      corr: []
+    }));
+    localStorage.setItem('maeyo.journal.period.v1', JSON.stringify('month'));
+    localStorage.setItem('maeyo.journal.pick.v1', JSON.stringify({ month:'2026-12', week:'2026-12-07' }));
+    if (window.SOND_LOCK_HASH){ localStorage.setItem('sond_coin_auth_v1', String(window.SOND_LOCK_HASH).toLowerCase()); }
+    document.getElementById('msg').textContent = '검증용 기록 6건·출금 1건을 넣었습니다. 앱으로 이동합니다…';
+  } catch (e) {
+    document.getElementById('msg').textContent = '저장 실패: ' + e;
+    return;
+  }
+  location.replace('./index.html');
+})();
+</script>
+</body>
+</html>
