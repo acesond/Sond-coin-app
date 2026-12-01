@@ -181,7 +181,7 @@ globalThis.__run = function(){
     renderJournalStats(decCards);
     const st = __els['#jStats'].innerHTML;
     ok('9-1 기간 머리글 2026년 12월', st.indexOf('📅 2026년 12월') >= 0, '');
-    ok('9-2 수익률 분모 790.00 · 출금 제외', st.indexOf('수익률 분모 790.00 U') >= 0 && st.indexOf('출금 제외') >= 0, '');
+    ok('9-2 머리글에 월 시작 금액 790.00 · 출금 제외', st.indexOf('월 시작 금액 790.00 U') >= 0 && st.indexOf('출금 제외') >= 0 && st.indexOf('수익률 분모') < 0, '');
     ok('9-3 수익(순손익) +40.0', st.indexOf('수익(순손익)') >= 0 && st.indexOf('+40.0') >= 0, '');
     ok('9-4 수익률 +5.1%', st.indexOf('+5.1%') >= 0, '');
     ok('9-5 승률 100.0% · 1승 0패', st.indexOf('100.0%') >= 0 && st.indexOf('1승 0패') >= 0, '');

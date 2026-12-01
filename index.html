@@ -610,6 +610,17 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .jstat-h b{font-size:11px; font-weight:800; color:#e6eefb; letter-spacing:-.2px; display:inline}
 .jstat-h span{font-size:8.5px; font-weight:700; color:#9fb6d8}
 .jstat-h em{margin-left:auto; font-style:normal; font-size:8.5px; font-weight:700; color:var(--dim2); font-variant-numeric:tabular-nums}
+/* 접기/펴기 — 기간 보기 3구역(달력 선택기·요약 카드·기록 묶음) 2026-12-02 · 이슈 #97
+   · 헤더 오른쪽 32px 터치 영역, 접으면 본문(.jbody)만 숨고 헤더 요약은 남습니다 */
+.jclp{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:3px; min-height:32px; min-width:32px; padding:0 7px; border:1px solid var(--line2); background:#0c1522; color:#cfe0ff; font-family:inherit; font-size:9.5px; font-weight:800; letter-spacing:-.1px; border-radius:8px; cursor:pointer; white-space:nowrap; -webkit-tap-highlight-color:transparent}
+.jclp:active{background:rgba(91,140,255,.18)}
+.jclp[aria-expanded="false"]{color:#9fb6d8; border-color:rgba(147,162,182,.26); background:#0a111c}
+.jstat-h .jclp,.jgrp-t .jclp,.jpk-nav .jclp{align-self:center; margin-left:auto}
+.jbody{display:contents}
+.jbody[hidden]{display:none!important}
+.jmon-b{font-size:7.5px; font-weight:700; color:var(--dim2); font-variant-numeric:tabular-nums; line-height:1.2; white-space:nowrap}
+.jmon.empty .jmon-b{color:#4e5d72}
+.jchip.b{color:#9fb6d8}
 .jcard{border:1px solid var(--line); background:var(--card); border-radius:14px; padding:10px 11px 11px; margin-bottom:9px; position:relative; overflow:hidden}
 .jcard::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--down)}
 .jcard.long::before{background:var(--up)}
@@ -10915,7 +10926,7 @@ function renderJournalStats(cardsArg){
   const inPeriod = period === 'month' || period === 'week';
   const key = period === 'month' ? jFilter.month : period === 'week' ? safeWeekKey(jFilter.week) : '';
   const a = periodAgg(cards);
-  /* 수익률 분모 — 기간 모드는 그 기간 시작 자산, 전체는 초기 시드. 출금은 들어가지 않습니다(#96) */
+  /* 수익률 기준 자산 — 기간 모드는 그 기간 시작 자산, 전체는 초기 시드. 출금은 들어가지 않습니다(#96) */
   const sum = periodSummary(cards, period, key);
   const ret = sum.rate;
   const base = sum.base;
@@ -10925,16 +10936,26 @@ function renderJournalStats(cardsArg){
   const retCls = !isNum(ret) ? '' : ret > 0 ? 'up' : ret < 0 ? 'down' : '';
   const filtered = jFilter.result !== 'all' || jFilter.sym !== 'ALL';
   const cell = (lab, val, sub, cls, extra) => '<div class="jstat"><label>' + lab + '</label><b class="' + (cls || '') + (extra ? ' ' + extra : '') + '">' + val + '</b><small>' + sub + '</small></div>';
-  const head = !inPeriod ? '' : (function(){
+  const head = (function(){
+    /* 접으면 본문(수치 칸)만 숨고, 머리글의 기간·시작 금액·수익·수익률은 남깁니다(#97) */
+    loadJournalOpen();
+    const open = jOpenOf('stats');
+    const chips = open ? '' : statSumChips(a, ret);
+    if (!inPeriod){
+      return '<div class="jstat-h"><b>📊 매매 요약</b><span>이 기기 기록</span>' + chips +
+        jClpBtn('stats', '', open, '매매 요약') + '</div>';
+    }
     const label = period === 'month'
       ? monthKeyText(key)
       : (function(){ const wb = weekBucket(tsOfWeekKey(key)); return wb.label + ' ' + wb.sub; })();
     return '<div class="jstat-h">' +
       '<b>📅 ' + escHtml(label) + '</b>' +
       '<span>' + (period === 'month' ? '달력 기준 그 달' : '월~일 주 기준') + '</span>' +
-      '<em>수익률 분모 ' + (isNum(base) ? base.toFixed(2) + ' U' : '—') + ' · 출금 제외</em></div>';
+      '<em>' + (period === 'month' ? '월 시작 금액 ' : '주 시작 금액 ') + (isNum(base) ? base.toFixed(2) + ' U' : '—') + ' · 출금 제외</em>' +
+      chips + jClpBtn('stats', '', open, '매매 요약') + '</div>';
   })();
-  el.innerHTML = head +
+  const openNow = jOpenOf('stats');
+  el.innerHTML = head + '<div class="jbody"' + (openNow ? '' : ' hidden') + '>' +
     cell(inPeriod ? '기간 매매' : '총 매매', a.n + '건',
       inPeriod ? (period === 'month' ? monthKeyText(key) : '선택한 주') + ' 기준'
                : (filtered ? (jFilter.result !== 'all' ? JRESULT_LABEL[jFilter.result] : '필터 적용') + ' 기준' : '이 기기 기록'), '') +
@@ -10945,7 +10966,14 @@ function renderJournalStats(cardsArg){
       a.closedN ? '수수료 차감 순손익 USDT' : '종료 기록 없음', pnlCls, 'sm') +
     cell('수익률', isNum(ret) ? pctShort(ret) : '—',
       isNum(base) ? (inPeriod ? '기간 시작 자산 ' : '초기 시드 ') + base.toFixed(2) + ' 기준' : '기준 자산 없음', retCls) +
-    cell('평균 ROE', isNum(avg) ? roeTxt(avg) : '—', isNum(avg) ? a.closedN + '건 기준' : '종료 기록 없음', avgCls);
+    cell('평균 ROE', isNum(avg) ? roeTxt(avg) : '—', isNum(avg) ? a.closedN + '건 기준' : '종료 기록 없음', avgCls) + '</div>';
+}
+/* 접었을 때 머리글에 남는 요약 칩 — 수익·수익률(#97) */
+function statSumChips(a, ret){
+  if (!a || !a.closedN) return '';
+  const cls = a.pnl > 0 ? 'up' : a.pnl < 0 ? 'down' : 'flat';
+  return '<span class="jchip p ' + cls + '">수익 ' + pnlShort(a.pnl) + ' U</span>' +
+         '<span class="jchip p ' + cls + '">수익률 ' + (isNum(ret) ? pctShort(ret) : '—') + '</span>';
 }
 
 /* ---------- 기간 선택기 — 달력 월·주 ---------- */
@@ -10954,8 +10982,9 @@ function renderPeriodPick(){
   if (!el) return;
   const period = jFilter.period;
   if (period !== 'month' && period !== 'week'){ el.hidden = true; el.innerHTML = ''; return; }
+  loadJournalOpen();
   el.hidden = false;
-  el.innerHTML = period === 'month' ? monthPickHtml() : weekPickHtml();
+  el.innerHTML = period === 'month' ? monthPickHtml(jOpenOf('pick')) : weekPickHtml(jOpenOf('pick'));
 }
 function periodPickRateHtml(period, key){
   const sum = periodSummary(tradeLog.filter(e => periodKeyOf(e.at, period) === key), period, key);
@@ -10964,7 +10993,10 @@ function periodPickRateHtml(period, key){
   return '<span class="jpk-p ' + cls + '">' + pnlShort(sum.agg.pnl) + '</span>' +
          '<span class="jpk-s ' + cls + '">' + pctShort(sum.rate) + '</span>';
 }
-function monthPickHtml(){
+/* 좁은 칸에 쓰는 금액 표기 — 시작 금액(예 914.63) */
+function jAssetShort(v){ return isNum(v) ? v.toFixed(2) : '—'; }
+/* 달력 월 그리드 — 칸마다 ①달 이름 ②그 달 순손익(또는 —/진행) ③수익률 ④그 달 시작 자산(#97) */
+function monthPickHtml(open){
   const key = jFilter.month;
   const p = ymParts(key) || ymParts(monthBucket(Date.now()).key);
   const map = groupByPeriod('month');
@@ -10978,6 +11010,7 @@ function monthPickHtml(){
       '<b>' + JPICK_MONTHS[i] + '</b>' +
       '<span class="jmon-v">' + (has ? pnlShort(pnl) : list.length ? '진행' : '—') + '</span>' +
       '<span class="jmon-r">' + (has ? pctShort(periodSummary(list, 'month', mk).rate) : '') + '</span>' +
+      '<span class="jmon-b">시작 ' + jAssetShort(periodStartAsset('month', mk)) + '</span>' +
     '</button>';
   }).join('');
   return '<div class="jpk-nav">' +
@@ -10985,10 +11018,11 @@ function monthPickHtml(){
       '<span class="jpk-lab">' + p.y + '년 <i>달력 월 선택</i></span>' +
       '<button class="jpk-btn" data-jnav="year+1" type="button" aria-label="다음 해">›</button>' +
       '<button class="jpk-now" data-jnow="month" type="button">이번 달</button>' +
+      jClpBtn('pick', '', open !== false, '달력 선택') +
     '</div>' +
-    '<div class="jpk-grid">' + cells + '</div>';
+    '<div class="jbody"' + (open === false ? ' hidden' : '') + '><div class="jpk-grid">' + cells + '</div></div>';
 }
-function weekPickHtml(){
+function weekPickHtml(open){
   const key = safeWeekKey(jFilter.week);
   const wb = weekBucket(tsOfWeekKey(key));
   const calMonth = String(key).slice(0, 7);
@@ -11016,8 +11050,9 @@ function weekPickHtml(){
       '<span class="jpk-lab">' + escHtml(wb.label) + ' <i>' + wb.sub + '</i></span>' +
       '<button class="jpk-btn" data-jnav="week+1" type="button" aria-label="다음 주">›</button>' +
       '<button class="jpk-now" data-jnow="week" type="button">이번 주</button>' +
+      jClpBtn('pick', '', open !== false, '주 달력') +
     '</div>' +
-    head + '<div class="jwk-list">' + rows + '</div>';
+    '<div class="jbody"' + (open === false ? ' hidden' : '') + '>' + head + '<div class="jwk-list">' + rows + '</div></div>';
 }
 /* 선택기 이동·오늘로 — 달(해)·주 단위 */
 function pickNav(cmd){
@@ -11302,8 +11337,10 @@ function jGroupHead(g){
   const avgCls = !isNum(avg) ? 'flat' : avg > 0 ? 'up' : avg < 0 ? 'down' : 'flat';
   const pnl = isNum(g.pnl) ? g.pnl : NaN;
   const pnlCls = !g.closedN ? 'flat' : pnl > 0 ? 'up' : pnl < 0 ? 'down' : 'flat';
+  const open = jOpenOf('g', g.key);
   return '<div class="jgrp-h">' +
-    '<div class="jgrp-t">' + escHtml(g.label) + (g.sub ? '<span>' + escHtml(g.sub) + '</span>' : '') + '</div>' +
+    '<div class="jgrp-t">' + escHtml(g.label) + (g.sub ? '<span>' + escHtml(g.sub) + '</span>' : '') +
+      jClpBtn('g', g.key, open, g.label + ' 기록') + '</div>' +
     '<div class="jgrp-sum">' +
       '<span class="jchip">' + g.n + '건</span>' +
       (g.open ? '<span class="jchip o">진행 중 ' + g.open + '</span>' : '') +
@@ -11313,8 +11350,72 @@ function jGroupHead(g){
       '<span class="jchip r">승률 ' + (isNum(g.rate) ? g.rate.toFixed(1) + '%' : '—') + '</span>' +
       '<span class="jchip p ' + pnlCls + '">수익 ' + (g.closedN ? pnlShort(pnl) + ' U' : '—') + '</span>' +
       '<span class="jchip p ' + pnlCls + '">수익률 ' + (g.closedN ? pctShort(g.ret) : '—') + '</span>' +
+      '<span class="jchip b">시작 ' + jAssetShort(g.base) + ' U</span>' +
       '<span class="jchip a ' + avgCls + '">평균 ROE ' + (isNum(avg) ? roeTxt(avg) : '—') + '</span>' +
     '</div></div>';
+}
+/* 기간 묶음 하나 — 머리글은 항상 남기고, 접으면 기록 카드만 숨깁니다(#97) */
+function jGroupHtml(g){
+  const open = jOpenOf('g', g.key);
+  return '<section class="jgrp" aria-label="' + escHtml(g.label + ' ' + g.sub) + '">' + jGroupHead(g) +
+    '<div class="jbody"' + (open ? '' : ' hidden') + '>' + g.items.map(jCard).join('') + '</div></section>';
+}
+/* ---------- 기간 보기 접기/펴기 — 이 기기 UI 상태만 (#97) ----------
+   · localStorage 'maeyo.journal.open.v1' 에 «접은 구역만» false 로 저장합니다(기본 펼침).
+     재방문·기간 탭 전환·필터 변경·renderJournal 재호출에도 그대로 유지됩니다.
+   · 기기별 화면 상태이므로 시트(_JournalJSON)로는 올리지 않습니다 — 매매기록 저장·동기화 경로는 그대로입니다.
+   · 잠금(#86) 전에는 이 키를 읽지도 쓰지도 않습니다. 잠금 상태로 부팅하면 기본값(펼침)으로 그리고,
+     해제 뒤 첫 렌더에서 저장값을 한 번만 읽어 복원합니다. */
+const JOPEN_KEY = 'maeyo.journal.open.v1';
+const jOpen = { pick:true, stats:true, groups:{} };
+let jOpenLoaded = false;
+function jOpenUnlocked(){
+  try { return (typeof lockSaved === 'function') && lockSaved() === true; } catch (e) { return false; }
+}
+function loadJournalOpen(){
+  if (jOpenLoaded || !jOpenUnlocked()) return false;
+  jOpenLoaded = true;
+  jOpen.pick = true; jOpen.stats = true; jOpen.groups = {};
+  let v = null;
+  try { v = store(JOPEN_KEY); } catch (e) { v = null; }
+  if (v && typeof v === 'object'){
+    if (v.pick === false) jOpen.pick = false;
+    if (v.stats === false) jOpen.stats = false;
+    const g = (v.groups && typeof v.groups === 'object') ? v.groups : {};
+    Object.keys(g).forEach(k => { if (g[k] === false) jOpen.groups[String(k)] = false; });
+  }
+  return true;
+}
+function saveJournalOpen(){
+  if (!jOpenUnlocked()) return;                 /* 잠금 전에는 쓰지 않음 */
+  try { store(JOPEN_KEY, { pick: jOpen.pick, stats: jOpen.stats, groups: jOpen.groups }); } catch (e) {}
+}
+function jOpenOf(part, key){
+  if (part === 'pick') return jOpen.pick !== false;
+  if (part === 'stats') return jOpen.stats !== false;
+  return jOpen.groups[String(key)] !== false;
+}
+function jOpenSet(part, key, open){
+  if (part === 'pick') jOpen.pick = !!open;
+  else if (part === 'stats') jOpen.stats = !!open;
+  else if (open) delete jOpen.groups[String(key)];
+  else jOpen.groups[String(key)] = false;
+  saveJournalOpen();
+}
+/* 구역 헤더 오른쪽 버튼 — data-jclp="pick|stats|g:<기간 키>" */
+function jClpBtn(part, key, open, label){
+  const id = part === 'g' ? 'g:' + String(key) : part;
+  const what = String(label || '구역');
+  return '<button class="jclp" type="button" data-jclp="' + escHtml(id) + '" aria-expanded="' + (open ? 'true' : 'false') + '"' +
+    ' aria-label="' + escHtml(what + (open ? ' 접기' : ' 펴기')) + '">' + (open ? '▾ 접기' : '▸ 펴기') + '</button>';
+}
+/* 버튼 하나로 상태를 뒤집고 다시 그립니다 */
+function toggleJournalOpen(id){
+  const s = String(id || '');
+  if (s === 'pick' || s === 'stats') jOpenSet(s, '', !jOpenOf(s));
+  else if (s.indexOf('g:') === 0){ const k = s.slice(2); if (k) jOpenSet('g', k, !jOpenOf('g', k)); else return; }
+  else return;
+  renderJournal();
 }
 function journalCards(){
   const list = tradeLog.filter(e => {
@@ -11795,6 +11896,7 @@ function renderJournal(){
   const ae = document.activeElement;
   if (ae && ae.classList && ae.classList.contains('j-memo-inp')) return;  /* 메모 입력 중에는 다시 그리지 않음 */
   if (ae && ae.tagName === 'INPUT' && ae.closest && ae.closest('#jAsset')) return;   /* 자산현황 입력 중에만 다시 그리지 않음 */
+  loadJournalOpen();          /* 접힘 상태 복원 — 잠금 해제 전에는 읽지 않음(#97) */
   renderAssetCard();
   const cards = periodCards(journalCards());
   renderJournalStats(cards);
@@ -11810,9 +11912,7 @@ function renderJournal(){
   } else if (jFilter.period === 'all'){
     list.innerHTML = cards.map(jCard).join('');
   } else {
-    list.innerHTML = periodGroups(cards).map(g =>
-      '<section class="jgrp" aria-label="' + escHtml(g.label + ' ' + g.sub) + '">' + jGroupHead(g) + g.items.map(jCard).join('') + '</section>'
-    ).join('');
+    list.innerHTML = periodGroups(cards).map(jGroupHtml).join('');
   }
   autoLossReview();
   updateJournalBadges();
@@ -11874,8 +11974,9 @@ function bindJournal(){
   if (!page || page.dataset.bound === '1') return;
   page.dataset.bound = '1';
   page.addEventListener('click', ev => {
-    const t = ev.target.closest('[data-jperiod],[data-jresult],[data-jsym],[data-jexit],[data-jchart],[data-jdel],[data-jmemo],[data-jmemosave],[data-jmemocancel],[data-jmargin],[data-jmarginsave],[data-jfee],[data-jfeesave],[data-jat],[data-jatsave],[data-jatcancel],[data-jrev],[data-jmonth],[data-jweek],[data-jnav],[data-jnow],[data-wdel],[data-adel],[data-ofill],[data-ocancel]');
+    const t = ev.target.closest('[data-jperiod],[data-jresult],[data-jsym],[data-jexit],[data-jchart],[data-jdel],[data-jmemo],[data-jmemosave],[data-jmemocancel],[data-jmargin],[data-jmarginsave],[data-jfee],[data-jfeesave],[data-jat],[data-jatsave],[data-jatcancel],[data-jrev],[data-jmonth],[data-jweek],[data-jnav],[data-jnow],[data-jclp],[data-wdel],[data-adel],[data-ofill],[data-ocancel]');
     if (!t) return;
+    if (t.hasAttribute('data-jclp')){ toggleJournalOpen(t.dataset.jclp); return; }
     if (t.hasAttribute('data-ofill')){ fillOrder(t.dataset.ofill); return; }
     if (t.hasAttribute('data-ocancel')){ cancelOrder(t.dataset.ocancel); return; }
     if (t.hasAttribute('data-jperiod')){ jFilter.period = t.dataset.jperiod; store(JPERIOD_KEY, jFilter.period); renderJournal(); return; }
