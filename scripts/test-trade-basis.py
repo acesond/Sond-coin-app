@@ -26,7 +26,7 @@ def block(start, end, label):
 SNAP_MOD = block('/* ------------------------- 진입 근거 4종 스냅샷', '/* 진입 시점 근거 스냅샷 */', '4종 스냅샷')
 ENTRY_MOD = block('/* 진입 시점 근거 스냅샷 */', '/* 바텀 시트 */', 'entrySnapshot')
 RENDER_MOD = block('/* 매매근거 — 진입 시점에 저장한 근거를 네 가지로', 'function rplBindSheet(){', '차트보기 진입근거')
-CALC_MOD = block('function calcPlan(p){', '/* 가설 카드 미니 차트', 'calcPlan')
+CALC_MOD = block('function splitExitCalc(p, base){', '/* 가설 카드 미니 차트', 'calcPlan + 분할 익절')
 OPEN_MOD = block('function doOpenPosition(plan, memo, snap, margin, atArg){', '/* 청산 — 사유별 실현 ROE */', 'doOpenPosition')
 
 # 계약(구조) 확인 — 저장되는 자리와 표시되는 자리가 실제로 이어져 있는지

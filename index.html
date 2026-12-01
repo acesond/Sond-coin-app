@@ -670,6 +670,29 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .fee-out b{font-size:11px; font-weight:800; color:#dbe6f5}
 .fee-out b.down{color:var(--down)} .fee-out b.up{color:var(--up)}
 .fee-out .fee-net{margin-left:auto}
+/* ---------- 분할 익절 순손익 (1차 50% + 2차 잔여 50%) — 이슈 #90 ---------- */
+.sp-box{margin:10px 0 0; border:1px solid rgba(34,197,94,.26); border-radius:12px; background:linear-gradient(180deg,rgba(34,197,94,.06),#0b1320 62%); padding:8px 10px 9px}
+.sp-head{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.sp-head .sp-lab{font-size:10px; color:#cfe8d8; font-weight:800; letter-spacing:-.1px; line-height:1.25; min-width:0}
+.sp-head .sp-lab span{display:block; font-size:8.5px; color:#6f8a7d; font-weight:700; margin-top:1px}
+.sp-badge{margin-left:auto; flex:none; font-size:10px; font-weight:800; font-variant-numeric:tabular-nums; color:#8ea3c0; border:1px solid rgba(147,162,182,.28); border-radius:7px; padding:1px 6px; line-height:1.6; white-space:nowrap}
+.sp-badge.up{color:#8ff0b4; border-color:rgba(34,197,94,.42); background:rgba(34,197,94,.12)}
+.sp-badge.warn{color:#ffd79a; border-color:rgba(229,180,90,.38); background:rgba(229,180,90,.10)}
+.sp-badge.down{color:#ffb3c0; border-color:rgba(244,63,94,.36); background:rgba(244,63,94,.10)}
+.sp-out{margin-top:5px}
+.sp-msg{font-size:9.5px; color:var(--dim2); line-height:1.5; word-break:keep-all}
+.sp-msg b{color:#dbe6f5; font-weight:800}
+.sp-row{display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 8px; padding:4px 0; border-top:1px dashed rgba(147,162,182,.16); font-size:9.5px; font-variant-numeric:tabular-nums}
+.sp-row:first-child{border-top:0; padding-top:1px}
+.sp-row.sum{border-top:1px solid rgba(34,197,94,.3); margin-top:1px; padding-top:5px}
+.sp-k{flex:1 1 auto; min-width:0; color:#c3d3e6; font-weight:700; line-height:1.4; word-break:keep-all}
+.sp-k small{display:block; font-size:8.5px; color:#7f93af; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.sp-v{flex:0 0 auto; margin-left:auto; text-align:right; font-weight:800; color:#dbe6f5; white-space:nowrap; letter-spacing:-.2px}
+.sp-v.up{color:var(--up)} .sp-v.down{color:var(--down)} .sp-v.mut{color:var(--dim)} .sp-v.warn{color:var(--warn)}
+.sp-v em{font-style:normal; font-size:9px; font-weight:800; color:#8fa6c6; margin-left:4px}
+.sp-v em.up{color:#8ff0b4} .sp-v em.down{color:#ffb3c0} .sp-v em.mut{color:var(--dim2)}
+.sp-warn{margin-top:6px; font-size:9px; line-height:1.5; color:#ffd79a; word-break:keep-all}
+.sp-note{margin-top:6px; font-size:8.5px; color:#5f7290; line-height:1.5; word-break:keep-all}
 /* ---------- 증거금 비중(%) 슬라이더 — 바이낸스 선물 스타일 ---------- */
 .mg-box{margin:8px 0 9px; border:1px solid var(--line); border-radius:12px; background:#0b1320; padding:9px 12px 6px}
 .mg-head{display:flex; align-items:baseline; gap:6px; margin-bottom:1px}
@@ -1666,6 +1689,13 @@ html.locked .lock{display:flex}
         <span class="sub" id="statusSub"></span>
       </div>
       <ul class="warns" id="warnList"></ul>
+      <div class="sp-box" id="spBox">
+        <div class="sp-head">
+          <span class="sp-lab">분할 익절 순손익<span>1차 50% 익절 + 2차 나머지 50% 전량 익절</span></span>
+          <span class="sp-badge" id="spBadge">—</span>
+        </div>
+        <div class="sp-out" id="spOut">증거금을 넣으면 1차 50% · 2차 50% 분할 익절 순손익을 계산합니다.</div>
+      </div>
       <div class="wd-box" id="wdBox">
         <button class="wd-head" id="wdToggle" type="button" aria-expanded="false" aria-controls="wdBody">
           <span>➕ 물타기 (추가 진입)</span>
@@ -5293,6 +5323,55 @@ function roundTripFee(e, rate){
   if (!isNum(m) || m <= 0 || !isNum(r)) return NaN;
   return Math.round(m * lev * r * 100) / 100;
 }
+/* ---------- 분할 익절 — 1차 50% 익절 + 2차 잔여 50% 전량 익절 (이슈 #90) ----------
+   요청(2026-12-01): 1차 목표가에서 포지션 절반을 익절하고, 2차 목표가에서 남은 절반을
+   전량 익절했을 때의 순손익(금액·수익률)과 합산 실효 손익비를 계산합니다.
+   · 포지션 규모 = 증거금 × 레버리지, 절반 = 규모 ÷ 2
+   · 수수료는 tranche 마다 왕복율(진입 ½ + 청산 ½)을 그대로 붙임 — 절반 × 왕복율 × 2 = 규모 × 왕복율이라
+     1차·2차를 모두 익절하면 기존 전량 왕복 수수료(fee)와 정확히 같습니다.
+   · ROE(%) = 순손익 ÷ 증거금 × 100 (계산기의 다른 수익률과 같은 기준)
+   · 실효 손익비 = 분할 합산 순익 ÷ 손절 시 순손실(손실 + 왕복 수수료)
+   · 증거금 없음·목표 미입력은 reason 으로, 목표가가 진입가 반대쪽이면 badDir 로 방어합니다. */
+function splitExitCalc(p, base){
+  const b = base || {};
+  const side = p.side === 'long' ? 'long' : 'short';
+  const entry = p.entry, t1 = p.t1, t2 = p.t2, margin = p.margin;
+  const lev = isNum(p.lev) && p.lev > 0 ? p.lev : NaN;
+  const size = isNum(b.size) ? b.size : (isNum(margin) && margin > 0 && isNum(lev) ? margin * lev : 0);
+  const rate = isNum(b.feeRate) ? b.feeRate : feeRateOfMode(p.feeMode);
+  const out = { ok:false, side:side, size:size, halfSize:isNum(size) && size > 0 ? size / 2 : NaN,
+                gross1:NaN, gross2:NaN, net1:NaN, net2:NaN, sumNet:NaN,
+                roe1:NaN, roe2:NaN, sumRoe:NaN, effRR:NaN, lossNet:NaN, feeHalf:NaN,
+                badDir:false, reason:'' };
+  if (!(isNum(size) && size > 0)){ out.reason = 'margin'; return out; }
+  if (!(isNum(entry) && entry > 0) || !(isNum(t1) && t1 > 0) || !(isNum(t2) && t2 > 0)){
+    out.reason = 'target'; return out;
+  }
+  const r2 = v => Math.round(v * 100) / 100;
+  const half = size / 2;
+  const move1 = (side === 'short' ? entry - t1 : t1 - entry) / entry;
+  const move2 = (side === 'short' ? entry - t2 : t2 - entry) / entry;
+  out.badDir = !(move1 > 0) || !(move2 > 0);
+  out.feeHalf = r2(half * rate);              /* 절반 tranche 의 진입+청산 왕복 수수료 */
+  out.gross1 = r2(half * move1);
+  out.gross2 = r2(half * move2);
+  out.net1 = r2(out.gross1 - out.feeHalf);
+  out.net2 = r2(out.gross2 - out.feeHalf);
+  out.sumNet = r2(out.net1 + out.net2);       /* 화면에서 1차 + 2차가 그대로 더해지도록 */
+  if (isNum(margin) && margin > 0){
+    out.roe1 = r2(out.net1 / margin * 100);
+    out.roe2 = r2(out.net2 / margin * 100);
+    out.sumRoe = r2(out.sumNet / margin * 100);
+  }
+  /* 손절 시 순손실 — 전량 청산기준 손실 + 전량 왕복 수수료 (손절 방향이 틀리면 계산하지 않음) */
+  if (b.okRisk !== false){
+    if (isNum(b.lossNet)) out.lossNet = Math.abs(b.lossNet);
+    else if (isNum(b.risk) && b.risk > 0) out.lossNet = r2(r2(size * b.risk / entry) + r2(size * rate));
+  }
+  if (isNum(out.lossNet) && out.lossNet > 0) out.effRR = r2(out.sumNet / out.lossNet);
+  out.ok = isNum(out.sumNet);
+  return out;
+}
 function calcPlan(p){
   const risk = p.side === 'short' ? p.stop - p.entry : p.entry - p.stop;
   const rew1 = p.side === 'short' ? p.entry - p.t1 : p.t1 - p.entry;
@@ -5312,6 +5391,8 @@ function calcPlan(p){
   const lossNet = size ? -(loss + fee) : NaN;
   const profit1Net = size ? profit1 - fee : NaN;
   const profit2Net = size ? profit2 - fee : NaN;
+  /* 분할 익절 — 1차 50% + 2차 잔여 50% 합산 순손익·실효 손익비 (이슈 #90) */
+  const split = splitExitCalc(p, { size:size, feeRate:feeRate, risk:risk, lossNet:lossNet, okRisk:okRisk });
   const best = Math.max(isNum(r1) ? r1 : -9, isNum(r2) ? r2 : -9);
   let status = { cls:'bad', big:'진입 금지', sub:'손익비가 1:1도 안 된다 — 매억남 기준 진입 없음' };
   if (!okRisk) status = { cls:'bad', big:'값 확인', sub:'손절가가 ' + (p.side === 'short' ? '진입가 위' : '진입가 아래') + '에 있어야 한다' };
@@ -5323,7 +5404,7 @@ function calcPlan(p){
   if (p.lev > 10) warns.push('레버리지 ' + p.lev + '배 — 10배 초과는 손절 폭이 아주 짧은 특별한 자리만. 5~10배 기본.');
   if (okRisk && riskPct > 3.5) warns.push('손절 폭 ' + riskPct.toFixed(2) + '% — 라인이 먼 자리는 비중을 줄이거나 건너뜁니다.');
   const t3 = okRisk ? (p.side === 'short' ? p.entry - risk * 3 : p.entry + risk * 3) : NaN;
-  return { risk, rew1, rew2, riskPct, r1, r2, liq, loss, profit1, profit2, fee, feeRate, lossNet, profit1Net, profit2Net, size, status, warns, t3, okRisk, best };
+  return { risk, rew1, rew2, riskPct, r1, r2, liq, loss, profit1, profit2, fee, feeRate, lossNet, profit1Net, profit2Net, size, status, warns, t3, okRisk, best, split };
 }
 /* 가설 카드 미니 차트 — 최근 1H 봉 흐름 + 점선 예상 경로 */
 function miniChartSVG(slot){
@@ -6228,6 +6309,56 @@ function renderFeeBox(c){
     '<span class="fee-i fee-net">순손익 <b class="down">' + (isNum(c.lossNet) ? c.lossNet.toFixed(2) : '—') + '</b> / ' +
       '<b class="up">' + (isNum(c.profit1Net) ? '+' + c.profit1Net.toFixed(2) : '—') + '</b> USDT</span>';
 }
+/* ---------- 분할 익절 박스 — 1차 50% + 2차 잔여 50% (이슈 #90) ----------
+   같은 계산기 입력값(진입·손절·1차·2차·증거금·레버리지·수수료 방식)으로 다시 그립니다.
+   증거금·목표 미입력과 목표 방향 오류는 숫자 대신 짧은 안내로 방어합니다. */
+function spUsd(v){
+  if (!isNum(v)) return '—';
+  return (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(2);
+}
+function spRoe(v){ return isNum(v) ? 'ROE ' + (v > 0 ? '+' : '') + v.toFixed(2) + '%' : 'ROE —'; }
+function renderSplitBox(c, p){
+  const el = $('#spOut');
+  if (!el) return;
+  const badge = $('#spBadge');
+  const s = c && c.split ? c.split : null;
+  const feeTxt = FEE_MODE_LABEL[feeModeOf(state.feeMode)] + ' 왕복';
+  const setBadge = (txt, cls) => {
+    if (!badge) return;
+    badge.textContent = txt;
+    badge.className = 'sp-badge' + (cls ? ' ' + cls : '');
+  };
+  if (!s || s.reason === 'margin'){
+    el.innerHTML = '<div class="sp-msg">증거금을 넣으면 <b>1차 50% · 2차 50%</b> 분할 익절 순손익을 계산합니다. 수수료 <b>' + feeTxt + '</b> 반영.</div>';
+    setBadge('—', '');
+    return;
+  }
+  if (s.reason === 'target'){
+    el.innerHTML = '<div class="sp-msg">진입가 · 1차 목표 · 2차 목표를 모두 넣으면 분할 익절 순손익을 계산합니다. 수수료 <b>' + feeTxt + '</b> 반영.</div>';
+    setBadge('—', '');
+    return;
+  }
+  const cls = v => !isNum(v) || v === 0 ? 'mut' : v > 0 ? 'up' : 'down';
+  const row = (k, sub, v, roe, extra) =>
+    '<div class="sp-row' + (extra ? ' ' + extra : '') + '"><span class="sp-k">' + k +
+      (sub ? '<small>' + sub + '</small>' : '') + '</span>' +
+      '<span class="sp-v ' + cls(v) + '">' + spUsd(v) +
+      ' <em class="' + cls(roe) + '">' + spRoe(roe) + '</em></span></div>';
+  let h = '';
+  h += row('1차 50% 익절', '목표 ' + fmtPx(p.t1) + ' · 절반 청산', s.net1, s.roe1, '');
+  h += row('2차 나머지 50% 익절', '목표 ' + fmtPx(p.t2) + ' · 전량 청산', s.net2, s.roe2, '');
+  h += row('분할 익절 합산', '1차 50% + 2차 50%', s.sumNet, s.sumRoe, 'sum');
+  const rrCls = !isNum(s.effRR) ? 'mut' : s.effRR >= 3 ? 'up' : s.effRR >= 1 ? 'warn' : 'down';
+  h += '<div class="sp-row"><span class="sp-k">실효 손익비<small>합산 순익 ÷ 손절 순손실 ' +
+        (isNum(s.lossNet) ? '-' + s.lossNet.toFixed(2) : '—') + ' USDT</small></span>' +
+        '<span class="sp-v ' + rrCls + '">' +
+        (isNum(s.effRR) ? s.effRR.toFixed(2) + ' : 1' : '—') + '</span></div>';
+  if (s.badDir) h += '<div class="sp-warn">⚠ 목표가가 진입가 ' + (s.side === 'short' ? '위' : '아래') +
+    '쪽입니다 — 롱은 목표가 진입가 위, 숏은 아래여야 합니다.</div>';
+  h += '<div class="sp-note">' + feeTxt + ' 수수료를 절반씩 나눠 반영 · 1차에서 절반 익절하고 2차에서 남은 절반을 전량 익절하는 기준입니다.</div>';
+  el.innerHTML = h;
+  setBadge(isNum(s.effRR) ? '실효 ' + s.effRR.toFixed(2) + ':1' : '—', rrCls === 'warn' ? 'warn' : rrCls === 'up' ? 'up' : rrCls === 'down' ? 'down' : '');
+}
 function renderPlanner(force){
   let p = readPlanForm();
   const rm = riskMarginFor(p);
@@ -6251,6 +6382,7 @@ function renderPlanner(force){
     ? '-' + c.loss.toFixed(1) + ' / +' + (isNum(c.profit1) ? c.profit1.toFixed(1) : '0') + ' USDT'
     : '증거금 입력 시 계산';
   renderFeeBox(c);
+  renderSplitBox(c, p);     /* 1차 50% + 2차 50% 분할 익절 순손익 */
   const strip = $('#statusStrip');
   strip.className = 'status-strip ' + c.status.cls;
   $('#statusBig').textContent = c.status.big;
