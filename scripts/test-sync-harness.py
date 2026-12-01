@@ -5,6 +5,13 @@
 import re, sys, json, quickjs
 
 HTML = open('index.html', encoding='utf-8').read()
+
+# 증거금 되살리기 헬퍼(#99·#100) — syncApply 가 시트 사본을 합친 뒤에도 증거금이 비지 않게 씀
+H0 = HTML.find('function marginOf(e){')
+H1 = HTML.find('/* 수수료 반영 순손익', H0)
+assert H0 > 0 and H1 > H0, '증거금 헬퍼 블록을 찾지 못했습니다'
+HELPERS = HTML[H0:H1]
+
 START = '/* ========================= 구글 시트 자동 동기화'
 END = '/* 진입 시점 근거 스냅샷 */'
 i = HTML.find(START)
@@ -467,7 +474,7 @@ globalThis.__run = async function(){
 """
 
 ctx = quickjs.Context()
-ctx.eval(PRELUDE + MODULE + DRIVER)
+ctx.eval(HELPERS + PRELUDE + MODULE + DRIVER)
 ctx.eval('__run()')
 for _ in range(20000):
     if not ctx.execute_pending_job():

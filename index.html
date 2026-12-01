@@ -9317,6 +9317,50 @@ function totalCorrections(){ return (Array.isArray(assetState.corr) ? assetState
 function baseAsset(){ return Math.round((assetState.initial - totalCorrections()) * 100) / 100; }
 function marginOf(e){ return e && isNum(parseFloat(e.margin)) && parseFloat(e.margin) > 0 ? Math.round(parseFloat(e.margin) * 100) / 100 : NaN; }
 function pnlUsd(e, roe){ const m = marginOf(e); return isNum(m) && isNum(roe) ? m * roe / 100 : NaN; }
+/* ---------- 투입 증거금이 비어 있는 기록의 증거금 되살리기 (#99·#100) ----------
+   예전 버전에서 만든 진행 포지션(이관 기록)이나 시트에서 증거금 없이 내려온 사본은
+   증거금이 없어 ① 수동 청산 시트의 계산·실행 버튼이 막히고 ② 어떤 사유로 청산해도
+   실현 손익(증거금 × ROE)이 계산되지 않았습니다. 채울 근거를 이 순서로 찾습니다.
+     ① 같은 종목·방향·진입가의 다른 기록(그때 실제로 넣은 증거금 — 시간상 가장 가까운 것)
+     ② 초기 금액(예전 동작 그대로의 마지막 안전값)
+   · ②는 기기마다 같은 값(시트에서 내려오는 초기 금액)이라, 두 기기가 다른 값을 밀어내는
+     충돌이 생기지 않습니다 — 되살린 값은 사용자가 매매기록에서 실제 값으로 고칠 수 있습니다.
+   · 가짜 수수료는 붙이지 않습니다 — 수수료율이 없던 예전 기록은 지금처럼 그대로 둡니다. */
+function guessMarginFor(e){
+  if (!e) return NaN;
+  const own = marginOf(e);
+  if (isNum(own)) return own;
+  const entry = parseFloat(e.entry), side = e.side === 'short' ? 'short' : 'long';
+  if (isNum(entry) && entry > 0){
+    const same = tradeLog
+      .filter(x => x && x.id !== e.id && x.sym === e.sym && (x.side === 'short' ? 'short' : 'long') === side
+        && isNum(parseFloat(x.entry)) && Math.abs(parseFloat(x.entry) - entry) < 1e-9 && isNum(marginOf(x)))
+      .sort((a, b) => Math.abs((a.at || 0) - (e.at || 0)) - Math.abs((b.at || 0) - (e.at || 0)))[0];
+    if (same) return marginOf(same);
+  }
+  const init = parseFloat(assetState && assetState.initial);
+  return isNum(init) && init > 0 ? Math.round(init * 100) / 100 : NaN;
+}
+/* 기록 자체에 증거금을 채워 넣습니다(이미 있으면 그대로). 채운 기록은 marginAuto 로 표시해
+   매매기록 카드에 «증거금 자동» 이라고 보여 주고, 사용자가 실제 값으로 고칠 수 있게 합니다. */
+function ensureMargin(e){
+  if (!e) return NaN;
+  const own = marginOf(e);
+  if (isNum(own)) return own;
+  const g = guessMarginFor(e);
+  if (!isNum(g) || g <= 0) return NaN;
+  e.margin = Math.round(g * 100) / 100;
+  e.marginAuto = true;
+  return e.margin;
+}
+/* 증거금이 비어 있는 기록을 한 번에 되살립니다(기기마다 같은 값이 나오는 규칙만 씀) */
+function healTradeMargins(){
+  let changed = false;
+  (Array.isArray(tradeLog) ? tradeLog : []).forEach(e => {
+    if (e && !isNum(marginOf(e)) && isNum(ensureMargin(e))) changed = true;
+  });
+  return changed;
+}
 /* 수수료 반영 순손익 — 수수료율이 저장된 기록만 차감합니다.
    이번 배포 전에 만든 기록(feeRate 없음)은 기존 손익·잔액을 그대로 둡니다. */
 function feeUsdOf(e){
@@ -9445,6 +9489,7 @@ function renderAssetCard(){
   const adj = totalCorrections(), base = baseAsset();
   const cur = currentAsset(), hasOpen = tradeLog.some(e => e.status === 'open'), op = hasOpen ? openPnlUsd() : NaN;
   const tied = tiedMarginUsd(), avail = availAsset(), nOpen = openCount();
+  const autoMg = tradeLog.filter(e => e && e.marginAuto).length;
   const availTxt = isNum(avail) ? avail : cur;
   const cls = v => !isNum(v) ? '' : v > 0 ? 'up' : v < 0 ? 'down' : '';
   const ws = assetState.withdrawals.slice().sort((a, b) => b.at - a.at);
@@ -9473,6 +9518,8 @@ function renderAssetCard(){
       '<b class="num ' + retCls + '">' + retTxt + '</b>' +
       '<span class="ass-rate-s">실현 순손익 ' + usd2(real) + ' U ÷ 초기 시드 ' + (isNum(base) ? base.toFixed(2) : '—') + ' U' +
       (wd > 0 ? ' · 출금 ' + wd.toFixed(2) + ' U는 수익률에서 빠짐(잔액에서만 −)' : ' · 출금 없음') + '</span></div>' +
+    (autoMg ? '<div class="ass-auto" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#2a2114;color:#e5b45a;font-size:10.5px;line-height:1.45">' +
+      '증거금 없이 남아 있던 기록 <b>' + autoMg + '건</b>은 <b>같은 진입 기록·초기 금액</b>으로 증거금을 채워 실현 손익을 계산했습니다 — 매매기록 카드의 <b>증거금 자동</b>을 눌러 실제 값으로 고칠 수 있습니다.</div>' : '') +
     '<div class="ass-krw"><span class="ass-krw-l">원화 환산</span><b class="ass-krw-v num" id="assKrw">' + krwAmt(availTxt) + '</b>' +
       '<span class="' + fxBadgeCls() + '" id="assFxBadge">' + fxBadgeTxt() + '</span></div>' +
     '<div class="ass-krw-sub" id="assKrwSub">' + fxSubLine(real, hasOpen ? op : NaN, adj) + '</div>' +
@@ -9665,10 +9712,9 @@ function loadTradeLog(){
   if (changed){ store(LOG_KEY, tradeLog); store(POS_KEY, pos); }
   /* 가짜 테스트 기록·지운 기록은 앱을 여는 순간 이 기기에서도 정리합니다 */
   purgeTradeLog();
-  /* 투입 증거금이 비어 있는 기록은 초기 금액으로 한 번 채워 자산현황이 끊기지 않게 합니다 */
-  let mchanged = false;
-  tradeLog.forEach(e => { if (!isNum(marginOf(e))){ e.margin = assetState.initial; mchanged = true; } });
-  if (mchanged) store(LOG_KEY, tradeLog);
+  /* 투입 증거금이 비어 있는 기록은 «같은 진입 기록 → 초기 금액» 순으로 한 번 채워
+     자산현황·수동 청산·실현 손익이 증거금 없이 막히지 않게 합니다 (#99·#100) */
+  if (healTradeMargins()) store(LOG_KEY, tradeLog);
   seedTrades();
 }
 function saveTradeLog(){ store(LOG_KEY, tradeLog); updateJournalBadges(); syncSchedule(); }
@@ -10003,6 +10049,8 @@ function syncApply(data){
       tradeLog = syncMergeJournal(tradeLog, remoteKeep);
       tradeLog = tradeLog.filter(e => e && e.id && !del.has(String(e.id)) && !isPurgeTestRecord(e));
       store(LOG_KEY, tradeLog);
+      /* 시트 사본에 증거금이 비어 있다고 이 기기에서도 손익 계산이 막히지 않게 다시 채움 (#99·#100) */
+      if (healTradeMargins()) store(LOG_KEY, tradeLog);
       syncRememberSeen(remote.map(e => String(e.id)));
     }
     const pend = syncPendingAsset();
@@ -10460,7 +10508,11 @@ function ensureOpenRecord(sym){
   if (e) return e;
   const p = posOf(sym);
   if (!p) return null;
-  const id = p.logId || ('tl' + (p.at || Date.now()) + 'x' + Math.random().toString(36).slice(2, 5));
+  /* state.pos 가 이미 청산된 기록의 id를 들고 있으면 그 id를 다시 쓰지 않습니다 —
+     같은 id 로 진행 기록을 새로 만들면 매매기록에 같은 건이 두 벌로 보입니다 (#99). */
+  const id = (p.logId && !tradeLog.some(x => x.id === p.logId))
+    ? p.logId
+    : ('tl' + (p.at || Date.now()) + 'x' + Math.random().toString(36).slice(2, 5));
   e = { id: id, sym: sym, code: symOf(sym).code, side: p.side === 'long' ? 'long' : 'short',
         lev: p.lev || 5, entry: p.entry, stop: p.stop, t1: p.t1, t2: p.t2, slot: p.slot || '',
         at: p.at || Date.now(), status: 'open', memo: '', snap: null };
@@ -10468,6 +10520,7 @@ function ensureOpenRecord(sym){
   state.pos[sym] = p;
   savePos();
   tradeLog.unshift(e);
+  ensureMargin(e);                 /* 같은 진입의 지난 기록 → 초기 금액으로 증거금을 먼저 채움 */
   saveTradeLog();
   return e;
 }
@@ -10480,8 +10533,9 @@ function openExitSheet(sym){
   const q = exitQuote(e);
   const fr0 = storedFeeRate(e);
   const frX = fr0 != null ? fr0 : FEE_RATES.taker;   /* 수수료율이 없던 진행 기록은 시장가 기준으로 청산 */
-  const mgX = marginOf(e);
-  const feeX = isNum(mgX) ? roundTripFee(e, frX) : NaN;
+  /* 증거금이 비어 있어도 순손익 미리보기를 보여 줍니다 — 실제 청산 때 그 값을 기록에 저장합니다 (#99·#100) */
+  const mgX = marginOf(e) || guessMarginFor(e);
+  const feeX = isNum(mgX) ? Math.round(mgX * (e.lev || 5) * frX * 100) / 100 : NaN;
   const row = k => {
     const v = q[k], r = EXIT_REASON[k];
     const cls = !isNum(v.roe) ? 'flat' : v.roe > 0 ? 'up' : v.roe < 0 ? 'down' : 'flat';
@@ -10497,7 +10551,8 @@ function openExitSheet(sym){
     '<div class="sh-t">📕 ' + symOf(sym).code + ' ' + (e.side === 'long' ? '롱' : '숏') + ' ' + (e.lev || 5) + '배 청산 기록</div>' +
     '<div class="sh-sub">사유를 고르면 실현 ROE를 계산해 <b>종료됨</b>으로 보존합니다. <b>수동 청산</b>은 청산 가격·비중(%)을 넣는 창이 열립니다. 왕복 수수료 <b>' + FEE_MODE_LABEL[fr0 === FEE_RATES.maker ? 'maker' : 'taker'] + '</b>' +
       (isNum(feeX) ? ' <b>-' + feeX.toFixed(2) + ' USDT</b>' : '') + '를 빼낸 순손익도 함께 남깁니다.</div>' +
-    '<div class="sh-cur">현재가 <b>' + pxOf(cur, sym) + '</b> · 진입 <b>' + pxOf(e.entry, sym) + '</b> · 보유 <b>' + heldTime(e.at) + '</b></div>' +
+    '<div class="sh-cur">현재가 <b>' + pxOf(cur, sym) + '</b> · 진입 <b>' + pxOf(e.entry, sym) + '</b> · 보유 <b>' + heldTime(e.at) + '</b>' +
+      (isNum(mgX) ? ' · 증거금 <b>' + mgX.toFixed(2) + ' U</b>' + (isNum(marginOf(e)) ? '' : ' <span style="color:#e5b45a">(자동)</span>') : '') + '</div>' +
     '<div class="sh-opts">' + EXIT_ORDER.map(row).join('') + '</div>' +
     '<button class="btn ghost sh-cancel" id="shCancel" type="button">취소 (계속 보유)</button>'
   );
@@ -10514,6 +10569,7 @@ function openExitSheet(sym){
 function closePositionRecord(id, reason, opt){
   const e = tradeLog.find(x => x.id === id);
   if (!e || e.status !== 'open') return;
+  ensureMargin(e);          /* 증거금이 비어 있던 기록은 청산 전에 채웁니다 — 실현 손익이 비지 않게 (#99·#100) */
   opt = opt || {};
   const key = EXIT_REASON[reason] ? reason : 'manual';
   const pxIn = parseFloat(opt.price);
@@ -10576,7 +10632,8 @@ function mcSigned(v, d){
 /* 청산 가격·비중 → 청산 증거금·실현 손익·남는 증거금·수량 (순수 계산) */
 function manualClosePlan(e, pxArg, pctArg){
   const lev = parseInt(e && e.lev, 10) || 5;
-  const mg = marginOf(e);
+  const mgOwn = marginOf(e);
+  const mg = isNum(mgOwn) ? mgOwn : guessMarginFor(e);   /* 증거금이 비어 있어도 같은 진입 기록·초기 금액으로 계산 (#99) */
   const px = parseFloat(pxArg);
   let pct = parseFloat(pctArg);
   if (!isNum(pct)) pct = 100;
@@ -10597,17 +10654,18 @@ function manualClosePlan(e, pxArg, pctArg){
   const gross = ok && isNum(roe) ? mc2(closedMg * roe / 100) : NaN;
   const net = isNum(gross) && isNum(fee) ? mc2(gross - fee) : NaN;
   return { ok:ok, px:px, pct:pct, full:full, mg:mg, lev:lev, roe:roe,
+           mgAuto: !isNum(mgOwn),
            closedMg:closedMg, remainMg:remainMg, qty:qty, closedQty:closedQty, remainQty:remainQty,
            rate:rate, feeMode:mode, fee:fee, gross:gross, net:net };
 }
 function mcPrevHtml(pl, e){
-  if (!pl.ok) return '<div class="mc-none">청산 가격을 0보다 큰 숫자로 입력하면 예상 손익이 표시됩니다.</div>';
+  if (!pl.ok) return '<div class="mc-none">청산 가격과 투입 증거금을 확인해 주세요 — 청산 가격이 0보다 커야 하고, 기록에 증거금이 있어야 손익을 계산합니다. <b>매매기록</b> 카드에서 <b>증거금</b>을 직접 넣으면 바로 계산됩니다.</div>';
   const cls = v => !isNum(v) ? 'flat' : v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
   const row = (k, v, c) => '<div class="mc-r"><span>' + k + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>';
   let h = '<div class="mc-prev-h">미리보기 <span>' + (pl.full ? '전액 청산' : mcPctTxt(pl.pct) + '% 부분 청산') + '</span></div>';
   h += row('청산 가격', pxOf(pl.px, e.sym));
   h += row('실현 ROE', roeTxt(pl.roe), cls(pl.roe));
-  h += row('청산 증거금', pl.closedMg.toFixed(2) + ' USDT');
+  h += row('청산 증거금', pl.closedMg.toFixed(2) + ' USDT' + (pl.mgAuto ? ' <span style="color:#e5b45a">(자동)</span>' : ''));
   h += row('실현 손익', mcSigned(pl.gross) + ' USDT', cls(pl.gross));
   h += row('왕복 수수료', '-' + pl.fee.toFixed(2) + ' USDT · ' + (pl.feeMode === 'maker' ? '지정가' : '시장가'), '');
   h += row('순손익', mcSigned(pl.net) + ' USDT', cls(pl.net));
@@ -10623,14 +10681,16 @@ function openManualCloseSheet(id){
   const sym = e.sym, lev = parseInt(e.lev, 10) || 5;
   const cur = livePriceOf(sym);
   const px0 = isNum(cur) && cur > 0 ? cur : e.entry;
-  const mg = marginOf(e);
+  const mgOwn = marginOf(e);
+  const mg = isNum(mgOwn) ? mgOwn : guessMarginFor(e);
+  const mgNote = !isNum(mgOwn) && isNum(mg) ? ' <span style="color:#e5b45a">· 증거금 자동</span>' : '';
   const quick = MC_QUICK.map(p => '<button class="mc-q' + (p === 100 ? ' wide' : '') + '" data-mcquick="' + p + '" type="button">' +
     (p === 100 ? '100%<i>전액</i>' : p + '%') + '</button>').join('');
   openSheet(
     '<div class="sh-grip"></div>' +
     '<div class="sh-t">🧾 ' + symOf(sym).code + ' ' + (e.side === 'long' ? '롱' : '숏') + ' ' + lev + '배 수동 청산</div>' +
     '<div class="sh-sub">청산 <b>가격</b>과 <b>비중</b>을 정하면 그만큼만 실현 손익으로 확정합니다. <b>100%</b>는 전량 청산으로 종료, <b>1~99%</b>는 남은 증거금으로 포지션을 계속 보유합니다.</div>' +
-    '<div class="sh-cur">현재가 <b>' + pxOf(cur, sym) + '</b> · 진입 <b>' + pxOf(e.entry, sym) + '</b> · 보유 <b>' + heldTime(e.at) + '</b> · 증거금 <b>' + (isNum(mg) ? mg.toFixed(2) + ' U' : '—') + '</b></div>' +
+    '<div class="sh-cur">현재가 <b>' + pxOf(cur, sym) + '</b> · 진입 <b>' + pxOf(e.entry, sym) + '</b> · 보유 <b>' + heldTime(e.at) + '</b> · 증거금 <b>' + (isNum(mg) ? mg.toFixed(2) + ' U' : '—') + '</b>' + mgNote + '</div>' +
     '<label class="sh-lbl" for="mcPx">청산 가격 (USDT) — 현재가가 기본값, 직접 수정</label>' +
     '<div class="mc-pxrow"><input class="sh-inp" id="mcPx" type="number" inputmode="decimal" step="any" min="0" value="' + (isNum(px0) ? px0 : '') + '">' +
       '<button class="btn ghost mc-now" id="mcNow" type="button">현재가</button></div>' +
@@ -11540,6 +11600,7 @@ function jMoneyHtml(e, roe){
   return '<div class="jpy">' +
     '<span>투입 증거금</span>' +
     '<b class="num">' + (isNum(mg) ? mg.toFixed(2) + ' USDT' : '미지정') + '</b>' +
+    (e.marginAuto && isNum(mg) ? '<span class="jtag" style="font-size:9px;padding:1px 4px;border-radius:4px;background:#2a2114;color:#e5b45a">증거금 자동</span>' : '') +
     '<button class="j-mini" data-jmargin="' + e.id + '" type="button">' + (isNum(mg) ? '수정' : '입력') + '</button>' +
     '<span class="jpy-v ' + cls + '">' + (live ? '미실현 ' : '실현 ') + (isNum(pnl) ? (pnl > 0 ? '+' : '') + pnl.toFixed(2) : '—') + ' USDT</span>' +
   '</div>' + jFeeHtml(e, roe, pnl);

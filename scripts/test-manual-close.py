@@ -15,6 +15,13 @@
 import sys, re, json, quickjs
 
 HTML = open('index.html', encoding='utf-8').read()
+
+# 증거금 되살리기 헬퍼(#99·#100) — 매매기록에 증거금이 비어 있을 때 계산이 막히지 않는지 같이 봅니다
+H0 = HTML.find('function marginOf(e){')
+H1 = HTML.find('/* 수수료 반영 순손익', H0)
+assert H0 > 0 and H1 > H0, '증거금 헬퍼 블록을 찾지 못했습니다'
+HELPERS = HTML[H0:H1]
+
 START = 'function closePositionRecord(id, reason, opt){'
 END = '/* 2페이지 렌더 */'
 i = HTML.find(START)
@@ -63,6 +70,7 @@ const SYMBOLS = [
 ];
 function symOf(id){ return SYMBOLS.find(s => s.id === id) || SYMBOLS[0]; }
 const state = { pos: {}, sym: 'BTCUSDT' };
+const assetState = { initial: 730, withdrawals: [], corr: [] };   /* 증거금 되살리기 헬퍼(#99·#100)가 쓰는 시드 */
 function savePos(){}
 let __live = 63000;
 function livePriceOf(){ return __live; }
@@ -293,6 +301,7 @@ globalThis.__run = function(){
 
 ctx = quickjs.Context()
 ctx.eval(PRELUDE)
+ctx.eval(HELPERS)
 ctx.eval(MODULE)
 ctx.eval(MERGE)
 ctx.eval(DRIVER)
