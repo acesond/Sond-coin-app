@@ -467,6 +467,34 @@ globalThis.__run = async function(){
   ok('21-3 다시 올리면 시트 반영', SRV.asset.initial === 734.48, SRV.asset.initial);
   ok('21-4 대기 표시 정리', syncPendingAsset() === null, JSON.stringify(syncPendingAsset()));
 
+  /* 22) 맞춘 잔액 앵커(#101) — 시트 왕복·다른 기기 값 적용 뒤에도 이 기기의 고정이 유지됨 */
+  reset({});
+  store(SYNC_TS_KEY, T0J);
+  tradeLog = clone(J6);
+  SRV.journal = clone(J6); SRV.asset = { initial: 833.80, withdrawals: [] }; SRV.updatedAt = T0J;
+  const ANCH = { at: T0J, pnlSum: 60, pnlIds: ['tl-1', 'tl-2'], wdSum: 0, wdIds: [] };
+  assetState = { initial: 833.80, withdrawals: [],
+    corr: [{ id:'adj1', at: T0J, delta: -3.21, memo:'바이낸스 잔액 맞추기' }], anchor: clone(ANCH) };
+  syncNow();
+  await pump(40);
+  ok('22-1 시트 왕복 뒤 앵커 유지', !!assetState.anchor && assetState.anchor.pnlIds.length === 2, JSON.stringify(assetState.anchor));
+  ok('22-2 시트에는 앵커를 올리지 않음(형식 그대로)', !('anchor' in (SRV.asset || {})) && !('corr' in (SRV.asset || {})),
+     JSON.stringify(SRV.asset));
+  ok('22-3 왕복 뒤 보정·기준값 그대로', assetState.initial === 833.8 && assetState.corr.length === 1, assetState.initial);
+
+  /* 23) 아직 못 올린 자산(pending)에 앵커가 들어 있어도 pull에 덮이지 않음 */
+  reset({ serverHasSeed: true });
+  store(SYNC_TS_KEY, T0J);
+  tradeLog = [clone(SEED)];
+  SRV.journal = [clone(SEED)]; SRV.asset = { initial: 588.78, withdrawals: [] }; SRV.updatedAt = T0J + 60000;
+  assetState = { initial: 734.48, withdrawals: [], corr: [], anchor: clone(ANCH) };
+  syncMarkAssetPending();
+  SRV.mode = 'down';
+  syncNow();
+  await pump(40);
+  ok('23-1 pull이 와도 앵커 유지', !!assetState.anchor && assetState.anchor.pnlIds[0] === 'tl-1', JSON.stringify(assetState.anchor));
+  ok('23-2 이 기기 초기 금액 유지', assetState.initial === 734.48, assetState.initial);
+
   globalThis.__result = JSON.stringify({ results: __out, log: __log });
   return 1;
  } catch (e){ globalThis.__result = JSON.stringify({ results: __out, log: __log, fatal: String(e && (e.message || e)) + ' || ' + String(e && e.stack) }); }

@@ -773,6 +773,10 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .ass-eq{display:flex; align-items:baseline; gap:4px; flex-wrap:wrap; font-size:9.5px; color:var(--dim2); font-variant-numeric:tabular-nums; line-height:1.5}
 .ass-eq b{color:#dbe6f5; font-weight:800; font-size:10px}
 .ass-eq b.up{color:var(--up)} .ass-eq b.down{color:var(--down)}
+/* 실현 손익 = 매매 손익 + 잔액 맞추기 — 초기 금액에 맞춘 값의 내역(#101) */
+.ass-eq-sub{font-size:8.5px; color:#8fa4c0; font-weight:700; line-height:1.45; margin:-2px 0 7px; font-variant-numeric:tabular-nums}
+.ass-eq-sub b{color:#dbe6f5; font-weight:800}
+.ass-eq-sub b.up{color:var(--up)} .ass-eq-sub b.down{color:var(--down)}
 .ass-main{display:flex; align-items:baseline; gap:6px; margin:4px 0 8px}
 .ass-main .ass-l{font-size:9.5px; color:var(--dim2); font-weight:700}
 .ass-main .ass-v{font-size:23px; font-weight:800; letter-spacing:-.7px; font-variant-numeric:tabular-nums; line-height:1}
@@ -788,6 +792,8 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .ass-split .ass-si small{font-size:8px; color:var(--dim2); font-weight:700}
 .ass-split .ass-op{color:#5c6b80; font-weight:800}
 .ass-split .ass-none{font-size:8.5px; color:var(--dim2); font-weight:700}
+/* 지난 기록 고정 안내 — 맞춘 잔액이 과거 기록 재계산으로 흔들리지 않음(#101) */
+.ass-hold{font-size:8.5px; color:#8fa4c0; font-weight:700; line-height:1.45; margin:-4px 0 7px}
 .ass-row{display:flex; gap:5px; align-items:center; flex-wrap:nowrap; margin-top:6px}
 .ass-f{display:flex; align-items:center; gap:4px; flex:1 1 auto; min-width:0}
 .ass-f label{font-size:8.5px; color:var(--dim2); font-weight:700; white-space:nowrap}
@@ -9299,6 +9305,7 @@ function loadAssetState(){
   const v = store(ASSET_KEY);
   const init = v && isNum(parseFloat(v.initial)) && parseFloat(v.initial) > 0 ? parseFloat(v.initial) : ASSET_DEFAULT;
   const ws = v && Array.isArray(v.withdrawals) ? v.withdrawals : [];
+  const an = v && v.anchor;
   assetState = {
     initial: Math.round(init * 100) / 100,
     withdrawals: ws.filter(w => w && isNum(parseFloat(w.usd)) && parseFloat(w.usd) > 0).map(w => ({
@@ -9307,7 +9314,15 @@ function loadAssetState(){
       usd: Math.round(parseFloat(w.usd) * 100) / 100,
       memo: String(w.memo || '').slice(0, 40)
     })),
-    corr: normCorrections(v && v.corr)
+    corr: normCorrections(v && v.corr),
+    /* 맞춘 잔액 앵커(#101) — 저장값이 없는 첫 실행은 지금을 기준으로 잡습니다(loadTradeLog) */
+    anchor: (an && Array.isArray(an.pnlIds) && isNum(parseFloat(an.pnlSum))) ? {
+      at: isNum(an.at) ? an.at : Date.now(),
+      pnlSum: Math.round(parseFloat(an.pnlSum) * 100) / 100,
+      pnlIds: an.pnlIds.map(String).slice(0, 500),
+      wdSum: isNum(parseFloat(an.wdSum)) ? Math.round(parseFloat(an.wdSum) * 100) / 100 : 0,
+      wdIds: (Array.isArray(an.wdIds) ? an.wdIds : []).map(String).slice(0, 200)
+    } : null
   };
 }
 function saveAssetState(){ store(ASSET_KEY, assetState); if (typeof syncMarkAssetPending === 'function') syncMarkAssetPending(); if (!syncApplying) syncSchedule(); }
@@ -9315,6 +9330,61 @@ function totalWithdrawals(){ return assetState.withdrawals.reduce((a, w) => a + 
 function totalCorrections(){ return (Array.isArray(assetState.corr) ? assetState.corr : []).reduce((a, c) => a + (+c.delta || 0), 0); }
 /* 화면에 보이는 '초기 금액' — 보정을 빼고 원래 넣은 시드만 */
 function baseAsset(){ return Math.round((assetState.initial - totalCorrections()) * 100) / 100; }
+/* ---------- 맞춘 잔액 고정 (이슈 #101) ----------
+   「잔액을 맞춰놓으면 자꾸 바뀐다」 — 원인은 잔액이 저장값이 아니라 «기록에서 매번 다시 계산»된다는 점이었습니다.
+   그래서 지난 기록의 증거금이 자동 복구되거나(#99·#100) 수수료·손익이 고쳐지고, 시트 사본과 합쳐지면서
+   실현 손익이 달라지면 이미 맞춰 둔 잔액까지 같이 움직였습니다.
+   → 「가용 잔액 맞추기」·「초기 금액 저장」을 누른 시점의 «이미 끝난 기록»과 «출금»을 앵커(anchor)로 남기고,
+     그 뒤 그 기록들의 실현 손익이 다시 계산된 차이만큼을 «과거 기록 다시 계산» 보정으로 흡수합니다.
+     · 맞춘 잔액(총 자산)은 그대로 — 새로고침·시트 동기화·기기 병합·과거 기록 치유에도 흔들리지 않습니다.
+     · 새 거래 청산·새 출금은 앵커에 없으므로 그대로 잔액을 움직입니다(정당한 변동).
+     · 흡수는 initial 과 보정(corr)을 같은 금액만큼 함께 옮기므로 «초기 금액(시드)»과 순수 매매 수익률 분모는 그대로입니다. */
+function assetAnchorOf(){
+  const ids = [], ws = [];
+  let p = 0, w = 0;
+  (Array.isArray(tradeLog) ? tradeLog : []).forEach(e => {
+    if (!e || e.status !== 'closed') return;
+    ids.push(String(e.id));
+    const v = netPnlUsd(e, e.roe);
+    if (isNum(v)) p += v;
+  });
+  (Array.isArray(assetState.withdrawals) ? assetState.withdrawals : []).forEach(x => {
+    ws.push(String(x.id)); w += (+x.usd || 0);
+  });
+  return { at: Date.now(), pnlSum: Math.round(p * 100) / 100, pnlIds: ids,
+           wdSum: Math.round(w * 100) / 100, wdIds: ws };
+}
+/* 앵커 뒤에 지난 기록이 다시 계산돼 생긴 차이 (+면 잔액을 올려야 함) */
+function assetFrozenDrift(){
+  const a = assetState.anchor;
+  if (!a || !isNum(a.pnlSum) || !Array.isArray(a.pnlIds)) return 0;
+  const pid = new Set(a.pnlIds.map(String));
+  const wid = new Set((Array.isArray(a.wdIds) ? a.wdIds : []).map(String));
+  const now = new Map();
+  (Array.isArray(tradeLog) ? tradeLog : []).forEach(e => {
+    if (e && e.status === 'closed') now.set(String(e.id), netPnlUsd(e, e.roe));
+  });
+  let p = 0;
+  pid.forEach(id => { const v = now.get(id); if (isNum(v)) p += v; });
+  let w = 0;
+  (Array.isArray(assetState.withdrawals) ? assetState.withdrawals : []).forEach(x => {
+    if (wid.has(String(x.id))) w += (+x.usd || 0);
+  });
+  return Math.round(((a.pnlSum - p) + (w - (isNum(a.wdSum) ? a.wdSum : 0))) * 100) / 100;
+}
+/* 차이를 보정으로 흡수해 맞춘 잔액을 그대로 둡니다 — 흡수했으면 그 금액, 아니면 0 */
+function reconcileAssetFrozen(){
+  const d = assetFrozenDrift();
+  if (!isNum(d) || Math.abs(d) < 0.005) return 0;
+  assetState.initial = Math.round((assetState.initial + d) * 100) / 100;
+  assetState.corr = normCorrections((Array.isArray(assetState.corr) ? assetState.corr : []).concat([{
+    id: 'adj' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(),
+    delta: d, memo: '과거 기록 다시 계산 자동 보정'
+  }]));
+  assetState.anchor = assetAnchorOf();
+  saveAssetState();
+  return d;
+}
 function marginOf(e){ return e && isNum(parseFloat(e.margin)) && parseFloat(e.margin) > 0 ? Math.round(parseFloat(e.margin) * 100) / 100 : NaN; }
 function pnlUsd(e, roe){ const m = marginOf(e); return isNum(m) && isNum(roe) ? m * roe / 100 : NaN; }
 /* ---------- 투입 증거금이 비어 있는 기록의 증거금 되살리기 (#99·#100) ----------
@@ -9338,8 +9408,12 @@ function guessMarginFor(e){
       .sort((a, b) => Math.abs((a.at || 0) - (e.at || 0)) - Math.abs((b.at || 0) - (e.at || 0)))[0];
     if (same) return marginOf(same);
   }
-  const init = parseFloat(assetState && assetState.initial);
-  return isNum(init) && init > 0 ? Math.round(init * 100) / 100 : NaN;
+  /* 마지막 안전값 = «초기 금액(시드)» — 잔액 맞추기 보정이 섞인 initial 이 아니라,
+     화면의 초기 금액 칸에 보이는 값이라 맞추기를 반복해도 흔들리지 않습니다(#101). */
+  const adj = (Array.isArray(assetState && assetState.corr) ? assetState.corr : [])
+    .reduce((a, c) => a + (+c.delta || 0), 0);
+  const seed = Math.round(((assetState && parseFloat(assetState.initial)) - adj) * 100) / 100;
+  return isNum(seed) && seed > 0 ? seed : NaN;
 }
 /* 기록 자체에 증거금을 채워 넣습니다(이미 있으면 그대로). 채운 기록은 marginAuto 로 표시해
    매매기록 카드에 «증거금 자동» 이라고 보여 주고, 사용자가 실제 값으로 고칠 수 있게 합니다. */
@@ -9416,6 +9490,7 @@ function setInitialAmount(v){
   /* 초기 금액은 '원래 넣은 시드'로 저장 — 잔액 보정분은 그대로 따로 남겨 둡니다. */
   const adj = totalCorrections();
   assetState.initial = Math.round((n + adj) * 100) / 100;
+  assetState.anchor = assetAnchorOf();     /* 지금부터 이 잔액을 기준으로 고정(#101) */
   saveAssetState();
   renderJournal();
   refreshAutoMargin();
@@ -9442,6 +9517,7 @@ function fixCurrentAsset(inp){
   assetState.corr = normCorrections((Array.isArray(assetState.corr) ? assetState.corr : []).concat([{
     id: 'adj' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(), delta: delta, memo: '바이낸스 잔액 맞추기'
   }]));
+  assetState.anchor = assetAnchorOf();     /* 맞춘 잔액을 앵커로 고정 — 지난 기록 재계산은 흡수(#101) */
   saveAssetState();
   renderJournal();
   refreshAutoMargin();
@@ -9487,6 +9563,9 @@ function renderAssetCard(){
   if (!el) return;
   const wd = totalWithdrawals(), real = realizedPnlUsd();
   const adj = totalCorrections(), base = baseAsset();
+  /* «초기 금액에 맞춘 실현 손익» (#101) — 초기 금액 + 실현 손익 − 출금 = 잔액이 그대로 맞아떨어지게,
+     잔액 맞추기 조정도 실현 손익에 넣어 하나로 보여 줍니다. 매매 손익(기록 합계)은 아래 줄에 따로 남깁니다. */
+  const realAll = Math.round((real + adj) * 100) / 100;
   const cur = currentAsset(), hasOpen = tradeLog.some(e => e.status === 'open'), op = hasOpen ? openPnlUsd() : NaN;
   const tied = tiedMarginUsd(), avail = availAsset(), nOpen = openCount();
   const autoMg = tradeLog.filter(e => e && e.marginAuto).length;
@@ -9495,6 +9574,7 @@ function renderAssetCard(){
   const ws = assetState.withdrawals.slice().sort((a, b) => b.at - a.at);
   const cs = (Array.isArray(assetState.corr) ? assetState.corr : []).slice().sort((a, b) => b.at - a.at);
   const adjTxt = (adj > 0 ? '+' : '−') + Math.abs(adj).toFixed(2);
+  const autoAdj = cs.filter(c => c && /자동 보정/.test(String(c.memo || ''))).length;
   /* 순수 매매 수익률 — 실현 순손익 ÷ 초기 시드. 출금은 분자·분모 어디에도 넣지 않습니다 (#96) */
   const retBase = baseAsset();
   const ret = (isNum(retBase) && retBase > 0 && isNum(real)) ? real / retBase * 100 : NaN;
@@ -9502,9 +9582,12 @@ function renderAssetCard(){
   const retTxt = isNum(ret) ? (ret > 0 ? '+' : ret < 0 ? '-' : '') + Math.abs(ret).toFixed(1) + '%' : '—';
   el.innerHTML =
     '<div class="ass-h"><b>💰 현재 자산현황</b><span class="ass-sub">' + (syncEnabled() ? '폰·PC 시트 동기화' : '이 기기 기록 기준') + '</span></div>' +
-    '<div class="ass-eq">초기 <b class="num">' + base.toFixed(2) + '</b> + 실현 손익 <b class="num ' + cls(real) + '">' + usd2(real) + '</b>' +
-      (Math.abs(adj) >= 0.005 ? ' ' + (adj > 0 ? '+' : '−') + ' 보정 <b class="num ' + cls(adj) + '">' + Math.abs(adj).toFixed(2) + '</b>' : '') +
+    '<div class="ass-eq">초기 <b class="num">' + base.toFixed(2) + '</b> + 실현 손익 <b class="num ' + cls(realAll) + '">' + usd2(realAll) + '</b>' +
       ' − 총 출금 <b class="num">' + wd.toFixed(2) + '</b> =</div>' +
+    (Math.abs(adj) >= 0.005
+      ? '<div class="ass-eq-sub">실현 손익 = 매매 손익 <b class="' + cls(real) + '">' + usd2(real) + '</b> ' +
+        (adj > 0 ? '+ ' : '− ') + '잔액 맞추기 <b>' + Math.abs(adj).toFixed(2) + '</b> · 초기 금액에 맞춘 값</div>'
+      : '') +
     '<div class="ass-main"><span class="ass-l">' + (tied > 0 ? '가용 자산' : '현재 자산') + '</span><span class="ass-v num">' + availTxt.toFixed(2) + '</span><span class="ass-u">USDT</span>' +
       (hasOpen ? '<span class="ass-open ' + cls(op) + '">미실현 참고 ' + usd2(op) + '</span>' : '') + '</div>' +
     '<div class="ass-split">' +
@@ -9514,10 +9597,13 @@ function renderAssetCard(){
           '<span class="ass-op">=</span><span class="ass-si avail"><span>가용</span><b>' + availTxt.toFixed(2) + '</b></span>'
         : '<span class="ass-none">진행 중 포지션 없음 — 전액 가용</span>') +
     '</div>' +
+    (assetState.anchor ? '<div class="ass-hold">🔒 지난 기록 고정 — 과거 기록의 증거금·수수료가 다시 계산돼도 잔액은 그대로' +
+      (autoAdj ? ' · 다시 계산 자동 보정 <b>' + autoAdj + '건</b>' : '') + '</div>' : '') +
     '<div class="ass-rate"><span class="ass-rate-l">순수 매매 수익률</span>' +
       '<b class="num ' + retCls + '">' + retTxt + '</b>' +
-      '<span class="ass-rate-s">실현 순손익 ' + usd2(real) + ' U ÷ 초기 시드 ' + (isNum(base) ? base.toFixed(2) : '—') + ' U' +
-      (wd > 0 ? ' · 출금 ' + wd.toFixed(2) + ' U는 수익률에서 빠짐(잔액에서만 −)' : ' · 출금 없음') + '</span></div>' +
+      '<span class="ass-rate-s">매매 실현 순손익 ' + usd2(real) + ' U ÷ 초기 시드 ' + (isNum(base) ? base.toFixed(2) : '—') + ' U' +
+      (wd > 0 ? ' · 출금 ' + wd.toFixed(2) + ' U는 수익률에서 빠짐(잔액에서만 −)' : ' · 출금 없음') +
+      (Math.abs(adj) >= 0.005 ? ' · 잔액 맞추기 ' + usd2(adj) + ' U는 매매 성과가 아님' : '') + '</span></div>' +
     (autoMg ? '<div class="ass-auto" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#2a2114;color:#e5b45a;font-size:10.5px;line-height:1.45">' +
       '증거금 없이 남아 있던 기록 <b>' + autoMg + '건</b>은 <b>같은 진입 기록·초기 금액</b>으로 증거금을 채워 실현 손익을 계산했습니다 — 매매기록 카드의 <b>증거금 자동</b>을 눌러 실제 값으로 고칠 수 있습니다.</div>' : '') +
     '<div class="ass-krw"><span class="ass-krw-l">원화 환산</span><b class="ass-krw-v num" id="assKrw">' + krwAmt(availTxt) + '</b>' +
@@ -9535,7 +9621,7 @@ function renderAssetCard(){
       '<div class="ass-f"><label>출금</label><input class="ass-inp" id="assWd" type="number" inputmode="decimal" step="any" min="0" placeholder="출금액"><input class="ass-inp" id="assWdMemo" maxlength="40" placeholder="메모(선택)"></div>' +
       '<button class="ass-btn wd" id="assWdAdd" type="button">출금 기록</button>' +
     '</div>' +
-    (cs.length ? '<div class="ass-adj"><div class="ass-adj-h">잔액 보정 ' + cs.length + '건<b>' + adjTxt + ' USDT</b></div>' +
+    (cs.length ? '<div class="ass-adj"><div class="ass-adj-h">잔액 보정 ' + cs.length + '건 (실현 손익에 포함)<b>' + adjTxt + ' USDT</b></div>' +
       cs.map(c => '<div class="ass-adj-i"><span class="ass-adj-t">' + kst(c.at, true) + ' · ' + escHtml(c.memo || '잔액 맞추기') + '</span>' +
         '<span class="ass-adj-n ' + (c.delta > 0 ? 'up' : 'down') + '">' + usd2(+c.delta) + '</span>' +
         '<button class="j-mini warn" data-adel="' + c.id + '" type="button">삭제</button></div>').join('') + '</div>' : '') +
@@ -9543,7 +9629,7 @@ function renderAssetCard(){
       ws.map(w => '<div class="ass-wd-i"><span class="ass-wd-t">' + kst(w.at, true) + ' · <span>' + escHtml(w.memo || '메모 없음') + '</span></span>' +
         '<span class="ass-wd-n">-' + (+w.usd).toFixed(2) + '</span>' +
         '<button class="j-mini warn" data-wdel="' + w.id + '" type="button">삭제</button></div>').join('') + '</div>' : '') +
-    '<div class="ass-note">현재 자산이 바이낸스 앱과 다르면 <b>가용 잔액 맞추기</b>에 실제 가용(사용 가능) 잔액을 넣고 [맞추기]를 누르세요 — 차액을 <b>보정</b>으로 남기고 가용 잔액만 맞춥니다(실현 손익·출금 기록은 그대로). <b>총 자산</b>은 초기 금액 + 실현 손익 − 출금이고, 진행 중 포지션에 투입한 <b>증거금</b>은 총 자산에는 그대로 있는 대신 <b>가용 자산에서만</b> 빠집니다 — 익절·손절·수동 청산(부분 청산은 남은 비중만큼 유지)하면 다시 가용으로 돌아오고 실현 손익도 함께 반영됩니다. <b>순수 매매 수익률</b>은 <b>실현 순손익 ÷ 초기 시드</b>로 계산하며 <b>출금·보정은 들어가지 않습니다</b> — 출금은 잔액(총 자산)에서만 빠지고 성과를 나타내지 않습니다. 증거금 비중(%)·권장 증거금도 가용 자산 기준입니다. 초기 금액·보정·출금 내역은 ' + (syncEnabled() ? '구글 시트와 함께 저장됩니다.' : '이 기기에만 저장됩니다.') + ' 실현 손익은 기록마다 입력한 <b>투입 증거금 × 실현 ROE</b>에서 <b>왕복 수수료</b>를 뺀 순손익으로 계산하며, 진행 중 포지션의 미실현 손익은 현재가 기준 참고값(예상 수수료 차감)입니다.</div>';
+    '<div class="ass-note">현재 자산이 바이낸스 앱과 다르면 <b>가용 잔액 맞추기</b>에 실제 가용(사용 가능) 잔액을 넣고 [맞추기]를 누르세요 — 차액을 <b>잔액 맞추기</b>로 남기고 가용 잔액만 맞춥니다(매매 기록·출금은 그대로). <b>실현 손익</b>은 <b>매매 손익 + 잔액 맞추기</b>로, <b>초기 금액 + 실현 손익 − 출금 = 잔액</b>이 그대로 맞아떨어지게 보여 줍니다. 잔액을 맞춘 뒤에 지난 기록의 증거금이 자동으로 복구되거나 수수료·손익이 고쳐지면 그 차이는 <b>과거 기록 다시 계산</b> 보정으로 흡수되어 맞춘 잔액·실현 손익이 흔들리지 않습니다 — 잔액을 움직이는 건 <b>새 거래 청산과 새 출금</b>뿐입니다. <b>총 자산</b>은 초기 금액 + 실현 손익 − 출금이고, 진행 중 포지션에 투입한 <b>증거금</b>은 총 자산에는 그대로 있는 대신 <b>가용 자산에서만</b> 빠집니다 — 익절·손절·수동 청산(부분 청산은 남은 비중만큼 유지)하면 다시 가용으로 돌아오고 실현 손익도 함께 반영됩니다. <b>순수 매매 수익률</b>은 <b>실현 순손익 ÷ 초기 시드</b>로 계산하며 <b>출금·보정은 들어가지 않습니다</b> — 출금은 잔액(총 자산)에서만 빠지고 성과를 나타내지 않습니다. 증거금 비중(%)·권장 증거금도 가용 자산 기준입니다. 초기 금액·보정·출금 내역은 ' + (syncEnabled() ? '구글 시트와 함께 저장됩니다.' : '이 기기에만 저장됩니다.') + ' 실현 손익은 기록마다 입력한 <b>투입 증거금 × 실현 ROE</b>에서 <b>왕복 수수료</b>를 뺀 순손익으로 계산하며, 진행 중 포지션의 미실현 손익은 현재가 기준 참고값(예상 수수료 차감)입니다.</div>';
   const initEl = $('#assInit'), saveEl = $('#assSave'), wdEl = $('#assWd'), wmEl = $('#assWdMemo'), addEl = $('#assWdAdd');
   const fixEl = $('#assFix'), fixGo = $('#assFixGo');
   if (saveEl) saveEl.addEventListener('click', () => setInitialAmount(initEl && initEl.value));
@@ -9716,8 +9802,16 @@ function loadTradeLog(){
      자산현황·수동 청산·실현 손익이 증거금 없이 막히지 않게 합니다 (#99·#100) */
   if (healTradeMargins()) store(LOG_KEY, tradeLog);
   seedTrades();
+  /* 맞춘 잔액 앵커(#101) — 첫 실행이면 지금을 기준으로 잡고, 아니면 그동안의 재계산 차이를 흡수합니다 */
+  if (typeof assetAnchorOf === 'function'){
+    if (!assetState.anchor) assetState.anchor = assetAnchorOf();
+    else if (typeof reconcileAssetFrozen === 'function') reconcileAssetFrozen();
+  }
 }
-function saveTradeLog(){ store(LOG_KEY, tradeLog); updateJournalBadges(); syncSchedule(); }
+function saveTradeLog(){ store(LOG_KEY, tradeLog); updateJournalBadges();
+  /* 기록이 바뀐 뒤 지난 기록 재계산 차이가 생기면 맞춘 잔액에 흡수(#101) */
+  if (typeof reconcileAssetFrozen === 'function') reconcileAssetFrozen();
+  syncSchedule(); }
 function updateJournalBadges(){
   const n = $('#pgJournalN');
   if (n) n.textContent = tradeLog.length;
@@ -10022,7 +10116,8 @@ function syncMarkAssetPending(){
     at: Date.now(),
     initial: assetState.initial,
     withdrawals: Array.isArray(assetState.withdrawals) ? assetState.withdrawals : [],
-    corr: Array.isArray(assetState.corr) ? assetState.corr : []
+    corr: Array.isArray(assetState.corr) ? assetState.corr : [],
+    anchor: assetState.anchor || null          /* 맞춘 잔액 앵커(#101)도 같이 보관 */
   });
 }
 function syncClearAssetPending(){ store(ASSET_PENDING_KEY, null); }
@@ -10060,7 +10155,8 @@ function syncApply(data){
       assetState = {
         initial: Math.round(parseFloat(pend.initial) * 100) / 100,
         withdrawals: Array.isArray(pend.withdrawals) ? pend.withdrawals : [],
-        corr: Array.isArray(pend.corr) ? pend.corr : []
+        corr: Array.isArray(pend.corr) ? pend.corr : [],
+        anchor: pend.anchor || assetState.anchor || null
       };
       store(ASSET_KEY, assetState);
     } else if (data.asset && isNum(parseFloat(data.asset.initial))){
@@ -10082,7 +10178,8 @@ function syncApply(data){
           usd: Math.round(parseFloat(w.usd) * 100) / 100,
           memo: String(w.memo || '').slice(0, 40)
         })),
-        corr: normC(keepCorr)
+        corr: normC(keepCorr),
+        anchor: assetState.anchor || null     /* 맞춘 잔액 앵커는 기기에 남겨 고정을 이어 감(#101) */
       };
       store(ASSET_KEY, assetState);
     }
@@ -10096,6 +10193,8 @@ function syncApply(data){
     if (isNum(data.updatedAt)) store(SYNC_TS_KEY, data.updatedAt);
     if (isNum(data.ordersUpdatedAt)) store(ORD_SYNC_TS_KEY, data.ordersUpdatedAt);
   } finally { syncApplying = false; }
+  /* 시트 사본과 합치면서 지난 기록의 손익이 달라졌으면 맞춘 잔액에 흔수(#101) */
+  if (typeof reconcileAssetFrozen === 'function') reconcileAssetFrozen();
   renderJournal();
   refreshAutoMargin();
   updateJournalBadges();
