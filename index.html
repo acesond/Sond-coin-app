@@ -1567,7 +1567,8 @@ html.locked .lock{display:flex}
           <button class="toggle" id="channelToggle" type="button" aria-pressed="false"><span class="sw"></span>NEoWave 채널</button>
           <button class="toggle" id="mwToggle" type="button" aria-pressed="false"><span class="sw"></span>모노웨이브 <b id="mwCount">—</b></button>
           <button class="toggle" id="lineToggle" type="button" aria-pressed="false"><span class="sw"></span>가설선</button>
-          <button class="toggle" id="fibToggle" type="button" aria-pressed="false"><span class="sw"></span>피보나치</button>
+          <button class="toggle" id="fibToggle" type="button" aria-pressed="false" title="스윙 3봉 확정 기준 피보나치"><span class="sw"></span>피보나치</button>
+          <button class="toggle" id="fibWinToggle" type="button" aria-pressed="false" title="지금 화면에 보이는 봉 구간의 실제 최고·최저 기준 피보나치 (이슈 #98)"><span class="sw"></span>화면 피보나치</button>
           <button class="toggle" id="hlToggle" type="button" aria-pressed="true"><span class="sw"></span>고저점</button>
         </span>
       </div>
@@ -2193,6 +2194,8 @@ const state = {
   /* 차트 오버레이는 기본값 off — 사용자가 토글 칩을 누를 때만 그립니다(이슈 #52) */
   showLines: false,
   fibOn: false,
+  /* 피보나치 기준 — 'swing'(스윙 3봉 확정, 기본) 또는 'window'(화면에 보이는 구간의 실제 고저점) (이슈 #98) */
+  fibMode: 'swing',
   /* 차트 고저점 태그 — 기본 켜짐, 저장값은 init 에서 복원 (이슈 #91) */
   hlOn: true,
   showMonowave: false,
@@ -4337,7 +4340,7 @@ function updateChartHint(){
   if (state.showMonowave) on.push('청록 = 모노웨이브');
   if (state.showLines) on.push('점선 = 가설선');
   if (state.showLines && extraChartLevels().length) on.push('보라 = 평단 · 금 = 물타기 · 하늘 = 예약');
-  if (state.fibOn) on.push('보라·금 점선 = 피보나치');
+  if (state.fibOn) on.push(state.fibMode === 'window' ? '보라·금 점선 = 화면 고저점 피보나치' : '보라·금 점선 = 피보나치');
   /* 진행 중 포지션이 있으면 차트에 1·2차 목표선 + ⏳ 도달 예상 배지가 붙습니다 (이슈 #69 재오픈) */
   if (chartPos()) on.push('⏳ 목표 도달 예상 = 1H·4H ATR(14) 추정');
   el.textContent = on.length ? on.join(' · ') : '보조선 숨김';
@@ -4368,6 +4371,13 @@ function hiloLegendHtml(){
     '<span class="lg">최저 <b class="num" style="color:var(--down)">' + fmtPx(h.lo) + '</b></span>' +
     '<span class="lg" title="화면에 그려진 캔들 구간 기준 — 과거 팬·줌·봉 전환하면 그 창에서 다시 계산합니다">표시 <b class="num">' + h.bars + '봉</b> 기준</span>';
 }
+/* 화면 고저점 기준 피보나치 범례 — 몇 봉 구간의 어느 방향 레그인지 (이슈 #98) */
+function fibLegendHtml(){
+  const w = chart.winFib;
+  if (!state.fibOn || state.fibMode !== 'window' || !w || !w.ok) return '';
+  return '<span class="lg" title="지금 화면에 보이는 봉 구간의 실제 최고·최저 기준 — 줌·팬·봉 전환 시 그 창에서 다시 계산합니다">' +
+    '화면 피보나치 <b class="num">' + w.bars + '봉</b> ' + (w.up ? '상승' : '하락') + ' 레그</span>';
+}
 function renderLegend(hovIdx){
   const cs = state.candles || [];
   const el = $('#chartLegend');
@@ -4379,7 +4389,9 @@ function renderLegend(hovIdx){
   const c = cs[idx];
   const key = idx + '|' + (hov ? 'h' : 'l') + '|' + cs.length + '|' + c.t + '|' + c.o + '|' + c.h + '|' + c.l + '|' + c.c +
     '|' + (state.hlOn ? 'H' : '') + '|' + (chart.hilo ? chart.hilo.hi + ',' + chart.hilo.lo + ',' + chart.hilo.bars : '') + '|' +
-    (chart.geo ? chart.geo.start + '-' + chart.geo.end : '');   /* 창·고저점이 바뀌면 다시 그림 (이슈 #91) */
+    (chart.geo ? chart.geo.start + '-' + chart.geo.end : '') +
+    '|' + (state.fibOn ? (state.fibMode === 'window' ? 'W' : 'S') : '') + '|' +
+    (chart.winFib ? chart.winFib.bars + ',' + (chart.winFib.up ? 'u' : 'd') : '');   /* 창·고저점·피보나치 기준이 바뀌면 다시 그림 (이슈 #91·#98) */
   if (chart.legendKey === key) return;      /* 같은 봉·같은 값이면 DOM 을 다시 그리지 않음 */
   chart.legendKey = key;
   const prev = idx > 0 ? cs[idx - 1] : c;
@@ -4415,7 +4427,7 @@ function renderLegend(hovIdx){
     '<span class="lg">종 <b class="num" style="color:' + (chg >= 0 ? 'var(--up)' : 'var(--down)') + '">' + fmtPx(c.c) + '</b></span>' +
     '<span class="lg">RSI <b class="num" style="color:' + rsiColor(rsi) + '">' + (rsi == null ? '—' : rsi.toFixed(1)) + '</b></span>' +
     '<span class="lg">거래량 <b class="num">' + (vol.mult == null ? '—' : vol.mult.toFixed(2) + '×') + '</b></span>' +
-    hiloLegendHtml() +
+    hiloLegendHtml() + fibLegendHtml() +
     (c.conf ? '' : '<span class="lg" style="color:var(--warn)">형성 중</span>') +
     '<div class="legend-easy">봉 하나 = ' + barLabel + ' 동안의 시·고·저·종가.' +
       (state.bar === '1W' ? ' <b>주봉은 월요일 00:00 UTC(한국 시간 월요일 09:00)에 시작합니다.</b>' : '') +
@@ -6213,6 +6225,9 @@ async function loadEvents(){
 
 /* ------------------------- planner ------------------------- */
 const FIB_ON_KEY = 'maeyo.fib.on.v1';
+/* 피보나치 기준 모드 — 'swing'(스윙 3봉 확정) / 'window'(화면 고저점). 이슈 #98.
+   ※ #86 잠금 화면 경로에서는 이 키를 읽지도 쓰지도 않습니다 — init 복원과 칩 클릭에서만. */
+const FIB_MODE_KEY = 'maeyo.fib.mode.v1';
 /* 차트 고저점 태그 토글 — 기본 켜짐. 저장값이 false 일 때만 끕니다 (이슈 #91).
    ※ #86 잠금 화면 경로(잠금·해제)에서는 이 키를 읽지도 쓰지도 않습니다 — init 복원과 토글 클릭에서만. */
 const HL_ON_KEY = 'maeyo.hilo.on.v1';
@@ -6903,6 +6918,26 @@ function toggleChartOverlay(name){
   if (name === 'lines') renderLineLegend();
   drawChart();
 }
+/* 피보나치 칩 2종(스윙 / 화면 고저점) — «켜기·끄기 + 기준 전환» 한 곳에서 처리 (이슈 #98) */
+function applyFibUi(){
+  const swingOn = !!(state.fibOn && state.fibMode !== 'window');
+  const winOn = !!(state.fibOn && state.fibMode === 'window');
+  [['#fibToggle', swingOn], ['#fibWinToggle', winOn]].forEach(row => {
+    const el = $(row[0]); if (!el) return;
+    el.classList.toggle('on', row[1]);
+    el.setAttribute('aria-pressed', row[1] ? 'true' : 'false');
+  });
+}
+function setFibMode(mode, on){
+  state.fibOn = !!on;
+  state.fibMode = mode === 'window' ? 'window' : 'swing';
+  store(FIB_ON_KEY, !!state.fibOn);
+  store(FIB_MODE_KEY, state.fibMode);
+  applyFibUi();
+  updateChartHint();
+  chart.legendKey = '';          /* 범례의 «화면 피보나치 N봉 레그» 줄도 같이 갱신 */
+  drawChart();
+}
 /* ------------------- 세로 가격축 드래그 줌 (이슈 #56) -------------------
    오른쪽 가격축을 위아래로 끌면 세로 가격 범위를 늘렸다 줄입니다.
    위로 끌면 확대(가격 폭 ↓), 아래로 끌면 축소(가격 폭 ↑).
@@ -7564,6 +7599,30 @@ function hiloOfWindow(cs, start, end){
   return { ok:true, bars:e - s, start:s, end:e, hi:hi, lo:lo, hiIdx:hiIdx, loIdx:loIdx, span:hi - lo };
 }
 
+/* 화면 고저점 기준 피보나치 레그 — «지금 그려진 캔들 구간»의 실제 최고가·최저가로 레그를 잡습니다 (이슈 #98).
+   · 최저점이 최고점보다 먼저(왼쪽 인덱스) 나오면 상승 레그 → 고점에서 저점으로 되돌림: hi - (hi-lo)*r
+   · 최고점이 먼저 나오면 하락 레그 → 저점에서 고점으로 되돌림: lo + (hi-lo)*r
+   · 같은 봉에 최고·최저가 함께 있으면 그 봉의 방향(종가≥시가=상승)으로 정하고, 폭이 0이면 그리지 않습니다.
+   반환 모양은 fibLeg 과 같게 맞춰 drawChart 가 두 모드를 같은 코드로 그리게 합니다. */
+function fibWindowLeg(cs, start, end){
+  const w = hiloOfWindow(cs, start, end);
+  if (!w || !w.ok || !isNum(w.hi) || !isNum(w.lo) || !(w.span > 0)) return null;
+  let up;
+  if (w.hiIdx === w.loIdx){
+    const c = cs[w.hiIdx] || {};
+    up = !(isNum(c.o) && isNum(c.c) && c.c < c.o);   /* 한 봉이 고점·저점: 양봉이면 상승, 음봉이면 하락 */
+  } else up = w.loIdx < w.hiIdx;
+  return {
+    ok: true,
+    hi: w.hi, lo: w.lo, up: up,
+    fromP: up ? w.lo : w.hi, toP: up ? w.hi : w.lo,
+    fromI: up ? w.loIdx : w.hiIdx, toI: up ? w.hiIdx : w.loIdx,
+    hiIdx: w.hiIdx, loIdx: w.loIdx,
+    bars: w.bars, start: w.start, end: w.end,
+    recent: [w.hi, w.lo]
+  };
+}
+
 /* 태그 y — «캔들 꼬리 바로 위/아래»가 기본값입니다(이슈 #93).
    꼬리에서 HILO_TAG_PAD(6px) 떨어진 자리에 앉히고, 패널 위·아래 끝에 닿을 때만 안쪽으로 clamp 합니다.
    taken(축 가격표·현재가 배지·다른 태그·차트 안 글자)과 겹치면 캔들 «바깥쪽»으로 최대 HILO_TAG_NUDGE(8px)
@@ -7637,6 +7696,7 @@ function drawChart(){
     ctx.fillText(state.error ? '데이터 연결 실패' : '캔들 불러오는 중…', W/2, H/2);
     chart.geo = null;
     chart.hilo = null;
+    chart.winFib = null;      /* 캔들이 없으면 화면 피보나치 기준도 비웁니다 (이슈 #98) */
     applyYScaleUi();
     applyPanUi();
     return;
@@ -7840,9 +7900,13 @@ function drawChart(){
     ctx.fillText(lastRsi.toFixed(1), padL + areaW + padR - 5, RY(lastRsi));
   }
 
-  /* 피보나치 되돌림 — 은은한 보라/금 점선 + 비율·가격 라벨 (오른쪽 안쪽, 겹치면 아래로 밀기) */
+  /* 피보나치 되돌림 — 은은한 보라/금 점선 + 비율·가격 라벨 (오른쪽 안쪽, 겹치면 아래로 밀기)
+     이슈 #98: state.fibMode === 'window' 면 스윙 대신 «지금 보이는 시작~끝 봉»의 실제 고저점으로 계산합니다.
+     창은 start~end 라 줌·팬·봉 전환·종목 전환마다 drawChart 가 부르는 이 자리에서 자동 갱신됩니다. */
+  const fibWinLeg = (state.fibOn && state.fibMode === 'window') ? fibWindowLeg(cs, start, end) : null;
+  chart.winFib = fibWinLeg;
   if (state.fibOn){
-    const leg = fibLeg(cs, start, end);
+    const leg = (state.fibMode === 'window') ? fibWinLeg : fibLeg(cs, start, end);
     if (leg){
       const lastY = Y(cs[end-1].c);
       const items = fibLevels(leg).map(l => ({ r:l.r, p:l.p, y:Y(l.p) }))
@@ -12574,19 +12638,24 @@ function bindMisc(){
   if ($('#yAutoBtn')) $('#yAutoBtn').addEventListener('click', yzoomClear);
   $('#lineToggle').addEventListener('click', () => toggleChartOverlay('lines'));
   $('#channelToggle').addEventListener('click', () => toggleChartOverlay('channel'));
+  /* 피보나치 칩 2종 — 스윙 기준 / 화면 고저점 기준 (이슈 #98).
+     둘은 같은 오버레이의 «기준 선택»이라 동시에 켜지지 않습니다: 다른 칩을 누르면 피보나치는 켜진 채 기준만 바뀌고,
+     켜진 칩을 다시 누르면 (그 기준으로) 꺼집니다. */
   const fb = $('#fibToggle');
   if (fb){
-    fb.classList.toggle('on', !!state.fibOn);
-    fb.setAttribute('aria-pressed', state.fibOn ? 'true' : 'false');
     fb.addEventListener('click', () => {
-      state.fibOn = !state.fibOn;
-      store(FIB_ON_KEY, !!state.fibOn);
-      fb.classList.toggle('on', state.fibOn);
-      fb.setAttribute('aria-pressed', state.fibOn ? 'true' : 'false');
-      updateChartHint();
-      drawChart();
+      const sameOn = state.fibOn && state.fibMode !== 'window';
+      setFibMode('swing', !sameOn);
     });
   }
+  const fw = $('#fibWinToggle');
+  if (fw){
+    fw.addEventListener('click', () => {
+      const sameOn = state.fibOn && state.fibMode === 'window';
+      setFibMode('window', !sameOn);
+    });
+  }
+  applyFibUi();
   $('#mwToggle').addEventListener('click', () => toggleChartOverlay('monowave'));
   /* 고저점 토글 — 기본 켜짐. 끄면 배경 점선·점 마커·가격 태그를 모두 그리지 않습니다 (이슈 #91) */
   const hlb = $('#hlToggle');
@@ -12714,6 +12783,7 @@ function init(){
   startFxUpdates();
   syncInit();
   state.fibOn = store(FIB_ON_KEY) === true;
+  state.fibMode = store(FIB_MODE_KEY) === 'window' ? 'window' : 'swing';
   /* 고저점 태그 — 저장값이 없거나 true 면 켜짐, false 로 저장했을 때만 꾸게 (이슈 #91) */
   state.hlOn = store(HL_ON_KEY) !== false;
   /* 차트 오버레이(채널링·모노웨이브·가설선) — 저장된 상태 복원, 없으면 기본 off */
