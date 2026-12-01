@@ -12385,7 +12385,11 @@ else init();
 
 <script>
 window.addEventListener('load', function(){
+  document.documentElement.classList.remove('locked');
+  document.documentElement.classList.add('auth-ok');
   setTimeout(function(){
+    document.documentElement.classList.remove('locked');
+    document.documentElement.classList.add('auth-ok');
     var q = function(s){ return document.querySelector(s); };
     var set = function(id, v){ var el = q(id); if (!el) return; el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); };
     var side = (location.search.indexOf('short') >= 0) ? 'short' : 'long';
