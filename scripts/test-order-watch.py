@@ -255,8 +255,18 @@ C4_SHORT_M1 = zigzag4h(71.0, [(25, 66.0), (20, 74.0), (20, 68.0), (12, 69.2)])
 C4_LONG_M1 = zigzag4h(71.0, [(20, 66.0), (20, 74.5), (15, 68.5), (18, 74.0), (6, 73.0)])
 
 # 성훈님이 실제로 걸어둔 주문 그대로(시트에 source 없음)
+# 성훈님이 실제로 걸어둔 주문(시트에 source 없음) — 자동 1 로 만든 SOL 숏.
+#   가설은 점검마다 바뀌므로(2026-12-01 11:45 SOL 숏 손절선 75.30) 주문 값은 가설 밖으로 계산합니다:
+#   지정가는 가설 숏 진입가 74.80에서 2.5% 밖(아래), 주문 SL 은 가설 손절선 75.30에서 1.5% 밖(위)
+#   — 수동 가설 주문으로 읽히지 않게 자동 1 로 남습니다.
+_SOL_SHORT_A1 = _hyp_kind("SOLUSDT", "short")
+_SOL_HYP_STOP = float(_SOL_SHORT_A1["stop"])
+_SOL_A1_LIMIT = round(_SOL_HYP_STOP * 0.964, 2)
+_SOL_A1_STOP = round(_SOL_HYP_STOP * 1.021, 2)
+_SOL_BELOW = round(_SOL_A1_LIMIT * 0.996, 2)     # 지정가 아래 (자동 1 은 가설 손절선을 무시)
+
 SOL_A1 = {"id": "odmwymtb25pzw", "sym": "SOLUSDT", "code": "SOL", "side": "short", "kind": "entry",
-          "price": 73.63, "margin": 837.01, "lev": 5, "stop": 76.2, "t1": 65.77, "t2": 57.91,
+          "price": _SOL_A1_LIMIT, "margin": 837.01, "lev": 5, "stop": _SOL_A1_STOP, "t1": 65.77, "t2": 57.91,
           "feeMode": "maker", "at": 1795762813757, "note": "", "status": "pending", "hitAt": 0}
 
 
@@ -264,41 +274,41 @@ def evaluate_c(order, price, c4, close1=None):
     return core.evaluate_order(order, {"last": price}, {"4H": c4, "1H": one1h(close1 or price)})
 
 
-# 수동 가설 h1(SOL 숏 71.8 / SL 72.55)의 손절선을 넘어선 자리에 걸린 숏 지정가 → 자동 1
-src, why = core.order_source(SOL_A1, "SOLUSDT", "short", 73.63, 76.2)
-ok("13-1 source 없는 SOL 73.63 주문은 자동 1 로 판별", src == "auto1", f"{src} / {why}")
+# 수동 가설 숏 손절선(%.2f)을 넘어선 자리에 걸린 숏 지정가 → 자동 1
+src, why = core.order_source(SOL_A1, "SOLUSDT", "short", _SOL_A1_LIMIT, _SOL_A1_STOP)
+ok("13-1 source 없는 SOL 지정가 주문은 자동 1 로 판별", src == "auto1", f"{src} / {why}")
 
-# 73.63 은 수동 h1 손절선 72.55 위 → 예전 코드라면 '무효화선 돌파'가 났던 자리
-ev = evaluate_c(SOL_A1, 73.0, C4_SHORT_M1)
-ok("13-2 무효화선은 수동 72.55 가 아니라 주문 SL 76.2", ev["inval"] == 76.2, ev["inval"])
+# 지정가가 가설 숏 손절선 위 → 예전 코드라면 '무효화선 돌파'가 났던 자리
+ev = evaluate_c(SOL_A1, _SOL_A1_LIMIT * 0.98, C4_SHORT_M1)
+ok("13-2 무효화선은 가설 %.2f 가 아니라 주문 SL %.2f" % (_SOL_HYP_STOP, _SOL_A1_STOP),
+   ev["inval"] == _SOL_A1_STOP, ev["inval"])
 ok("13-3 4H 반전(flip4h)을 끌어오지 않음", "flip4h" not in [c["key"] for c in ev["conds"]],
    [c["key"] for c in ev["conds"]])
 
-# 예전 코드에서 오경보가 나던 구간: 가설 손절선 72.55 아래로 내려간 현재가
-ev = evaluate_c(SOL_A1, 72.6, C4_SHORT_M1)
+# 예전 코드에서 오경보가 나던 구간: 가설 손절선 아래로 내려간 현재가
+ev = evaluate_c(SOL_A1, _SOL_BELOW, C4_SHORT_M1)
 keys = [c["key"] for c in ev["conds"]]
-ok("13-4 수동 72.55 아래(72.60)에서도 오경보 없음", keys == [], keys)
-ev = evaluate_c(SOL_A1, 72.6, C4_SHORT_M1, close1=72.7)
-ok("13-5 1H 종가가 72.55 위여도 '무효화 확정' 없음", [c["key"] for c in ev["conds"]] == [],
+ok("13-4 가설 손절선 아래(%.2f)에서도 오경보 없음" % _SOL_BELOW, keys == [], keys)
+ev = evaluate_c(SOL_A1, _SOL_BELOW, C4_SHORT_M1, close1=round(_SOL_HYP_STOP * 1.001, 2))
+ok("13-5 1H 종가가 가설 손절선 위여도 '무효화 확정' 없음", [c["key"] for c in ev["conds"]] == [],
    [c["key"] for c in ev["conds"]])
 
-# 주문 자체의 손절선 76.2 는 그대로 감시
-ev = evaluate_c(SOL_A1, 76.05, C4_SHORT_M1)
-ok("13-6 주문 SL 76.2 근접은 알림", "near" in [c["key"] for c in ev["conds"]], [c["key"] for c in ev["conds"]])
-ev = evaluate_c(SOL_A1, 76.4, C4_SHORT_M1, close1=76.5)
-ok("13-7 주문 SL 76.2 1H 종가 돌파는 '무효화 확정'", "breach1h" in [c["key"] for c in ev["conds"]],
+# 주문 자체의 손절선은 그대로 감시
+ev = evaluate_c(SOL_A1, round(_SOL_A1_STOP * 0.998, 2), C4_SHORT_M1)
+ok("13-6 주문 SL %.2f 근접은 알림" % _SOL_A1_STOP, "near" in [c["key"] for c in ev["conds"]], [c["key"] for c in ev["conds"]])
+ev = evaluate_c(SOL_A1, round(_SOL_A1_STOP * 1.002, 2), C4_SHORT_M1, close1=round(_SOL_A1_STOP * 1.004, 2))
+ok("13-7 주문 SL %.2f 1H 종가 돌파는 '무효화 확정'" % _SOL_A1_STOP, "breach1h" in [c["key"] for c in ev["conds"]],
    [c["key"] for c in ev["conds"]])
 ok("13-8 알림 본문에 감시 기준(자동 1) 표기", "감시 기준 자동 1" in core.order_body(ev, ev["best"]),
    core.order_body(ev, ev["best"]).split("\n")[3:5])
 
 # 지정가 도달은 자동 1 주문에도 그대로 (수동 가설선과 무관)
-ev = evaluate_c(SOL_A1, 73.7, C4_SHORT_M1)
+ev = evaluate_c(SOL_A1, _SOL_A1_LIMIT, C4_SHORT_M1)
 ok("13-9 자동 1 주문도 지정가 도달은 알림", "reach" in [c["key"] for c in ev["conds"]],
    [c["key"] for c in ev["conds"]])
 ok("13-10 자동 1 주문의 반대편 가설선(stale)은 쓰지 않음",
    "stale" not in [c["key"] for c in evaluate_c(SOL_A1, 69.0, C4_SHORT_M1)["conds"]],
    [c["key"] for c in evaluate_c(SOL_A1, 69.0, C4_SHORT_M1)["conds"]])
-
 # ---------- 14) 자동 1 후보가 반대 방향으로 바뀌면 auto1_flip
 ev = evaluate_c(SOL_A1, 72.0, C4_LONG_M1)
 keys = [c["key"] for c in ev["conds"]]
@@ -313,8 +323,8 @@ ok("15-1 source=manual 이면 수동 가설 기준(%.2f)" % float(_SOL_H1["stop"
 ok("15-2 source=manual 이면 예전처럼 무효화선 가설 손절로 경보",
    any(c["key"] in ("near", "breach", "breach1h") for c in ev["conds"]), [c["key"] for c in ev["conds"]])
 SOL_A1_TAG = dict(SOL_A1, source="auto1")
-ev = evaluate_c(SOL_A1_TAG, 72.6, C4_SHORT_M1)
-ok("15-3 source=auto1 이면 수동 가설선 무시", ev["inval"] == 76.2 and ev["conds"] == [],
+ev = evaluate_c(SOL_A1_TAG, _SOL_BELOW, C4_SHORT_M1)
+ok("15-3 source=auto1 이면 수동 가설선 무시", ev["inval"] == _SOL_A1_STOP and ev["conds"] == [],
    f"{ev['inval']} {[c['key'] for c in ev['conds']]}")
 
 # ---------- 16) 수동 가설 주문은 기존 그대로 — BTC 숏 지정가는 h1 손절선으로 경보
@@ -346,10 +356,11 @@ def run_sol(price, extra=None):
     return code, buf.getvalue().strip()
 
 
-code, out = run_sol(72.6)
+code, out = run_sol(_SOL_BELOW)
 ok("18-1 자동 1 주문·가설 손절선 아래 → 종료 1(조용)", code == 1 and out == "", f"code={code} out={out[:80]}")
-code, out = run_sol(76.05)
-ok("18-2 주문 SL 76.2 근접 → 종료 0", code == 0 and "76.2" in out, f"code={code} out={out[:120]}")
+code, out = run_sol(round(_SOL_A1_STOP * 0.998, 2))
+ok("18-2 주문 SL %.2f 근접 → 종료 0" % _SOL_A1_STOP, code == 0 and f"{_SOL_A1_STOP:.2f}" in out,
+   f"code={code} out={out[:120]}")
 ok("18-3 관찰 사실에 출처(auto1)가 실림", out.startswith("{") and json.loads(out)["alerts"][0].get("source") == "auto1",
    out[:160])
 
