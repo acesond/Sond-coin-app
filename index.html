@@ -565,6 +565,51 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .jchip.a.up{color:#a7f3c4; background:rgba(34,197,94,.12); border-color:rgba(34,197,94,.28)}
 .jchip.a.down{color:#ffb3c0; background:rgba(244,63,94,.11); border-color:rgba(244,63,94,.26)}
 .jchip.a.flat{color:#b3c2d6}
+.jchip.p.up{color:#a7f3c4; background:rgba(34,197,94,.12); border-color:rgba(34,197,94,.28)}
+.jchip.p.down{color:#ffb3c0; background:rgba(244,63,94,.11); border-color:rgba(244,63,94,.26)}
+.jchip.p.flat{color:#b3c2d6}
+/* 기간 선택기 — 달력 월·주 (#95) */
+.jpick{display:flex; flex-direction:column; gap:6px; border:1px solid rgba(91,140,255,.22); background:rgba(12,21,34,.72); border-radius:11px; padding:7px 8px 8px}
+.jpick[hidden]{display:none}
+.jpk-nav{display:flex; align-items:center; gap:5px}
+.jpk-btn{flex:0 0 auto; width:26px; height:26px; border:1px solid var(--line2); background:#0c1522; color:#cfe0ff; font-family:inherit; font-size:15px; font-weight:800; line-height:1; border-radius:8px; cursor:pointer; padding:0}
+.jpk-btn:active{background:rgba(91,140,255,.18)}
+.jpk-lab{flex:1; min-width:0; font-size:11px; font-weight:800; color:#e6eefb; letter-spacing:-.2px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.jpk-lab i{font-style:normal; font-size:9px; font-weight:700; color:#9fb6d8; margin-left:3px; font-variant-numeric:tabular-nums}
+.jpk-now{flex:0 0 auto; border:1px solid rgba(91,140,255,.42); background:rgba(91,140,255,.12); color:#cfe0ff; font-family:inherit; font-size:9.5px; font-weight:800; padding:5px 7px; border-radius:8px; cursor:pointer; white-space:nowrap}
+.jpk-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px}
+.jmon{display:flex; flex-direction:column; align-items:center; gap:1px; min-width:0; border:1px solid var(--line2); background:#0b1320; color:#c8d6e8; font-family:inherit; border-radius:8px; padding:5px 2px 6px; cursor:pointer; line-height:1.25}
+.jmon b{font-size:10px; font-weight:800}
+.jmon-v{font-size:9.5px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap}
+.jmon-r{font-size:8px; font-weight:700; color:var(--dim2); font-variant-numeric:tabular-nums; line-height:1.2}
+.jmon.up .jmon-v,.jmon.up .jmon-r{color:var(--up)}
+.jmon.down .jmon-v,.jmon.down .jmon-r{color:var(--down)}
+.jmon.empty{opacity:.55}
+.jmon.on{border-color:rgba(91,140,255,.66); background:linear-gradient(160deg,rgba(91,140,255,.26),rgba(47,107,255,.10)); color:#eef4ff}
+.jwk-wd{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); font-size:8.5px; font-weight:800; color:var(--dim2); text-align:center}
+.jwk-wd span:nth-child(6){color:#8ab4ff}
+.jwk-wd span:nth-child(7){color:#ff9aa8}
+.jwk-list{display:flex; flex-direction:column; gap:3px}
+.jwk{display:flex; flex-direction:column; gap:2px; width:100%; border:1px solid var(--line2); background:#0b1320; color:#c8d6e8; font-family:inherit; border-radius:8px; padding:3px 5px 4px; cursor:pointer}
+.jwk-days{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center}
+.jwk-d{font-size:9px; font-variant-numeric:tabular-nums; color:#9fb6d8}
+.jwk-d.out{color:#3f4d61}
+.jwk-days .jwk-d:nth-child(6){color:#8ab4ff}
+.jwk-days .jwk-d:nth-child(7){color:#ff9aa8}
+.jwk-days .jwk-d.out:nth-child(6),.jwk-days .jwk-d.out:nth-child(7){color:#3f4d61}
+.jwk-f{display:flex; align-items:baseline; gap:4px; flex-wrap:wrap; font-size:8.5px; color:var(--dim2); font-weight:700; font-variant-numeric:tabular-nums}
+.jwk-f b{font-size:9px; font-weight:800; color:#c8d6e8}
+.jwk-rg{color:var(--dim2)}
+.jwk-p,.jwk-s{font-size:9px; font-weight:800; white-space:nowrap}
+.jwk-p.up,.jwk-s.up{color:var(--up)}
+.jwk-p.down,.jwk-s.down{color:var(--down)}
+.jwk-s.none{color:var(--dim2); margin-left:auto}
+.jwk.on{border-color:rgba(91,140,255,.66); background:linear-gradient(160deg,rgba(91,140,255,.22),rgba(47,107,255,.08))}
+.jwk.on b{color:#eef4ff}
+.jstat-h{grid-column:1/-1; display:flex; align-items:baseline; gap:5px; flex-wrap:wrap; padding:1px 2px 0; text-align:left}
+.jstat-h b{font-size:11px; font-weight:800; color:#e6eefb; letter-spacing:-.2px; display:inline}
+.jstat-h span{font-size:8.5px; font-weight:700; color:#9fb6d8}
+.jstat-h em{margin-left:auto; font-style:normal; font-size:8.5px; font-weight:700; color:var(--dim2); font-variant-numeric:tabular-nums}
 .jcard{border:1px solid var(--line); background:var(--card); border-radius:14px; padding:10px 11px 11px; margin-bottom:9px; position:relative; overflow:hidden}
 .jcard::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--down)}
 .jcard.long::before{background:var(--up)}
@@ -769,6 +814,12 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .ass-note{font-size:8.5px; color:var(--dim2); line-height:1.5; margin-top:7px}
 /* 실시간 USD/KRW 환율 · 원화(₩) 환산 줄 */
 .ass-krw{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; margin:-3px 0 3px}
+/* 순수 매매 수익률 — 출금을 빼고 계산한 값 (#96) */
+.ass-rate{display:flex; align-items:baseline; gap:5px; flex-wrap:wrap; margin:-2px 0 8px; padding:5px 7px; border:1px solid rgba(91,140,255,.22); background:rgba(91,140,255,.07); border-radius:9px}
+.ass-rate .ass-rate-l{font-size:9px; font-weight:800; color:#9fb6d8}
+.ass-rate b{font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.3px}
+.ass-rate b.up{color:var(--up)} .ass-rate b.down{color:var(--down)}
+.ass-rate .ass-rate-s{flex:1 1 100%; min-width:0; font-size:8.5px; font-weight:700; color:var(--dim2); line-height:1.4}
 .ass-krw .ass-krw-l{font-size:9.5px; color:var(--dim2); font-weight:700; white-space:nowrap}
 .ass-krw .ass-krw-v{font-size:19px; font-weight:800; letter-spacing:-.5px; color:#cfe0ff; font-variant-numeric:tabular-nums; line-height:1.15}
 .ass-fx{font-size:8.5px; font-weight:800; color:#8ea3c0; border:1px solid rgba(147,162,182,.3); border-radius:6px; padding:1px 5px; line-height:1.55; margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums}
@@ -1788,11 +1839,12 @@ html.locked .lock{display:flex}
       <div class="card jstat-card" id="jStats"></div>
       <div class="jfilter">
         <div class="jtabs jperiod" id="jPeriod" role="group" aria-label="기간 보기"></div>
+        <div class="jpick" id="jPick" hidden></div>
         <div class="jtabs jresult" id="jResult" role="group" aria-label="결과 보기"></div>
         <div class="jsyms" id="jSyms" role="group" aria-label="종목 필터"></div>
       </div>
       <div id="jList"></div>
-      <p class="jnote">진입할 때의 <b>근거 스냅샷</b>(가설·3중 점검·NEoWave·RSI)을 함께 저장하고, 청산할 때 실현 ROE를 계산해 <b>종료됨</b>으로 남깁니다. 새 기록은 바이낸스 선물 <b>왕복 수수료</b>(시장가 0.10% · 지정가 0.04%)를 빼낸 <b>순손익</b>으로 자산현황을 계산하며, 수수료 정보가 없는 예전 기록은 기존 금액을 그대로 둡니다. 기록은 <span id="jSyncNote">이 기기 브라우저(localStorage)에 저장하고 구글 시트와 자동으로 맞춰 폰·PC에서 함께 봅니다.</span> 이 앱은 주문을 실행하지 않으므로 표시된 ROE·수수료는 계산값입니다.</p>
+      <p class="jnote">진입할 때의 <b>근거 스냅샷</b>(가설·3중 점검·NEoWave·RSI)을 함께 저장하고, 청산할 때 실현 ROE를 계산해 <b>종료됨</b>으로 남깁니다. <b>기간 탭</b>에서 <b>전체·월별·주별</b>을 골라 달력 기준 달·주의 <b>수익·수익률·승률·건수</b>만 볼 수 있고, <b>수익률</b>은 실현 순손익 ÷ 그 기간 시작 자산(초기 시드 + 이전 누적 순손익)으로 계산해 <b>출금은 빼고</b> 셈합니다. 새 기록은 바이낸스 선물 <b>왕복 수수료</b>(시장가 0.10% · 지정가 0.04%)를 빼낸 <b>순손익</b>으로 자산현황을 계산하며, 수수료 정보가 없는 예전 기록은 기존 금액을 그대로 둡니다. 기록은 <span id="jSyncNote">이 기기 브라우저(localStorage)에 저장하고 구글 시트와 자동으로 맞춰 폰·PC에서 함께 봅니다.</span> 이 앱은 주문을 실행하지 않으므로 표시된 ROE·수수료는 계산값입니다.</p>
     </section>
   </div><!-- /page-journal -->
 </div>
@@ -9305,12 +9357,12 @@ function addWithdrawal(inp, memoEl){
   const n = parseFloat(inp && inp.value);
   if (!isNum(n) || n <= 0){ toast('출금액 확인', '0보다 큰 USDT 금액을 입력하세요.'); return; }
   const usd = Math.round(n * 100) / 100;
-  assetState.withdrawals.push({ id: 'wd' + Date.now().toString(36), at: Date.now(), usd: usd,
+  assetState.withdrawals.push({ id: 'wd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(), usd: usd,
                                 memo: String((memoEl && memoEl.value) || '').trim().slice(0, 40) });
   saveAssetState();
   renderJournal();
   refreshAutoMargin();
-  toast('출금 기록', usd.toFixed(2) + ' USDT · 총 출금 ' + totalWithdrawals().toFixed(2) + ' USDT');
+  toast('출금 기록', usd.toFixed(2) + ' USDT · 총 출금 ' + totalWithdrawals().toFixed(2) + ' USDT · 수익률은 그대로(출금 제외)');
 }
 function delWithdrawal(id){
   const i = assetState.withdrawals.findIndex(w => w.id === id);
@@ -9334,6 +9386,11 @@ function renderAssetCard(){
   const ws = assetState.withdrawals.slice().sort((a, b) => b.at - a.at);
   const cs = (Array.isArray(assetState.corr) ? assetState.corr : []).slice().sort((a, b) => b.at - a.at);
   const adjTxt = (adj > 0 ? '+' : '−') + Math.abs(adj).toFixed(2);
+  /* 순수 매매 수익률 — 실현 순손익 ÷ 초기 시드. 출금은 분자·분모 어디에도 넣지 않습니다 (#96) */
+  const retBase = baseAsset();
+  const ret = (isNum(retBase) && retBase > 0 && isNum(real)) ? real / retBase * 100 : NaN;
+  const retCls = !isNum(ret) ? '' : ret > 0 ? 'up' : ret < 0 ? 'down' : '';
+  const retTxt = isNum(ret) ? (ret > 0 ? '+' : ret < 0 ? '-' : '') + Math.abs(ret).toFixed(1) + '%' : '—';
   el.innerHTML =
     '<div class="ass-h"><b>💰 현재 자산현황</b><span class="ass-sub">' + (syncEnabled() ? '폰·PC 시트 동기화' : '이 기기 기록 기준') + '</span></div>' +
     '<div class="ass-eq">초기 <b class="num">' + base.toFixed(2) + '</b> + 실현 손익 <b class="num ' + cls(real) + '">' + usd2(real) + '</b>' +
@@ -9348,6 +9405,10 @@ function renderAssetCard(){
           '<span class="ass-op">=</span><span class="ass-si avail"><span>가용</span><b>' + availTxt.toFixed(2) + '</b></span>'
         : '<span class="ass-none">진행 중 포지션 없음 — 전액 가용</span>') +
     '</div>' +
+    '<div class="ass-rate"><span class="ass-rate-l">순수 매매 수익률</span>' +
+      '<b class="num ' + retCls + '">' + retTxt + '</b>' +
+      '<span class="ass-rate-s">실현 순손익 ' + usd2(real) + ' U ÷ 초기 시드 ' + (isNum(base) ? base.toFixed(2) : '—') + ' U' +
+      (wd > 0 ? ' · 출금 ' + wd.toFixed(2) + ' U는 수익률에서 빠짐(잔액에서만 −)' : ' · 출금 없음') + '</span></div>' +
     '<div class="ass-krw"><span class="ass-krw-l">원화 환산</span><b class="ass-krw-v num" id="assKrw">' + krwAmt(availTxt) + '</b>' +
       '<span class="' + fxBadgeCls() + '" id="assFxBadge">' + fxBadgeTxt() + '</span></div>' +
     '<div class="ass-krw-sub" id="assKrwSub">' + fxSubLine(real, hasOpen ? op : NaN, adj) + '</div>' +
@@ -9367,11 +9428,11 @@ function renderAssetCard(){
       cs.map(c => '<div class="ass-adj-i"><span class="ass-adj-t">' + kst(c.at, true) + ' · ' + escHtml(c.memo || '잔액 맞추기') + '</span>' +
         '<span class="ass-adj-n ' + (c.delta > 0 ? 'up' : 'down') + '">' + usd2(+c.delta) + '</span>' +
         '<button class="j-mini warn" data-adel="' + c.id + '" type="button">삭제</button></div>').join('') + '</div>' : '') +
-    (ws.length ? '<div class="ass-wd"><div class="ass-wd-h">출금 내역 ' + ws.length + '건<b>-' + wd.toFixed(2) + ' USDT</b></div>' +
+    (ws.length ? '<div class="ass-wd"><div class="ass-wd-h">출금 내역 ' + ws.length + '건 · 수익률 제외<b>-' + wd.toFixed(2) + ' USDT</b></div>' +
       ws.map(w => '<div class="ass-wd-i"><span class="ass-wd-t">' + kst(w.at, true) + ' · <span>' + escHtml(w.memo || '메모 없음') + '</span></span>' +
         '<span class="ass-wd-n">-' + (+w.usd).toFixed(2) + '</span>' +
         '<button class="j-mini warn" data-wdel="' + w.id + '" type="button">삭제</button></div>').join('') + '</div>' : '') +
-    '<div class="ass-note">현재 자산이 바이낸스 앱과 다르면 <b>가용 잔액 맞추기</b>에 실제 가용(사용 가능) 잔액을 넣고 [맞추기]를 누르세요 — 차액을 <b>보정</b>으로 남기고 가용 잔액만 맞춥니다(실현 손익·출금 기록은 그대로). <b>총 자산</b>은 초기 금액 + 실현 손익 − 출금이고, 진행 중 포지션에 투입한 <b>증거금</b>은 총 자산에는 그대로 있는 대신 <b>가용 자산에서만</b> 빠집니다 — 익절·손절·수동 청산(부분 청산은 남은 비중만큼 유지)하면 다시 가용으로 돌아오고 실현 손익도 함께 반영됩니다. 증거금 비중(%)·권장 증거금도 가용 자산 기준입니다. 초기 금액·보정·출금 내역은 ' + (syncEnabled() ? '구글 시트와 함께 저장됩니다.' : '이 기기에만 저장됩니다.') + ' 실현 손익은 기록마다 입력한 <b>투입 증거금 × 실현 ROE</b>에서 <b>왕복 수수료</b>를 뺀 순손익으로 계산하며, 진행 중 포지션의 미실현 손익은 현재가 기준 참고값(예상 수수료 차감)입니다.</div>';
+    '<div class="ass-note">현재 자산이 바이낸스 앱과 다르면 <b>가용 잔액 맞추기</b>에 실제 가용(사용 가능) 잔액을 넣고 [맞추기]를 누르세요 — 차액을 <b>보정</b>으로 남기고 가용 잔액만 맞춥니다(실현 손익·출금 기록은 그대로). <b>총 자산</b>은 초기 금액 + 실현 손익 − 출금이고, 진행 중 포지션에 투입한 <b>증거금</b>은 총 자산에는 그대로 있는 대신 <b>가용 자산에서만</b> 빠집니다 — 익절·손절·수동 청산(부분 청산은 남은 비중만큼 유지)하면 다시 가용으로 돌아오고 실현 손익도 함께 반영됩니다. <b>순수 매매 수익률</b>은 <b>실현 순손익 ÷ 초기 시드</b>로 계산하며 <b>출금·보정은 들어가지 않습니다</b> — 출금은 잔액(총 자산)에서만 빠지고 성과를 나나내지 않습니다. 증거금 비중(%)·권장 증거금도 가용 자산 기준입니다. 초기 금액·보정·출금 내역은 ' + (syncEnabled() ? '구글 시트와 함께 저장됩니다.' : '이 기기에만 저장됩니다.') + ' 실현 손익은 기록마다 입력한 <b>투입 증거금 × 실현 ROE</b>에서 <b>왕복 수수료</b>를 뺀 순손익으로 계산하며, 진행 중 포지션의 미실현 손익은 현재가 기준 참고값(예상 수수료 차감)입니다.</div>';
   const initEl = $('#assInit'), saveEl = $('#assSave'), wdEl = $('#assWd'), wmEl = $('#assWdMemo'), addEl = $('#assWdAdd');
   const fixEl = $('#assFix'), fixGo = $('#assFixGo');
   if (saveEl) saveEl.addEventListener('click', () => setInitialAmount(initEl && initEl.value));
@@ -9470,13 +9531,21 @@ const EXIT_REASON = {
 };
 const EXIT_ORDER = ['tp1be', 'tp2', 'stop', 'manual'];
 let tradeLog = [];
-const jFilter = { period:'all', sym:'ALL', result:'all' };
+const jFilter = { period:'all', sym:'ALL', result:'all', month:'', week:'' };
 const JPERIOD_KEY = 'maeyo.journal.period.v1';
-const JPERIOD = [['all', '전체'], ['week', '주별'], ['month', '월별']];
+const JPERIOD = [['all', '전체'], ['month', '월별'], ['week', '주별']];
 function loadJournalPeriod(){
   const v = store(JPERIOD_KEY);
   jFilter.period = (v === 'week' || v === 'month') ? v : 'all';
 }
+/* 기간 선택기(달력 월·주) — 마지막으로 보던 달/주를 이 기기에 기억합니다. */
+const JPICK_KEY = 'maeyo.journal.pick.v1';
+function loadJournalPick(){
+  const v = store(JPICK_KEY) || {};
+  jFilter.month = /^\d{4}-\d{2}$/.test(String(v.month || '')) ? v.month : monthBucket(Date.now()).key;
+  jFilter.week  = /^\d{4}-\d{2}-\d{2}$/.test(String(v.week || '')) ? v.week : weekBucket(Date.now()).key;
+}
+function saveJournalPick(){ store(JPICK_KEY, { month: jFilter.month, week: jFilter.week }); }
 
 function parseLev(){ return clamp(parseInt(($('#fLev') || {}).value, 10) || 5, 1, 50); }
 function escHtml(s){
@@ -10612,29 +10681,133 @@ function renderJournalStats(cardsArg){
   const el = $('#jStats');
   if (!el) return;
   const cards = Array.isArray(cardsArg) ? cardsArg : journalCards();
-  const open = cards.filter(e => e.status === 'open');
-  const closed = cards.filter(e => e.status === 'closed');
-  const roes = closed.map(e => e.roe).filter(isNum);
-  /* 승률은 본전(ROE 0)을 빼고 승/(승+패)로 계산합니다 */
-  const wins = roes.filter(v => v > 0).length;
-  const losses = roes.filter(v => v < 0).length;
-  const evens = roes.filter(v => v === 0).length;
-  const decided = wins + losses;
-  const rate = decided ? wins / decided * 100 : NaN;
-  const avg = roes.length ? roes.reduce((a, b) => a + b, 0) / roes.length : NaN;
-  /* 총 손익은 수수료를 뺀 순손익 기준(수수료 정보가 없는 옛 기록은 그대로) */
-  const pnlSum = closed.reduce((a, e) => { const v = netPnlUsd(e, e.roe); return a + (isNum(v) ? v : 0); }, 0);
+  const period = jFilter.period;
+  const inPeriod = period === 'month' || period === 'week';
+  const key = period === 'month' ? jFilter.month : period === 'week' ? safeWeekKey(jFilter.week) : '';
+  const a = periodAgg(cards);
+  /* 수익률 분모 — 기간 모드는 그 기간 시작 자산, 전체는 초기 시드. 출금은 들어가지 않습니다(#96) */
+  const sum = periodSummary(cards, period, key);
+  const ret = sum.rate;
+  const base = sum.base;
+  const avg = a.avg;
   const avgCls = !isNum(avg) ? '' : avg > 0 ? 'up' : avg < 0 ? 'down' : '';
-  const pnlCls = !closed.length ? '' : pnlSum > 0 ? 'up' : pnlSum < 0 ? 'down' : '';
+  const pnlCls = !a.closedN ? '' : a.pnl > 0 ? 'up' : a.pnl < 0 ? 'down' : '';
+  const retCls = !isNum(ret) ? '' : ret > 0 ? 'up' : ret < 0 ? 'down' : '';
   const filtered = jFilter.result !== 'all' || jFilter.sym !== 'ALL';
   const cell = (lab, val, sub, cls, extra) => '<div class="jstat"><label>' + lab + '</label><b class="' + (cls || '') + (extra ? ' ' + extra : '') + '">' + val + '</b><small>' + sub + '</small></div>';
-  el.innerHTML =
-    cell('총 매매', cards.length + '건', filtered ? (jFilter.result !== 'all' ? JRESULT_LABEL[jFilter.result] : '필터 적용') + ' 기준' : '이 기기 기록', '') +
-    cell('진행 중', open.length + '건', open.length ? '최장 ' + heldTime(Math.min.apply(null, open.map(e => e.at))) : '없음', '') +
-    cell('종료(승/패)', closed.length + '건', wins + '승 ' + losses + '패' + (evens ? ' · 본전 ' + evens : ''), '') +
-    cell('승률', isNum(rate) ? rate.toFixed(1) + '%' : '—', decided ? wins + '승 ' + losses + '패 기준' : '종료 기록 없음', '') +
-    cell('총 손익', isNum(pnlSum) ? (pnlSum > 0 ? '+' : '') + pnlSum.toFixed(2) : '—', closed.length ? '수수료 차감 순손익 USDT' : '종료 기록 없음', pnlCls, 'sm') +
-    cell('평균 ROE', isNum(avg) ? roeTxt(avg) : '—', roes.length ? roes.length + '건 기준' : '종료 기록 없음', avgCls);
+  const head = !inPeriod ? '' : (function(){
+    const label = period === 'month'
+      ? monthKeyText(key)
+      : (function(){ const wb = weekBucket(tsOfWeekKey(key)); return wb.label + ' ' + wb.sub; })();
+    return '<div class="jstat-h">' +
+      '<b>📅 ' + escHtml(label) + '</b>' +
+      '<span>' + (period === 'month' ? '달력 기준 그 달' : '월~일 주 기준') + '</span>' +
+      '<em>수익률 분모 ' + (isNum(base) ? base.toFixed(2) + ' U' : '—') + ' · 출금 제외</em></div>';
+  })();
+  el.innerHTML = head +
+    cell(inPeriod ? '기간 매매' : '총 매매', a.n + '건',
+      inPeriod ? (period === 'month' ? monthKeyText(key) : '선택한 주') + ' 기준'
+               : (filtered ? (jFilter.result !== 'all' ? JRESULT_LABEL[jFilter.result] : '필터 적용') + ' 기준' : '이 기기 기록'), '') +
+    cell('진행 중', a.open + '건', a.open ? '최장 ' + heldTime(Math.min.apply(null, cards.filter(e => e.status === 'open').map(e => e.at))) : '없음', '') +
+    cell('종료(승/패)', a.closedN + '건', a.wins + '승 ' + a.loss + '패' + (a.even ? ' · 본전 ' + a.even : ''), '') +
+    cell('승률', isNum(a.rate) ? a.rate.toFixed(1) + '%' : '—', (a.wins + a.loss) ? a.wins + '승 ' + a.loss + '패 기준' : '종료 기록 없음', '') +
+    cell(inPeriod ? '수익(순손익)' : '총 손익', a.closedN ? pnlShort(a.pnl) : '—',
+      a.closedN ? '수수료 차감 순손익 USDT' : '종료 기록 없음', pnlCls, 'sm') +
+    cell('수익률', isNum(ret) ? pctShort(ret) : '—',
+      isNum(base) ? (inPeriod ? '기간 시작 자산 ' : '초기 시드 ') + base.toFixed(2) + ' 기준' : '기준 자산 없음', retCls) +
+    cell('평균 ROE', isNum(avg) ? roeTxt(avg) : '—', isNum(avg) ? a.closedN + '건 기준' : '종료 기록 없음', avgCls);
+}
+
+/* ---------- 기간 선택기 — 달력 월·주 ---------- */
+function renderPeriodPick(){
+  const el = $('#jPick');
+  if (!el) return;
+  const period = jFilter.period;
+  if (period !== 'month' && period !== 'week'){ el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  el.innerHTML = period === 'month' ? monthPickHtml() : weekPickHtml();
+}
+function periodPickRateHtml(period, key){
+  const sum = periodSummary(tradeLog.filter(e => periodKeyOf(e.at, period) === key), period, key);
+  if (!sum.agg.closedN) return '<span class="jpk-s none">—</span>';
+  const cls = sum.agg.pnl > 0 ? 'up' : sum.agg.pnl < 0 ? 'down' : '';
+  return '<span class="jpk-p ' + cls + '">' + pnlShort(sum.agg.pnl) + '</span>' +
+         '<span class="jpk-s ' + cls + '">' + pctShort(sum.rate) + '</span>';
+}
+function monthPickHtml(){
+  const key = jFilter.month;
+  const p = ymParts(key) || ymParts(monthBucket(Date.now()).key);
+  const map = groupByPeriod('month');
+  const cells = monthKeysOfYear(p.y).map((mk, i) => {
+    const list = map.get(mk) || [];
+    const on = mk === key;
+    const has = list.some(e => e.status === 'closed');
+    const pnl = periodAgg(list).pnl;
+    const cls = !has ? 'empty' : pnl > 0 ? 'up' : pnl < 0 ? 'down' : 'flat';
+    return '<button class="jmon ' + cls + (on ? ' on' : '') + '" data-jmonth="' + mk + '" type="button" aria-pressed="' + on + '">' +
+      '<b>' + JPICK_MONTHS[i] + '</b>' +
+      '<span class="jmon-v">' + (has ? pnlShort(pnl) : list.length ? '진행' : '—') + '</span>' +
+      '<span class="jmon-r">' + (has ? pctShort(periodSummary(list, 'month', mk).rate) : '') + '</span>' +
+    '</button>';
+  }).join('');
+  return '<div class="jpk-nav">' +
+      '<button class="jpk-btn" data-jnav="year-1" type="button" aria-label="이전 해">‹</button>' +
+      '<span class="jpk-lab">' + p.y + '년 <i>달력 월 선택</i></span>' +
+      '<button class="jpk-btn" data-jnav="year+1" type="button" aria-label="다음 해">›</button>' +
+      '<button class="jpk-now" data-jnow="month" type="button">이번 달</button>' +
+    '</div>' +
+    '<div class="jpk-grid">' + cells + '</div>';
+}
+function weekPickHtml(){
+  const key = safeWeekKey(jFilter.week);
+  const wb = weekBucket(tsOfWeekKey(key));
+  const calMonth = String(key).slice(0, 7);
+  const map = groupByPeriod('week');
+  const rows = monthWeeks(calMonth).map(w => {
+    const list = map.get(w.key) || [];
+    const on = w.key === key;
+    const has = list.some(e => e.status === 'closed');
+    const pnl = periodAgg(list).pnl;
+    const cls = !has ? 'empty' : pnl > 0 ? 'up' : pnl < 0 ? 'down' : 'flat';
+    const days = w.days.map(d => '<span class="jwk-d' + (d.inMonth ? '' : ' out') + '">' + (d.inMonth ? d.d : '') + '</span>').join('');
+    return '<button class="jwk ' + cls + (on ? ' on' : '') + '" data-jweek="' + w.key + '" type="button" aria-pressed="' + on + '">' +
+      '<span class="jwk-days">' + days + '</span>' +
+      '<span class="jwk-f">' +
+        '<b>' + escHtml(w.label) + '</b>' +
+        '<span class="jwk-rg">' + w.range + '</span>' +
+        (has ? '<span class="jwk-p ' + cls + '">' + pnlShort(pnl) + '</span>' +
+               '<span class="jwk-s ' + cls + '">' + pctShort(periodSummary(list, 'week', w.key).rate) + '</span>' :
+               '<span class="jwk-s none">' + (list.length ? '진행 ' + list.length + '건' : '기록 없음') + '</span>') +
+      '</span></button>';
+  }).join('');
+  const head = '<div class="jwk-wd">' + JPICK_WD.map(d => '<span>' + d + '</span>').join('') + '</div>';
+  return '<div class="jpk-nav">' +
+      '<button class="jpk-btn" data-jnav="week-1" type="button" aria-label="이전 주">‹</button>' +
+      '<span class="jpk-lab">' + escHtml(wb.label) + ' <i>' + wb.sub + '</i></span>' +
+      '<button class="jpk-btn" data-jnav="week+1" type="button" aria-label="다음 주">›</button>' +
+      '<button class="jpk-now" data-jnow="week" type="button">이번 주</button>' +
+    '</div>' +
+    head + '<div class="jwk-list">' + rows + '</div>';
+}
+/* 선택기 이동·오늘로 — 달(해)·주 단위 */
+function pickNav(cmd){
+  const s = String(cmd || '');
+  const d = s.slice(-1) === '+' ? 1 : -1;
+  if (s.indexOf('year') === 0){
+    const next = yearKeyShift(jFilter.month, d);
+    if (ymParts(next)) jFilter.month = next;
+  } else if (s.indexOf('week') === 0){
+    const next = weekKeyShift(jFilter.week, d);
+    if (next) jFilter.week = next;              /* 주가 달을 넘어가면 달력도 그 달로 따라갑니다 */
+  } else return;
+  saveJournalPick();
+  renderJournal();
+}
+function pickNow(period){
+  if (period === 'week') jFilter.week = weekBucket(Date.now()).key;
+  else jFilter.month = monthBucket(Date.now()).key;
+  saveJournalPick();
+  renderJournal();
 }
 function renderJournalFilters(){
   const pEl = $('#jPeriod');
@@ -10647,6 +10820,8 @@ function renderJournalFilters(){
       return '<button class="jtab' + (on ? ' on' : '') + '" data-jperiod="' + k + '" type="button" aria-pressed="' + on + '">' + l + ' <b>' + n + '</b></button>';
     }).join('');
   }
+  /* 달력 월·주 선택기 — 월별·주별 탭에서만 보입니다 */
+  renderPeriodPick();
   /* 승 / 패 / 진행중 — 결과만 골라 보기 */
   const rEl = $('#jResult');
   if (rEl){
@@ -10673,9 +10848,9 @@ function renderJournalFilters(){
 /* ---------- 기간 보기: KST 기준 주(월~일)·월 묶음 ---------- */
 const jp2 = n => (n < 10 ? '0' : '') + n;
 function kstYmd(ts){
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date(ts));
-  const g = t => parseInt((parts.find(p => p.type === t) || {}).value, 10);
-  return { y: g('year'), m: g('month'), d: g('day') };
+  /* 한국은 서머타임이 없어 UTC+9 고정 — 기기 로케일·Intl 지원과 상관없이 같은 날짜가 나오게 합니다. */
+  const d = new Date((isNum(ts) ? ts : 0) + 9 * 3600 * 1000);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
 }
 function weekBucket(ts){
   const { y, m, d } = kstYmd(ts);
@@ -10696,6 +10871,171 @@ function monthBucket(ts){
   const { y, m } = kstYmd(ts);
   return { key: y + '-' + jp2(m), label: y + '년 ' + m + '월', sub: '' };
 }
+
+/* ---------- 기간 키 · 집계 · 수익률 (순수 계산) ----------
+   · 기간은 «진입 시각(KST) 달력» 기준 — 달은 1일~말일, 주는 월요일~일요일. 청산이 다음 주·달로 넘어가도
+     들어간 주·달에 잽힙니다.
+   · 손익은 그 기간 기록의 «수수료 차감 순손익» 합계이고, 진행 중 포지션은 건수만 세고 손익에 넣지 않습니다.
+   · 수익률 = 기간 손익 ÷ 기간 시작 자산.
+     기간 시작 자산 = 초기 금액(원래 넣은 시드) + 그 기간 전까지의 누적 순손익.
+     출금(원금 회수·외부 출금)과 잔액 보정은 분자·분모 어디에도 넣지 않습니다 — 출금이 수익률을 왜곡하지 않는 이유입니다(#96). */
+function periodKeyOf(ts, period){
+  if (!isNum(ts) || !ts) return '';
+  if (period === 'month') return monthBucket(ts).key;
+  if (period === 'week') return weekBucket(ts).key;
+  return 'all';
+}
+/* 기준 시드 — 화면의 '초기 금액'(보정을 빼고 원래 넣은 시드) */
+function seedBaseUsd(){ const v = baseAsset(); return isNum(v) ? v : NaN; }
+/* 기간 건수·숭패·숭률·평균 ROE·순손익 합계 */
+function periodAgg(cards){
+  const list = Array.isArray(cards) ? cards : [];
+  const closed = list.filter(e => e && e.status === 'closed');
+  const roes = closed.map(e => e.roe).filter(isNum);
+  const wins = roes.filter(v => v > 0).length;
+  const losses = roes.filter(v => v < 0).length;
+  const evens = roes.filter(v => v === 0).length;
+  const pnl = closed.reduce((a, e) => { const v = netPnlUsd(e, e.roe); return a + (isNum(v) ? v : 0); }, 0);
+  return {
+    n: list.length,
+    open: list.filter(e => e && e.status === 'open').length,
+    closedN: closed.length,
+    wins: wins, loss: losses, even: evens,
+    rate: (wins + losses) ? wins / (wins + losses) * 100 : NaN,
+    avg: roes.length ? roes.reduce((a, b) => a + b, 0) / roes.length : NaN,
+    pnl: Math.round(pnl * 100) / 100
+  };
+}
+/* 그 기간이 시작될 때의 기준 자산 — 시드 + 그 기간 전까지의 누적 순손익 (출금·보정 제외) */
+function periodStartAsset(period, key){
+  const seed = seedBaseUsd();
+  if (period !== 'month' && period !== 'week') return seed;
+  if (!key || !isNum(seed)) return seed;
+  const prior = tradeLog.filter(e => e && e.status === 'closed' && periodKeyOf(e.at, period) < key)
+    .reduce((a, e) => { const v = netPnlUsd(e, e.roe); return a + (isNum(v) ? v : 0); }, 0);
+  return Math.round((seed + prior) * 100) / 100;
+}
+function rateOfPnl(pnl, base){
+  return isNum(pnl) && isNum(base) && base > 0 ? pnl / base * 100 : NaN;
+}
+/* 기간 요약 — { agg, base, rate } — 종료 기록이 없으면 수익률은 없음(NaN) */
+function periodSummary(cards, period, key){
+  const agg = periodAgg(cards);
+  const base = periodStartAsset(period, key);
+  const rate = agg.closedN ? rateOfPnl(agg.pnl, base) : NaN;
+  return { agg: agg, base: base, rate: rate };
+}
+/* 전체 수익률 — 순수 매매 손익 ÷ 초기 시드 (출금 제외) */
+function tradeReturnPct(){
+  const agg = periodAgg(tradeLog);
+  return agg.closedN ? rateOfPnl(agg.pnl, seedBaseUsd()) : NaN;
+}
+/* 기간별로 기록 모으기 — { key: [기록…] } */
+function groupByPeriod(period, cardsArg){
+  const cards = Array.isArray(cardsArg) ? cardsArg : tradeLog;
+  const map = new Map();
+  cards.forEach(e => {
+    const k = periodKeyOf(e.at, period);
+    if (!k) return;
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(e);
+  });
+  return map;
+}
+/* 손익·수익률을 좁은 칸에 넣기 위한 짧은 표기 */
+function pnlShort(v){
+  if (!isNum(v)) return '—';
+  const a = Math.abs(v);
+  return (v > 0 ? '+' : v < 0 ? '-' : '') + (a >= 100 ? a.toFixed(0) : a.toFixed(1));
+}
+function pctShort(v){
+  if (!isNum(v)) return '—';
+  return (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(1) + '%';
+}
+/* ---- 달력 선택기 보조 (KST 달력 날짜, 주는 월요일 시작) ---- */
+const JPICK_WD = ['월', '화', '수', '목', '금', '토', '일'];
+const JPICK_MONTHS = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
+function ymParts(key){
+  const p = String(key || '').split('-');
+  const y = parseInt(p[0], 10), m = parseInt(p[1], 10);
+  return (isNum(y) && isNum(m) && m >= 1 && m <= 12) ? { y: y, m: m } : null;
+}
+function monthKeyText(key){
+  const p = ymParts(key);
+  return p ? p.y + '년 ' + p.m + '월' : '—';
+}
+function monthKeyShift(key, delta){        /* 달 단위 이동 */
+  const p = ymParts(key);
+  if (!p) return '';
+  const d = new Date(Date.UTC(p.y, p.m - 1 + (parseInt(delta, 10) || 0), 1));
+  return d.getUTCFullYear() + '-' + jp2(d.getUTCMonth() + 1);
+}
+function yearKeyShift(key, delta){         /* 해 단위 이동 (그 달 유지) */
+  const p = ymParts(key);
+  return p ? (p.y + (parseInt(delta, 10) || 0)) + '-' + jp2(p.m) : '';
+}
+function monthKeysOfYear(year){
+  const y = parseInt(year, 10);
+  const out = [];
+  for (let m = 1; m <= 12; m++) out.push(y + '-' + jp2(m));
+  return out;
+}
+/* 'YYYY-MM-DD'(월요일) → 그 날짜의 ts (달력 날짜 비교용 UTC 자정) */
+function tsOfWeekKey(key){
+  const p = String(key || '').split('-');
+  const y = parseInt(p[0], 10), m = parseInt(p[1], 10), d = parseInt(p[2], 10);
+  return (isNum(y) && isNum(m) && isNum(d)) ? Date.UTC(y, m - 1, d) : NaN;
+}
+function weekKeyShift(key, delta){
+  const t = tsOfWeekKey(key);
+  if (!isNum(t)) return '';
+  const d = new Date(t + (parseInt(delta, 10) || 0) * 7 * 86400000);
+  return d.getUTCFullYear() + '-' + jp2(d.getUTCMonth() + 1) + '-' + jp2(d.getUTCDate());
+}
+/* 그 달 달력에 걸린 주(월~일) 목록 — 달에 들어간 주만, 시작(월요일) 키·날짜 범위·표시용 날짜 배열 */
+function monthWeeks(key){
+  const p = ymParts(key);
+  if (!p) return [];
+  const y = p.y, m = p.m;
+  const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();   /* 0=일요일 */
+  const back = (firstDow + 6) % 7;                                 /* 그 주의 월요일까지 */
+  const start = Date.UTC(y, m - 1, 1 - back);
+  const weeks = [];
+  for (let w = 0; w < 6; w++){
+    const mon = start + w * 7 * 86400000;
+    const md = new Date(mon);
+    const ed = new Date(mon + 6 * 86400000);
+    const days = [];
+    let inMonth = 0;
+    for (let i = 0; i < 7; i++){
+      const dd = new Date(mon + i * 86400000);
+      const same = dd.getUTCMonth() === m - 1;
+      if (same) inMonth++;
+      days.push({ d: dd.getUTCDate(), inMonth: same });
+    }
+    if (!inMonth) break;                                           /* 달에 하나도 안 걸린 주는 빼기 */
+    const wkey = md.getUTCFullYear() + '-' + jp2(md.getUTCMonth() + 1) + '-' + jp2(md.getUTCDate());
+    const wb = weekBucket(mon);
+    weeks.push({
+      key: wkey,
+      label: wb.label,                                             /* 2026년 12월 1주차 (월요일 기준) */
+      range: jp2(md.getUTCMonth() + 1) + '/' + jp2(md.getUTCDate()) + '~' + jp2(ed.getUTCMonth() + 1) + '/' + jp2(ed.getUTCDate()),
+      sub: wb.sub,
+      days: days,
+      inMonth: inMonth
+    });
+  }
+  return weeks;
+}
+/* 주 키가 깨졌으면 이번 주로 되돌립니다 (저장값이 이상해도 화면이 깨지지 않게) */
+function safeWeekKey(key){
+  return isNum(tsOfWeekKey(key)) ? key : weekBucket(Date.now()).key;
+}
+/* 그 달에서 선택된 주가 있는지 — 없으면 달의 첫 주를 기본 선택으로 */
+function firstWeekKeyOfMonth(key){
+  const ws = monthWeeks(key);
+  return ws.length ? ws[0].key : '';
+}
 function periodGroups(cards){
   const p = jFilter.period;
   const map = new Map();
@@ -10707,16 +11047,18 @@ function periodGroups(cards){
   });
   const groups = Array.from(map.values()).sort((a, b) => a.key < b.key ? 1 : a.key > b.key ? -1 : 0);
   groups.forEach(g => {
-    const closed = g.items.filter(e => e.status === 'closed');
-    const roes = closed.map(e => e.roe).filter(isNum);
-    g.n = g.items.length;
-    g.open = g.items.filter(e => e.status === 'open').length;
-    g.win = roes.filter(v => v > 0).length;
-    g.loss = roes.filter(v => v < 0).length;
-    g.even = roes.filter(v => v === 0).length;
-    g.rate = (g.win + g.loss) ? g.win / (g.win + g.loss) * 100 : NaN;
-    g.closedN = roes.length;
-    g.avg = roes.length ? roes.reduce((a, b) => a + b, 0) / roes.length : NaN;
+    const a = periodAgg(g.items);
+    g.n = a.n;
+    g.open = a.open;
+    g.win = a.wins;
+    g.loss = a.loss;
+    g.even = a.even;
+    g.rate = a.rate;
+    g.closedN = a.closedN;
+    g.avg = a.avg;
+    g.pnl = a.pnl;
+    g.base = periodStartAsset(p, g.key);
+    g.ret = g.closedN ? rateOfPnl(g.pnl, g.base) : NaN;
   });
   return groups;
 }
@@ -10728,6 +11070,8 @@ function periodCounts(){
 function jGroupHead(g){
   const avg = g.avg;
   const avgCls = !isNum(avg) ? 'flat' : avg > 0 ? 'up' : avg < 0 ? 'down' : 'flat';
+  const pnl = isNum(g.pnl) ? g.pnl : NaN;
+  const pnlCls = !g.closedN ? 'flat' : pnl > 0 ? 'up' : pnl < 0 ? 'down' : 'flat';
   return '<div class="jgrp-h">' +
     '<div class="jgrp-t">' + escHtml(g.label) + (g.sub ? '<span>' + escHtml(g.sub) + '</span>' : '') + '</div>' +
     '<div class="jgrp-sum">' +
@@ -10737,6 +11081,8 @@ function jGroupHead(g){
       '<span class="jchip l">패 ' + g.loss + '</span>' +
       (g.even ? '<span class="jchip">본전 ' + g.even + '</span>' : '') +
       '<span class="jchip r">승률 ' + (isNum(g.rate) ? g.rate.toFixed(1) + '%' : '—') + '</span>' +
+      '<span class="jchip p ' + pnlCls + '">수익 ' + (g.closedN ? pnlShort(pnl) + ' U' : '—') + '</span>' +
+      '<span class="jchip p ' + pnlCls + '">수익률 ' + (g.closedN ? pctShort(g.ret) : '—') + '</span>' +
       '<span class="jchip a ' + avgCls + '">평균 ROE ' + (isNum(avg) ? roeTxt(avg) : '—') + '</span>' +
     '</div></div>';
 }
@@ -10750,6 +11096,14 @@ function journalCards(){
     return true;
   });
   return list.sort((a, b) => a.status === b.status ? (b.at - a.at) : (a.status === 'open' ? -1 : 1));
+}
+/* 기간 탭에서 고른 달·주의 기록만 — 해당 기간의 수익·수익률만 보이게 합니다(#95) */
+function periodCards(cards){
+  const period = jFilter.period;
+  if (period !== 'month' && period !== 'week') return cards;
+  const key = period === 'month' ? jFilter.month : safeWeekKey(jFilter.week);
+  if (!key) return cards;
+  return cards.filter(e => periodKeyOf(e.at, period) === key);
 }
 function jSnapHtml(e){
   const s = e.snap;
@@ -11211,13 +11565,16 @@ function renderJournal(){
   if (ae && ae.classList && ae.classList.contains('j-memo-inp')) return;  /* 메모 입력 중에는 다시 그리지 않음 */
   if (ae && ae.tagName === 'INPUT' && ae.closest && ae.closest('#jAsset')) return;   /* 자산현황 입력 중에만 다시 그리지 않음 */
   renderAssetCard();
-  const cards = journalCards();
+  const cards = periodCards(journalCards());
   renderJournalStats(cards);
   renderJournalFilters();
   renderOrders();
   if (!cards.length){
+    const inPeriod = jFilter.period === 'month' || jFilter.period === 'week';
     list.innerHTML = tradeLog.length
-      ? '<div class="j-empty"><b>이 조건에 맞는 기록이 없습니다</b>기간·상태·결과·종목 필터를 바꾸면 다른 기록이 보입니다.</div>'
+      ? '<div class="j-empty"><b>' + (inPeriod ? '이 기간에 기록이 없습니다' : '이 조건에 맞는 기록이 없습니다') + '</b>' +
+        (inPeriod ? '위 달력에서 다른 달·주를 고르거나 기간 탭을 <b>전체</b>로 바꾸면 모든 기록이 보입니다.'
+                  : '기간·상태·결과·종목 필터를 바꾸면 다른 기록이 보입니다.') + '</div>'
       : '<div class="j-empty"><b>아직 기록이 없습니다</b>1페이지에서 <strong>🎯 이 타점 진입 기록</strong>을 누르면 그 시점의 근거 스냅샷과 함께 여기에 남습니다.</div>';
   } else if (jFilter.period === 'all'){
     list.innerHTML = cards.map(jCard).join('');
@@ -11286,11 +11643,15 @@ function bindJournal(){
   if (!page || page.dataset.bound === '1') return;
   page.dataset.bound = '1';
   page.addEventListener('click', ev => {
-    const t = ev.target.closest('[data-jperiod],[data-jresult],[data-jsym],[data-jexit],[data-jchart],[data-jdel],[data-jmemo],[data-jmemosave],[data-jmemocancel],[data-jmargin],[data-jmarginsave],[data-jfee],[data-jfeesave],[data-jat],[data-jatsave],[data-jatcancel],[data-jrev],[data-wdel],[data-adel],[data-ofill],[data-ocancel]');
+    const t = ev.target.closest('[data-jperiod],[data-jresult],[data-jsym],[data-jexit],[data-jchart],[data-jdel],[data-jmemo],[data-jmemosave],[data-jmemocancel],[data-jmargin],[data-jmarginsave],[data-jfee],[data-jfeesave],[data-jat],[data-jatsave],[data-jatcancel],[data-jrev],[data-jmonth],[data-jweek],[data-jnav],[data-jnow],[data-wdel],[data-adel],[data-ofill],[data-ocancel]');
     if (!t) return;
     if (t.hasAttribute('data-ofill')){ fillOrder(t.dataset.ofill); return; }
     if (t.hasAttribute('data-ocancel')){ cancelOrder(t.dataset.ocancel); return; }
     if (t.hasAttribute('data-jperiod')){ jFilter.period = t.dataset.jperiod; store(JPERIOD_KEY, jFilter.period); renderJournal(); return; }
+    if (t.hasAttribute('data-jmonth')){ jFilter.month = t.dataset.jmonth; saveJournalPick(); renderJournal(); return; }
+    if (t.hasAttribute('data-jweek')){ jFilter.week = t.dataset.jweek; saveJournalPick(); renderJournal(); return; }
+    if (t.hasAttribute('data-jnav')){ pickNav(t.dataset.jnav); return; }
+    if (t.hasAttribute('data-jnow')){ pickNow(t.dataset.jnow); return; }
     if (t.hasAttribute('data-jresult')){ jFilter.result = t.dataset.jresult; renderJournal(); return; }
     if (t.hasAttribute('data-jsym')){ jFilter.sym = t.dataset.jsym; renderJournal(); return; }
     if (t.hasAttribute('data-jexit')){ openExitSheet(t.dataset.jexit); return; }
@@ -12343,6 +12704,7 @@ function init(){
   loadFxRate();
   loadOrders();
   loadJournalPeriod();
+  loadJournalPick();
   /* 첫 화면 — 매매 중 종목이 있으면 가장 최근 진입한 그 종목, 없으면 정렬 1번째 종목을 기본 선택 */
   const firstOpen = openTradesByRecency()[0];
   if (firstOpen) state.sym = firstOpen;
