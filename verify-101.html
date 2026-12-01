@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>#101 검증 하네스</title>
+<style>body{background:#0b1220;color:#dbe6f5;font:13px/1.5 system-ui,sans-serif;margin:12px}pre{white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace}</style>
+</head><body>
+<h3>#101 맞춘 잔액 고정 · 실현 손익 초기 금액 맞춤 — 390×844 / 1280×900 검증</h3>
+<pre id="out">RUNNING</pre>
+<script>
+(async () => {
+  const log = [];
+  const say = m => { log.push(m); document.getElementById('out').textContent = log.join('\n'); };
+  let raw;
+  try { raw = await (await fetch('index.html?t=' + Date.now(), { cache: 'no-store' })).text(); }
+  catch (e) { say('FETCH FAIL ' + e.message); return; }
+  /* 동기화만 끔 — 구글 시트에 아무것도 쓰지 않는 격리 검증 */
+  const patched = raw.replace(/const SYNC_URL = '[^']*';/, "const SYNC_URL = '';");
+  if (!/const SYNC_URL = '';/.test(patched)) { say('PATCH FAIL — SYNC_URL 을 못 찾음'); return; }
+  /* 보정이 있는 상태(초기 730 + 잔액 맞추기 −255.63 = 기준값 474.37)를 흉내 — 실현 손익 내역 줄까지 렌더 */
+  const KEY = 'maeyo.assetState.v1';
+  const before = localStorage.getItem(KEY);
+  const seed = { initial: 474.37, withdrawals: [], corr: [{ id: 'adj-101', at: Date.now() - 3600e3, delta: -255.63, memo: '바이낸스 잔액 맞추기' }] };
+  const sizes = [[390, 844], [1280, 900]];
+  for (const [w, h] of sizes) {
+    localStorage.setItem(KEY, JSON.stringify(seed));
+    const f = document.createElement('iframe');
+    f.width = w; f.height = h;
+    f.style.cssText = 'border:0;position:fixed;left:0;top:0;background:#0b1220';
+    document.body.appendChild(f);
+    const guard = '<script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message)+" @"+(e.filename||"")+":"+(e.lineno||0))});window.addEventListener("unhandledrejection",function(e){window.__errs.push("rejection "+String(e.reason&&e.reason.message||e.reason))});<\/script>';
+    f.srcdoc = patched.replace(/^<!DOCTYPE html>/i, '<!DOCTYPE html>' + guard);
+    const t0 = Date.now();
+    let ok = false;
+    while (Date.now() - t0 < 25000) {
+      await new Promise(r => setTimeout(r, 250));
+      try { const d = f.contentDocument; if (d && d.querySelector('#jAsset .ass-eq')) { ok = true; break; } } catch (e) {}
+    }
+    if (!ok) { say(w + 'x' + h + ' TIMEOUT — 자산현황 카드가 그려지지 않음'); f.remove(); continue; }
+    const doc = f.contentDocument, win = f.contentWindow;
+    /* 매매기록 페이지로 */
+    const tab = [...doc.querySelectorAll('button,[role=tab]')].find(b => /매매기록/.test(b.textContent || ''));
+    if (tab) tab.click();
+    await new Promise(r => setTimeout(r, 800));
+    const vw = doc.documentElement.clientWidth, vh = doc.documentElement.clientHeight;
+    const card = doc.querySelector('#jAsset');
+    const rect = card.getBoundingClientRect();
+    const over = [];
+    card.querySelectorAll('*').forEach(el => {
+      const b = el.getBoundingClientRect();
+      if (b.width > 1 && (b.right > vw + 1 || b.left < -1)) over.push(String(el.className || el.tagName).slice(0, 26) + '@' + Math.round(b.right));
+    });
+    const txt = s => { const e = card.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
+    const lines = s => { const e = card.querySelector(s); if (!e) return null; const lh = parseFloat(getComputedStyle(e).lineHeight) || 12; return Math.round(e.getBoundingClientRect().height / lh); };
+    say('── ' + w + '×' + h + ' ──');
+    say('뷰포트 ' + vw + '×' + vh + ' · 문서 가로 ' + doc.documentElement.scrollWidth + ' · body ' + doc.body.scrollWidth + ' · 세로 스크롤 ' + doc.documentElement.scrollHeight);
+    say('카드 x' + Math.round(rect.x) + ' 폭' + Math.round(rect.width) + ' · 넘침 ' + (over.length ? over.join(', ') : '0px'));
+    say('식: ' + txt('.ass-eq'));
+    say('내역: ' + txt('.ass-eq-sub'));
+    say('현재: ' + txt('.ass-main'));
+    say('고정줄(줄수 ' + lines('.ass-hold') + '): ' + txt('.ass-hold'));
+    say('수익률(줄수 ' + lines('.ass-rate') + '): ' + txt('.ass-rate'));
+    say('보정 머리: ' + txt('.ass-adj-h'));
+    say('JS 오류: ' + ((win.__errs && win.__errs.length) ? win.__errs.join(' | ') : '0건'));
+    say('매매기록 카드 수: ' + doc.querySelectorAll('#jList > *').length + ' · 차트 canvas: ' + !!doc.querySelector('canvas'));
+    f.remove();
+  }
+  if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
+  say('DONE');
+})();
+</script>
+</body></html>
