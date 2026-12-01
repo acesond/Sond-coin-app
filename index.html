@@ -249,6 +249,12 @@ button.bar-edit.on{background:#1d2c45; color:#fff; border-color:rgba(91,140,255,
 .mini.xlab{width:auto; min-width:32px; padding:0 6px; font-size:11px; font-weight:800; letter-spacing:-.02em}
 .mini.xlab.on{background:#16263d; border-color:#2a4a78; color:#d7e6ff}
 .mini.xlab[hidden]{display:none}
+/* 차트 새로고침 — 터치 영역 32×32px 이상, 상단 #refreshBtn 과 같은 회전 아이콘 (이슈 #91) */
+.mini.xref{width:32px;height:32px;min-width:32px;min-height:32px;padding:0}
+.mini.xref svg{display:block}
+.mini.xref.spin svg{animation:rot .9s linear infinite}
+.mini.xref[aria-busy="true"]{opacity:.62}
+.mini.xref[disabled]{cursor:default}
 .chart-legend{display:flex; align-items:center; gap:9px; flex-wrap:wrap; font-size:10.5px; color:var(--dim2); padding:8px 3px 4px; min-height:20px}
 .chart-legend b{color:var(--dim); font-weight:600}
 .chart-legend .lg{display:inline-flex; gap:4px; align-items:center}
@@ -1488,6 +1494,9 @@ html.locked .lock{display:flex}
           <button class="mini" id="zoomIn" aria-label="확대">+</button>
           <button class="mini xlab" id="toLatest" type="button" aria-label="최신 봉으로" title="최신 봉으로" hidden>▶|</button>
           <button class="mini ylab" id="yAutoBtn" type="button" aria-label="세로 가격 범위 자동" title="세로 가격 범위를 자동으로" hidden>자동</button>
+          <button class="mini xref" id="chartRefresh" type="button" aria-label="차트 새로고침" title="차트 새로고침 — 지금 시세로 다시 받고 최신 봉으로">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
         </div>
       </div>
       <div class="bar-pick" id="barPick" hidden>
@@ -1506,6 +1515,7 @@ html.locked .lock{display:flex}
           <button class="toggle" id="mwToggle" type="button" aria-pressed="false"><span class="sw"></span>모노웨이브 <b id="mwCount">—</b></button>
           <button class="toggle" id="lineToggle" type="button" aria-pressed="false"><span class="sw"></span>가설선</button>
           <button class="toggle" id="fibToggle" type="button" aria-pressed="false"><span class="sw"></span>피보나치</button>
+          <button class="toggle" id="hlToggle" type="button" aria-pressed="true"><span class="sw"></span>고저점</button>
         </span>
       </div>
     </div>
@@ -2128,6 +2138,8 @@ const state = {
   /* 차트 오버레이는 기본값 off — 사용자가 토글 칩을 누를 때만 그립니다(이슈 #52) */
   showLines: false,
   fibOn: false,
+  /* 차트 고저점 태그 — 기본 켜짐, 저장값은 init 에서 복원 (이슈 #91) */
+  hlOn: true,
   showMonowave: false,
   channelOn: false,
   marginAuto: true,          /* 계산기 증거금을 자산 기준으로 자동 입력 (수동 수정 시 false) */
@@ -4293,6 +4305,14 @@ function renderLineLegend(){
       (isNum(d) ? '<span style="opacity:.75">' + fmtPct(d) + '</span>' : '') + '</span>';
   }).join('');
 }
+function hiloLegendHtml(){
+  /* 고저점 범례 — 몇 봉 구간에서 뽑은 값인지 함께 (이슈 #91) */
+  const h = chart.hilo, g = chart.geo;
+  if (!state.hlOn || !h || !g) return '';
+  return '<span class="lg">최고 <b class="num" style="color:var(--up)">' + fmtPx(h.hi) + '</b></span>' +
+    '<span class="lg">최저 <b class="num" style="color:var(--down)">' + fmtPx(h.lo) + '</b></span>' +
+    '<span class="lg" title="화면에 그려진 캔들 구간 기준 — 과거 팬·줌·봉 전환하면 그 창에서 다시 계산합니다">표시 <b class="num">' + h.bars + '봉</b> 기준</span>';
+}
 function renderLegend(hovIdx){
   const cs = state.candles || [];
   const el = $('#chartLegend');
@@ -4302,7 +4322,9 @@ function renderLegend(hovIdx){
   const hov = isNum(hovIdx) && hovIdx >= 0 && hovIdx < cs.length;
   const idx = hov ? hovIdx : cs.length - 1;
   const c = cs[idx];
-  const key = idx + '|' + (hov ? 'h' : 'l') + '|' + cs.length + '|' + c.t + '|' + c.o + '|' + c.h + '|' + c.l + '|' + c.c;
+  const key = idx + '|' + (hov ? 'h' : 'l') + '|' + cs.length + '|' + c.t + '|' + c.o + '|' + c.h + '|' + c.l + '|' + c.c +
+    '|' + (state.hlOn ? 'H' : '') + '|' + (chart.hilo ? chart.hilo.hi + ',' + chart.hilo.lo + ',' + chart.hilo.bars : '') + '|' +
+    (chart.geo ? chart.geo.start + '-' + chart.geo.end : '');   /* 창·고저점이 바뀌면 다시 그림 (이슈 #91) */
   if (chart.legendKey === key) return;      /* 같은 봉·같은 값이면 DOM 을 다시 그리지 않음 */
   chart.legendKey = key;
   const prev = idx > 0 ? cs[idx - 1] : c;
@@ -4338,6 +4360,7 @@ function renderLegend(hovIdx){
     '<span class="lg">종 <b class="num" style="color:' + (chg >= 0 ? 'var(--up)' : 'var(--down)') + '">' + fmtPx(c.c) + '</b></span>' +
     '<span class="lg">RSI <b class="num" style="color:' + rsiColor(rsi) + '">' + (rsi == null ? '—' : rsi.toFixed(1)) + '</b></span>' +
     '<span class="lg">거래량 <b class="num">' + (vol.mult == null ? '—' : vol.mult.toFixed(2) + '×') + '</b></span>' +
+    hiloLegendHtml() +
     (c.conf ? '' : '<span class="lg" style="color:var(--warn)">형성 중</span>') +
     '<div class="legend-easy">봉 하나 = ' + barLabel + ' 동안의 시·고·저·종가.' +
       (state.bar === '1W' ? ' <b>주봉은 월요일 00:00 UTC(한국 시간 월요일 09:00)에 시작합니다.</b>' : '') +
@@ -6122,6 +6145,9 @@ async function loadEvents(){
 
 /* ------------------------- planner ------------------------- */
 const FIB_ON_KEY = 'maeyo.fib.on.v1';
+/* 차트 고저점 태그 토글 — 기본 켜짐. 저장값이 false 일 때만 끕니다 (이슈 #91).
+   ※ #86 잠금 화면 경로(잠금·해제)에서는 이 키를 읽지도 쓰지도 않습니다 — init 복원과 토글 클릭에서만. */
+const HL_ON_KEY = 'maeyo.hilo.on.v1';
 function readPlanForm(){
   const n = id => { const v = parseFloat($(id).value); return isNum(v) ? v : NaN; };
   return { side: state.planSide || 'short', entry:n('#fEntry'), stop:n('#fStop'), t1:n('#fT1'), t2:n('#fT2'),
@@ -7438,6 +7464,68 @@ function posEtaLegendHtml(bound){
       (r.badge ? ' <span class="llb">' + escHtml(r.badge) + '</span>' : '') + '</span>';
   }).join('');
 }
+/* ------------------- 차트 최고점·최저점 표시 (2026-12-01 · 이슈 #91) -------------------
+   요청(성훈님): "코인 차트에 최저점 최고점 표시해줘. 오른쪽버튼 누르면 리프레시차트까지"
+   · 기준은 «화면에 그려진 캔들 구간»(xwindow 결과 start~end)입니다. 과거 팬·줌·봉 전환·종목 전환으로
+     창이 바뀌면 항상 그 창에서 다시 계산합니다(전체 캔들 기준이 아님).
+   · 계산·배치는 아래 순수 함수가 전담하고 drawChart 는 그리기만 합니다 — 테스트가 브라우저 없이 돌게. */
+const HILO_BOX_H = 13;      /* 태그 높이(px) — 8.5~9.5px 글자 한 줄 + 위아래 2px */
+const HILO_TAG_GAP = 12;    /* 축 가격표·현재가 배지·다른 태그와 비켜야 하는 최소 세로 간격 */
+
+/* 그려진 캔들 구간의 최고가·최저가 봉 — 순수 함수.
+   경계 clamp, 창 밖 고저점 무시, 같은 값이면 먼저 나온 봉(왼쪽)을 씁니다. */
+function hiloOfWindow(cs, start, end){
+  const n = Array.isArray(cs) ? cs.length : 0;
+  if (!n) return { ok:false, bars:0, start:0, end:0, hi:null, lo:null, hiIdx:-1, loIdx:-1, span:0 };
+  const s = clamp(Math.round(isNum(start) ? start : 0), 0, n);
+  const e = clamp(Math.round(isNum(end) ? end : n), 0, n);
+  if (e - s < 1) return { ok:false, bars:0, start:s, end:e, hi:null, lo:null, hiIdx:-1, loIdx:-1, span:0 };
+  let hi = -Infinity, lo = Infinity, hiIdx = -1, loIdx = -1;
+  for (let i = s; i < e; i++){
+    const c = cs[i];
+    if (!c || !isNum(c.h) || !isNum(c.l)) continue;
+    if (c.h > hi){ hi = c.h; hiIdx = i; }
+    if (c.l < lo){ lo = c.l; loIdx = i; }
+  }
+  if (!isNum(hi) || !isNum(lo) || hiIdx < 0 || loIdx < 0)
+    return { ok:false, bars:e - s, start:s, end:e, hi:null, lo:null, hiIdx:-1, loIdx:-1, span:0 };
+  return { ok:true, bars:e - s, start:s, end:e, hi:hi, lo:lo, hiIdx:hiIdx, loIdx:loIdx, span:hi - lo };
+}
+
+/* 태그 y — 캔들 꼬리 바깥(위/아래)에서 시작해 taken(축 가격표·현재가 배지·다른 태그)과
+   12px 이내로 겹치면 바깥으로 밀고, 패널 위·아래 끝은 clamp 합니다. 밀 자리가 없으면 반대쪽에서 찾습니다. */
+function hiloTagY(baseY, dir, taken, yP, hPrice, boxH, gap){
+  const bh = isNum(boxH) && boxH > 0 ? boxH : HILO_BOX_H;
+  const g = isNum(gap) && gap > 0 ? gap : HILO_TAG_GAP;
+  const top = (isNum(yP) ? yP : 0) + bh / 2 + 1;
+  const bot = Math.max(top, (isNum(yP) ? yP : 0) + (isNum(hPrice) ? hPrice : 100) - bh / 2 - 1);
+  const clampY = v => clamp(isNum(v) ? v : top, top, bot);
+  const list = (Array.isArray(taken) ? taken : []).filter(v => isNum(v));
+  const d = dir < 0 ? -1 : 1;
+  const free = v => !list.some(t => Math.abs(t - v) < g);
+  const walk = (from, step) => {
+    let y = clampY(from), last = null;
+    for (let k = 0; k < 10; k++){
+      if (last != null && y === last) break;   /* 더 밀 자리가 없음 */
+      last = y;
+      if (free(y)) return { y:y, free:true };
+      y = clampY(y + step);
+    }
+    return { y:y, free:free(y) };
+  };
+  const out = walk((isNum(baseY) ? baseY : top) + d * (bh / 2 + 2), d * g);
+  if (out.free) return out.y;
+  /* 패널 끝에 붙어 밀 자리가 없을 때만 반대쪽(캔들 안쪽)에서 빈자리를 찾습니다 — 값은 끝까지 보이게 */
+  const alt = walk((isNum(baseY) ? baseY : top) - d * (bh / 2 + 2), -d * g);
+  return alt.free ? alt.y : out.y;
+}
+/* 태그 x — 해당 봉 위치에 두고, 캔들 영역 안쪽으로 clamp(양끝 잘림 방지) */
+function hiloTagX(cx, w, padL, areaW){
+  const half = (isNum(w) && w > 0 ? w : 0) / 2;
+  const left = (isNum(padL) ? padL : 0) + 1 + half;
+  const right = Math.max(left, (isNum(padL) ? padL : 0) + (isNum(areaW) ? areaW : 0) - 1 - half);
+  return clamp(isNum(cx) ? cx : left, left, right);
+}
 function drawChart(){
   const canvas = chart.canvas, ctx = chart.ctx;
   if (!canvas || !ctx) return;
@@ -7467,6 +7555,7 @@ function drawChart(){
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(state.error ? '데이터 연결 실패' : '캔들 불러오는 중…', W/2, H/2);
     chart.geo = null;
+    chart.hilo = null;
     applyYScaleUi();
     applyPanUi();
     return;
@@ -7493,6 +7582,8 @@ function drawChart(){
     if (c.v > maxVol) maxVol = c.v;
   }
   const csMin = min, csMax = max;   /* 캔들만의 범위 — 멀리 있는 목표로 스케일을 늘리지 않는 기준 */
+  /* 고저점 — «지금 화면에 그려진 캔들 구간»에서만 찾습니다(과거 팬·줌·봉 전환·종목 전환에 따라 재계산, 이슈 #91) */
+  const hlw = state.hlOn ? hiloOfWindow(cs, start, end) : null;
   if (bound) hypLines(bound).forEach(l => {
     if (!isNum(l.p)) return;
     if (l.p < min) min = l.p;
@@ -7544,6 +7635,21 @@ function drawChart(){
     ctx.beginPath(); ctx.moveTo(padL, y + .5); ctx.lineTo(padL + areaW, y + .5); ctx.stroke();
     const clash = labelLevels.some(l => Math.abs(Y(l.p) - y) < 10.5);
     if (!clash){ ctx.fillStyle = '#55647a'; ctx.fillText(fmtN(p, d), padL + areaW + 6, y); }
+  }
+
+  /* 고저점 배경 — 얇은 수평 점선 + 해당 봉 위치 점 마커. 캔들 «뒤»에 그립니다 (이슈 #91) */
+  if (hlw && hlw.ok){
+    ctx.save();
+    ctx.beginPath(); ctx.rect(padL, yP, areaW, hPrice); ctx.clip();
+    [{ y:Y(csMax), i:hlw.hiIdx, c:'rgba(34,197,94,.42)', s:UP },
+     { y:Y(csMin), i:hlw.loIdx, c:'rgba(244,63,94,.42)', s:DOWN }].forEach(o => {
+      ctx.strokeStyle = o.c; ctx.setLineDash([2, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, Math.round(o.y) + .5); ctx.lineTo(padL + areaW, Math.round(o.y) + .5); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = o.s;
+      ctx.beginPath(); ctx.arc(X(o.i), o.y, 1.8, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
   }
 
   /* NEoWave 채널링 — 토글을 켰을 때만 캔들 뒤에 얇게 (기본 off) */
@@ -8028,6 +8134,7 @@ function drawChart(){
   }
 
   /* 크로스헤어 + 툴팁 (2026-11-30 · 이슈 #53 — 바이낸스 스타일) */
+  let hovBadgeY = null;   /* 커서 Y축 배지의 세로 자리 — 고저점 태그가 비켜 가도록 (이슈 #91) */
   if (hvIdx >= 0){
     const i = hvIdx, c = cs[i], x = X(i);
     const rawY = (state.hover && isNum(state.hover.y)) ? state.hover.y : Y(c.c);
@@ -8054,6 +8161,7 @@ function drawChart(){
     const w2 = ctx.measureText(l2).width;
     const ybw = Math.min(padR - 3, Math.max(w1, w2) + 10);
     const ybh = 26, yby = clamp(y - ybh / 2, yP - 1, yP + hPrice - ybh + 1);
+    hovBadgeY = yby + ybh / 2;
     ctx.fillStyle = '#2b3d55';
     roundRect(ctx, padL + areaW + 2, yby, ybw, ybh, 4); ctx.fill();
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -8071,6 +8179,32 @@ function drawChart(){
     roundRect(ctx, xbx, H - padB - 1, xbw, 14, 4); ctx.fill();
     ctx.fillStyle = '#dce7f7'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(xt, xbx + xbw / 2, H - padB + 6);
+  }
+  /* 최고점·최저점 가격 태그 — 캔들 영역 안쪽, 축 가격표·현재가 배지·가설선 라벨·다른 태그와 12px 이상 비켜서 (이슈 #91).
+     배경 점선·점 마커는 캔들 뒤에 있고, 이 태그만 맨 위에 그립니다(십자선·가설선과 조화). */
+  chart.hilo = (hlw && hlw.ok)
+    ? { hi:hlw.hi, lo:hlw.lo, hiIdx:hlw.hiIdx, loIdx:hlw.loIdx, bars:hlw.bars }
+    : null;
+  if (chart.hilo){
+    const nowY = clamp(Y(cs[lastIdx].c), yP + 7, yP + hPrice - 7);   /* 현재가 배지가 사는 자리 */
+    const taken = levelTagYs.concat([nowY]);
+    if (hovBadgeY != null) taken.push(hovBadgeY);
+    ctx.font = 'bold 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+    [{ hi:true,  p:hlw.hi, idx:hlw.hiIdx, y0:Y(csMax) - 1, dir:-1, fill:'rgba(34,197,94,.16)',  line:'rgba(34,197,94,.80)',  tx:'#4ade80' },
+     { hi:false, p:hlw.lo, idx:hlw.loIdx, y0:Y(csMin) + 1, dir: 1, fill:'rgba(244,63,94,.16)', line:'rgba(244,63,94,.80)', tx:'#fb7185' }
+    ].forEach(t => {
+      const label = (t.hi ? '최고 ' : '최저 ') + fmtN(t.p, d);
+      const w = ctx.measureText(label).width + 9;
+      const x = hiloTagX(X(t.idx), w, padL, areaW);
+      const y = hiloTagY(t.y0, t.dir, taken, yP, hPrice, HILO_BOX_H);
+      taken.push(y);                     /* 두 번째 태그가 첫 태그와도 12px 이상 비키게 */
+      ctx.fillStyle = t.fill;
+      roundRect(ctx, x - w / 2, y - HILO_BOX_H / 2, w, HILO_BOX_H, 3); ctx.fill();
+      ctx.strokeStyle = t.line; ctx.lineWidth = 1;
+      roundRect(ctx, x - w / 2, y - HILO_BOX_H / 2, w, HILO_BOX_H, 3); ctx.stroke();
+      ctx.fillStyle = t.tx; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, x, y);
+    });
   }
   /* 상단 범례 줄 — 가리키는 봉이 있으면 그 봉 값으로 (없으면 마지막 봉) */
   renderLegend(hvIdx >= 0 ? hvIdx : null);
@@ -8117,6 +8251,11 @@ async function loadBar(){
 }
 async function refreshTick(force){
   if (state.loading || document.hidden) return;
+  await refreshCore(force);
+}
+/* 실제 갱신 작업 — 15초 자동 틱(refreshTick)과 차트 «↻» 버튼(chartRefreshNow)이 같이 씁니다.
+   document.hidden 판단은 자동 틱 쪽에만 두고, 버튼은 탭이 가려져 있어도 이 함수를 부릅니다(이슈 #91). */
+async function refreshCore(force){
   state.tick++;
   const sym = state.sym, bar = state.bar;
   const doMtf = !!force || (Date.now() - state.mtfAt > 55000);
@@ -8138,6 +8277,42 @@ async function refreshTick(force){
   state.error = err;
   renderAll();
   refreshAltStatus(!!(force || doMtf));
+}
+
+/* 차트 오른쪽 «↻» — 사용자가 직접 누른 새로고침 (2026-12-01 · 이슈 #91).
+   · document.hidden 과 무관하게 동작 — refreshTick 의 조기 반환 조건은 그대로 두고 이 래퍼가 refreshCore 를 직접 부릅니다.
+   · 진행 중(state.loading·직전 클릭)이면 연타를 무시하고 버튼에 대기 표시만 남깁니다(중복 요청·깜빡임 방지).
+   · state.viewEndT = null 로 최신 우측 끝 뷰로 복귀합니다. 세로 배율(state.yscale)은 사용자가 맞춘 값을 그대로 둡니다 —
+     리프레시가 배율을 지우면 보던 모양이 사라지기 때문입니다(가로 창만 «최신»으로 돌아감). */
+let chartRefreshBusy = false;
+async function chartRefreshNow(){
+  const b = $('#chartRefresh');
+  if (chartRefreshBusy || state.loading){
+    if (b) b.setAttribute('aria-busy', 'true');   /* 진행 중 — 무시하되 대기 표시 */
+    return false;
+  }
+  chartRefreshBusy = true;
+  if (b){ b.classList.add('spin'); b.disabled = true; b.setAttribute('aria-busy', 'true'); }
+  state.viewEndT = null;
+  state.pastLoad = null;
+  state.countdown = 15;
+  applyPanUi();
+  drawChart();             /* 뷰를 먼저 최신으로 옮겨 즉시 보여 줍니다 */
+  spin(true);
+  let ok = true;
+  try {
+    await refreshCore(true);
+    if (state.error) ok = false;
+  } catch (e) {
+    ok = false;
+    state.error = safeMsg(e);   /* #errBanner·state.error 로 알림 */
+    drawChart();
+  } finally {
+    chartRefreshBusy = false;
+    spin(false);
+    if (b){ b.classList.remove('spin'); b.disabled = false; b.setAttribute('aria-busy', 'false'); }
+  }
+  return ok;
 }
 
 /* ------------------------- 진입 기록 · 실시간 대응 ------------------------- */
@@ -11980,6 +12155,8 @@ function bindMisc(){
   const a1Go = $('#evA1Go');
   if (a1Go) a1Go.addEventListener('click', () => loadAuto1ToPlan());
   $('#refreshBtn').addEventListener('click', () => { state.countdown = 15; refreshTick(true); });
+  /* 차트 오른쪽 «↻» — 문서가 가려져 있어도 동작하는 새로고침 래퍼 (이슈 #91) */
+  if ($('#chartRefresh')) $('#chartRefresh').addEventListener('click', chartRefreshNow);
   $('#zoomIn').addEventListener('click', () => xzoomButton(20));
   $('#zoomOut').addEventListener('click', () => xzoomButton(-20));
   /* 최신 복귀 — 과거를 보고 있을 때만 보이는 `▶|` 버튼 (이슈 #57) */
@@ -12002,6 +12179,20 @@ function bindMisc(){
     });
   }
   $('#mwToggle').addEventListener('click', () => toggleChartOverlay('monowave'));
+  /* 고저점 토글 — 기본 켜짐. 끄면 배경 점선·점 마커·가격 태그를 모두 그리지 않습니다 (이슈 #91) */
+  const hlb = $('#hlToggle');
+  if (hlb){
+    hlb.classList.toggle('on', !!state.hlOn);
+    hlb.setAttribute('aria-pressed', state.hlOn ? 'true' : 'false');
+    hlb.addEventListener('click', () => {
+      state.hlOn = !state.hlOn;
+      store(HL_ON_KEY, !!state.hlOn);
+      hlb.classList.toggle('on', state.hlOn);
+      hlb.setAttribute('aria-pressed', state.hlOn ? 'true' : 'false');
+      chart.legendKey = '';          /* 범례의 고저점 줄도 같이 갱신 */
+      drawChart();
+    });
+  }
   const be = $('#barEditBtn');
   if (be) be.addEventListener('click', () => toggleBarPick());
   const ab = $('#alertBtn');
@@ -12113,6 +12304,8 @@ function init(){
   startFxUpdates();
   syncInit();
   state.fibOn = store(FIB_ON_KEY) === true;
+  /* 고저점 태그 — 저장값이 없거나 true 면 켜짐, false 로 저장했을 때만 꾸게 (이슈 #91) */
+  state.hlOn = store(HL_ON_KEY) !== false;
   /* 차트 오버레이(채널링·모노웨이브·가설선) — 저장된 상태 복원, 없으면 기본 off */
   const savedOverlays = overlaySettingsFrom({
     channel: store(CHANNEL_ON_KEY),
