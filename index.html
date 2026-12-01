@@ -7623,6 +7623,9 @@ function drawChart(){
   /* grid + 가격축 (가설선 라벨과 겹치면 축 숫자는 생략) */
   const drawLevels = bound ? hypLines(bound) : [];
   const levelTagYs = [];   /* 오른쪽 축에 가격표를 그린 높이 — 현재가 표가 겹치지 않게 */
+  /* 캔들 영역 «안에 글자로» 그리는 다른 표시(역할 라벨·화면 밖 줄·ETA 배지·피보나치)의 높이.
+     고저점 태그가 이런 글자와 붙지 않게 비키는 데만 씁니다 (이슈 #91). */
+  const textYs = [];
   /* 축 숫자 생략 판단은 이름표가 붙는 라인(가설선·타점)만 본다 — 흐린 스윙선은 라벨이 없어 겹쳐도 된다 */
   const labelLevels = drawLevels.filter(l => l.role !== 'swing');
   const gs = niceStep((max - min) / 4);
@@ -7781,6 +7784,7 @@ function drawChart(){
         avoid.forEach(a2 => { if (Math.abs(a2 - ty) < 8.5) ty = a2 + 9.5; });
         ty = clamp(ty, yP + 7, yP + hPrice - 7);
         prevTy = ty;
+        textYs.push(ty);
         const lab = (o.r * 100).toFixed(1) + '% ' + fmtN(o.p, d);
         ctx.globalAlpha = .95;
         ctx.font = '8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -7899,6 +7903,7 @@ function drawChart(){
       roundRect(ctx, padL + 1, y - 5.5, tw + 6, 11, 3); ctx.stroke();
       ctx.fillStyle = rc.hex; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(l.tag, padL + 4, y);
+      textYs.push(y);
     });
     /* 내 타점(입력값이 가설선과 다를 때만) 점선 — 같은 선을 두 번 그리지 않습니다 */
     const plan = readPlanForm();
@@ -7918,6 +7923,7 @@ function drawChart(){
           ctx.font = 'bold 8.5px ui-monospace, sans-serif';
           ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.fillText(tag, padL + 2, y - 6);
+          textYs.push(y - 6);
         });
     }
     /* 화면 밖 라인 표시 */
@@ -7925,10 +7931,12 @@ function drawChart(){
     offTop.slice(0, 2).forEach((l, k) => {
       ctx.fillStyle = roleColor(l).hex;
       ctx.fillText('▲ ' + l.tag + ' ' + fmtN(l.p, d), padL + areaW - 4, yP + 8 + k * 11);
+      textYs.push(yP + 8 + k * 11);
     });
     offBot.slice(0, 2).forEach((l, k) => {
       ctx.fillStyle = roleColor(l).hex;
       ctx.fillText('▼ ' + l.tag + ' ' + fmtN(l.p, d), padL + areaW - 4, yP + hPrice - 8 - k * 11);
+      textYs.push(yP + hPrice - 8 - k * 11);
     });
   }
 
@@ -8053,6 +8061,7 @@ function drawChart(){
           ctx.fillStyle = rc.hex; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.fillText(etaBadge, bX + 4, bY);
           etaTaken.push(bY);
+          textYs.push(bY);
           placed = true;
         }
       }
@@ -8084,6 +8093,7 @@ function drawChart(){
         const yy = up ? (yP + 8 + k * 11) : (yP + hPrice - 8 - (etaPast ? 12 : 0) - k * 11);
         ctx.fillStyle = rc.hex;
         ctx.fillText(t, padL + 4, yy);
+        textYs.push(yy);
       });
     };
     etaOffDraw(etaOff.top, true);
@@ -8187,7 +8197,7 @@ function drawChart(){
     : null;
   if (chart.hilo){
     const nowY = clamp(Y(cs[lastIdx].c), yP + 7, yP + hPrice - 7);   /* 현재가 배지가 사는 자리 */
-    const taken = levelTagYs.concat([nowY]);
+    const taken = levelTagYs.concat(textYs, [nowY]);
     if (hovBadgeY != null) taken.push(hovBadgeY);
     ctx.font = 'bold 9px ui-monospace, SFMono-Regular, Menlo, monospace';
     [{ hi:true,  p:hlw.hi, idx:hlw.hiIdx, y0:Y(csMax) - 1, dir:-1, fill:'rgba(34,197,94,.16)',  line:'rgba(34,197,94,.80)',  tx:'#4ade80' },

@@ -77,7 +77,9 @@ assert DRAW.find('ctx.arc(X(o.i), o.y, 1.8') < DRAW.find('/* 캔들 */\n  const 
 TAGS = DRAW.find("(t.hi ? '최고 ' : '최저 ')")
 assert TAGS > DRAW.find('크로스헤어 + 툴팁'), '고저점 태그가 십자선 위(맨 위)에 그려지지 않습니다'
 assert TAGS < DRAW.find('renderLegend(hvIdx >= 0 ? hvIdx : null)'), '태그가 범례 갱신 전에 그려집니다'
-assert 'levelTagYs.concat([nowY])' in DRAW, '축 가격표·현재가 배지와 겹침 회피에 levelTagYs 를 쓰지 않습니다'
+assert 'levelTagYs.concat(textYs, [nowY])' in DRAW, '축 가격표·현재가 배지·차트 안 글자와 겹침 회피를 하지 않습니다'
+assert 'const textYs = [];' in DRAW, '차트 안 글자 높이(textYs)를 모으지 않습니다'
+assert DRAW.count('textYs.push(') >= 5, '역할 라벨·화면 밖 줄·ETA 배지·피보나치 라벨을 textYs 에 넣지 않습니다'
 assert 'taken.push(y);' in DRAW, '최고·최저 태그끼리의 겹침을 피하지 않습니다'
 assert not re.search(r'(?<![.\w])store\(', DRAW) and 'localStorage' not in DRAW, 'drawChart 안에서 저장소를 읽거나 씁니다'
 TAGBLK = DRAW[DRAW.find('/* 최고점·최저점 가격 태그'):]
