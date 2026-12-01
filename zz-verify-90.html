@@ -2064,12 +2064,12 @@ const ZONE_DEF = {
 
 /* 감시선 — 웹앱 상단 15초 갱신 감시 목록 (1H 종가 기준) */
 const WATCH_DEF = {
-  'BTCUSDT': { stopClose:59150, stopNote:'가설 1 눌림 롱 폐기 · 1H 종가', longClose:61250, longNote:'11/30 고점 돌파 롱 안착 · 1H 종가', shortZone:60950, pullLo:59496, pullHi:60630, pullLabel:'가설 1 눌림 롱 59,496 지지 · 59,496~60,630', sup:57831.3, supNote:'이탈 경계 · 1H 종가 57,831 이하' },
-  'ETHUSDT': { stopClose:1648.5, stopNote:'가설 1 눌림 롱 폐기 · 1H 종가', longClose:1768, longNote:'11/27 고점 돌파 롱 안착 · 1H 종가', shortZone:1750, pullLo:1670.6, pullHi:1690.74, pullLabel:'가설 1 눌림 롱 1,670.6 지지 · 1,670.6~1,690.74', sup:1616.75, supNote:'이탈 경계 · 1H 종가 1,616.75 이하' },
-  'SOLUSDT': { stopClose:71.95, stopNote:'가설 1 눌림 롱 폐기 · 1H 종가', longClose:75.3, longNote:'1D EMA20 돌파 롱 안착 · 1H 종가', shortZone:74.8, pullLo:72.54, pullHi:74.06, pullLabel:'가설 1 눌림 롱 72.54 지지 · 72.54~74.06', sup:70.08, supNote:'이탈 경계 · 1H 종가 70.08 이하' },
-  'XRPUSDT': { stopClose:0.9345, stopNote:'가설 1 눌림 롱 폐기 · 1H 종가', longClose:0.993, longNote:'1D EMA20 돌파 롱 안착 · 1H 종가', shortZone:0.983, pullLo:0.9436, pullHi:0.9573, pullLabel:'가설 1 눌림 롱 0.9436 지지 · 0.9436~0.9573', sup:0.9215, supNote:'이탈 경계 · 1H 종가 0.9215 이하' },
-  'BNBUSDT': { stopClose:551.3, stopNote:'가설 1 눌림 롱 폐기 · 1H 종가', longClose:570.5, longNote:'11/27 고점 돌파 롱 안착 · 1H 종가', shortZone:567.5, pullLo:556.1, pullHi:562.29, pullLabel:'가설 1 눌림 롱 556.10 지지 · 556.10~562.29', sup:544.21, supNote:'이탈 경계 · 1H 종가 544.21 이하' },
-  'DOGEUSDT': { stopClose:0.05845, stopNote:'가설 1 눌림 롱 폐기 · 1H 종가', longClose:0.0636, longNote:'11/19 저점 돌파 롱 안착 · 1H 종가', shortZone:0.0628, pullLo:0.05939, pullHi:0.0608, pullLabel:'가설 1 눌림 롱 0.05939 지지 · 0.05939~0.06080', sup:0.0571, supNote:'이탈 경계 · 1H 종가 0.05710 이하' },
+  'BTCUSDT': { stopClose:59150, stopNote:'가설 1 이탈선 — 이 아래로 1H 종가면 눌림 롱 폐기', longClose:61250, longNote:'11/30 고점 돌파 롱 안착 · 1H 종가', shortZone:60950, pullLo:59496, pullHi:60630, pullLabel:'가설 1 눌림 롱 59,496 지지 · 59,496~60,630', sup:57831.3, supNote:'이탈 경계 · 1H 종가 57,831 이하' },
+  'ETHUSDT': { stopClose:1648.5, stopNote:'가설 1 이탈선 — 이 아래로 1H 종가면 눌림 롱 폐기', longClose:1768, longNote:'11/27 고점 돌파 롱 안착 · 1H 종가', shortZone:1750, pullLo:1670.6, pullHi:1690.74, pullLabel:'가설 1 눌림 롱 1,670.6 지지 · 1,670.6~1,690.74', sup:1616.75, supNote:'이탈 경계 · 1H 종가 1,616.75 이하' },
+  'SOLUSDT': { stopClose:71.95, stopNote:'가설 1 이탈선 — 이 아래로 1H 종가면 눌림 롱 폐기', longClose:75.3, longNote:'1D EMA20 돌파 롱 안착 · 1H 종가', shortZone:74.8, pullLo:72.54, pullHi:74.06, pullLabel:'가설 1 눌림 롱 72.54 지지 · 72.54~74.06', sup:70.08, supNote:'이탈 경계 · 1H 종가 70.08 이하' },
+  'XRPUSDT': { stopClose:0.9345, stopNote:'가설 1 이탈선 — 이 아래로 1H 종가면 눌림 롱 폐기', longClose:0.993, longNote:'1D EMA20 돌파 롱 안착 · 1H 종가', shortZone:0.983, pullLo:0.9436, pullHi:0.9573, pullLabel:'가설 1 눌림 롱 0.9436 지지 · 0.9436~0.9573', sup:0.9215, supNote:'이탈 경계 · 1H 종가 0.9215 이하' },
+  'BNBUSDT': { stopClose:551.3, stopNote:'가설 1 이탈선 — 이 아래로 1H 종가면 눌림 롱 폐기', longClose:570.5, longNote:'11/27 고점 돌파 롱 안착 · 1H 종가', shortZone:567.5, pullLo:556.1, pullHi:562.29, pullLabel:'가설 1 눌림 롱 556.10 지지 · 556.10~562.29', sup:544.21, supNote:'이탈 경계 · 1H 종가 544.21 이하' },
+  'DOGEUSDT': { stopClose:0.05845, stopNote:'가설 1 이탈선 — 이 아래로 1H 종가면 눌림 롱 폐기', longClose:0.0636, longNote:'11/19 저점 돌파 롱 안착 · 1H 종가', shortZone:0.0628, pullLo:0.05939, pullHi:0.0608, pullLabel:'가설 1 눌림 롱 0.05939 지지 · 0.05939~0.06080', sup:0.0571, supNote:'이탈 경계 · 1H 종가 0.05710 이하' },
 };
 
 const DEFAULT_PLANS = {

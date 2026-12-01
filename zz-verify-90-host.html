@@ -8,7 +8,12 @@
 </style></head>
 <body>
 <figure><figcaption>390 × 844 (모바일)</figcaption>
-  <iframe id="m" src="zz-verify-90.html" width="390" height="844"></iframe></figure>
+  <iframe id="m" width="390" height="844"></iframe></figure>
 <figure><figcaption>1280 × 900 (PC)</figcaption>
-  <iframe id="d" src="zz-verify-90.html" width="1280" height="900"></iframe></figure>
+  <iframe id="d" width="1280" height="900"></iframe></figure>
+<script>
+  var q = '?t=' + Date.now();
+  document.getElementById('m').src = 'zz-verify-90.html' + q;
+  document.getElementById('d').src = 'zz-verify-90.html' + q;
+</script>
 </body></html>
