@@ -12164,12 +12164,13 @@ else init();
 
 <script>
 window.addEventListener('load', function(){
+  document.documentElement.classList.remove('locked');
   setTimeout(function(){
+    document.documentElement.classList.remove('locked');
     var set = function(id, v){ var el = document.querySelector(id); if(!el) return; el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); };
     set('#fEntry','59040'); set('#fStop','58640'); set('#fT1','59894'); set('#fT2','60613'); set('#fMargin','500');
-    var r = document.querySelector('#fPctRange'); if (r) { r.value = '0'; }
     document.querySelector('#spBox').scrollIntoView({block:'center'});
-  }, 1200);
+  }, 1500);
 });
 </script>
 
