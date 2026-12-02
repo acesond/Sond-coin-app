@@ -519,7 +519,9 @@ globalThis.__run = async function(){
   ok('24-2 초기 금액은 833.80 그대로 — 시트 값으로 바뀌지 않음', assetState.initial === 833.8, assetState.initial);
   ok('24-3 시트 기준값(900)은 차액을 보정으로 반영', syncEffectiveInit() === 900 && Math.abs(totalCorrections() - 66.2) < 0.005,
      syncEffectiveInit() + ' / ' + totalCorrections());
-  ok('24-4 흡수(고정) 호출도 지나감', __reconcile >= 1, __reconcile);
+  ok('24-4 새 기준을 받을 때 옛 앵커 차이를 더하지 않음(자동 보정 없음)',
+     !(assetState.corr || []).some(c => /자동 보정/.test(String(c.memo || ''))) && syncEffectiveInit() === 900,
+     JSON.stringify((assetState.corr || []).map(c => c.memo)));
 
   /* 25) 기준값이 그대로면 앵커를 건드리지 않고, 아직 못 올린 값(pending)이면 시트 값도 안 따른다 */
   reset({});
@@ -531,6 +533,7 @@ globalThis.__run = async function(){
   syncNow();
   await pump(40);
   ok('25-1 같은 기준이면 앵커 그대로', __anchor === 0 && assetState.anchor.pnlIds[0] === 'tl-1', __anchor);
+  ok('25-1b 같은 기준일 때는 흡수(#101)가 돕니다', __reconcile >= 1, __reconcile);
   assetState = { fmt: ASSET_FMT, initial: 734.48, withdrawals: [], corr: [], anchor: clone(ANCH) };
   syncMarkAssetPending();
   __anchor = 0;

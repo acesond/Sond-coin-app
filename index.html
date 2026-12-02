@@ -10287,12 +10287,14 @@ function syncApply(data){
     if (isNum(data.updatedAt)) store(SYNC_TS_KEY, data.updatedAt);
     if (isNum(data.ordersUpdatedAt)) store(ORD_SYNC_TS_KEY, data.ordersUpdatedAt);
   } finally { syncApplying = false; }
-  /* 시트 사본과 합치면서 지난 기록의 손익이 달라졌으면 맞춘 잔액에 흔수(#101) */
-  if (typeof reconcileAssetFrozen === 'function') reconcileAssetFrozen();
-  /* 다른 기기에서 맞춘 새 기준을 받았으면 그 시점 기록부터 고정 — 다음 재계산부터 흔들리지 않게 */
   if (freshBaseline && assetState.anchor && typeof assetAnchorOf === 'function'){
+    /* 다른 기기에서 맞춘 새 기준을 받았으면 그 기준을 «그대로» 받아들이고 그 시점 기록부터 고정합니다.
+       이 기기의 옛 앵커 차이를 흔수하면 새 기준 위에 옛 차이가 더해지므로 흡수하지 않습니다(#103). */
     assetState.anchor = assetAnchorOf();
     store(ASSET_KEY, assetState);
+  } else if (typeof reconcileAssetFrozen === 'function'){
+    /* 시트 사본과 합치면서 지난 기록의 손익이 달라졌으면 맞춘 잔액에 흔수(#101) */
+    reconcileAssetFrozen();
   }
   renderJournal();
   refreshAutoMargin();
