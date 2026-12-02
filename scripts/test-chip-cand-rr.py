@@ -5,11 +5,13 @@
 
    요청: 「후보일때 손익비를 종목 밑에 넣어서 바로 비교해볼 수 있게 해주고
           후보들을 앞으로 땡겨줘 손익비가 높은 순으로 배치해줘」
+   추가 요청(배포 a2167cb 확인 뒤): 「그중에서 타점 순위가 젤 높은걸 앞으로 해줘」
 
    A) 손익비 계산 — 후보의 손익비는 그 점을 만든 기준(수작업 가설 / 자동 1)의 «진입가 기준»
       1차·2차에서 오고, 대표값은 그중 높은 값이다. 6종목 가설·자동 1 양쪽에서 확인한다.
-   B) 정렬 — 진입 중 포지션 → 후보(손익비 높은 순) → 비후보(거래대금 순). 손익비 동률은
-      빨간 점(3/3) 먼저, 그다음 기존 순서.
+   B) 정렬 — 진입 중 포지션 → 3/3 타점 도달(손익비 순) → 2/3 대기(손익비 순) →
+      자동 1 도달(손익비 순) → 비후보(거래대금 순). 타점 등급이 먼저이고, 손익비는
+      같은 등급 안에서만 비교한다(3/3 손익비 2.6 이 2/3 손익비 4.9 보다 앞).
    C) 화면 — 칩 이름 아래 .crr 한 줄, 후보가 아니면 비움, 3:1 충족은 초록(.ok).
 """
 import json
@@ -131,7 +133,7 @@ const ids = o => o.map(s => s.id).join(',');
 reset();
 ok('B-1 상태가 없으면 거래대금 순', ids(getOrderedSymbols()) === 'BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,BNBUSDT,DOGEUSDT', ids(getOrderedSymbols()));
 
-/* 후보가 앞으로 — 손익비 높은 순 (빨간 3/3 이어도 손익비가 낮으면 뒤) */
+/* 후보가 앞으로 — 타점 등급 먼저(3/3 → 2/3 → 자동 1), 같은 등급 안에서 손익비 높은 순 */
 reset();
 state.statusMap = {
   BTCUSDT: Object.assign(st(3), { cand:{ r1:1.85, r2:3.45, rr:3.45, src:'가설' } }),
@@ -139,8 +141,46 @@ state.statusMap = {
   SOLUSDT: Object.assign(st(0, true), { cand:{ r1:1.0, r2:3.9, rr:3.9, src:'자동 1' } }),
   XRPUSDT: st(0), BNBUSDT: st(0), DOGEUSDT: st(0)
 };
-ok('B-2 후보만 앞 · 손익비 높은 순', ids(getOrderedSymbols()) === 'ETHUSDT,SOLUSDT,BTCUSDT,XRPUSDT,BNBUSDT,DOGEUSDT', ids(getOrderedSymbols()));
+ok('B-2 타점 등급 순 — 3/3 → 2/3 → 자동 1', ids(getOrderedSymbols()) === 'BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,BNBUSDT,DOGEUSDT', ids(getOrderedSymbols()));
 ok('B-3 비후보는 거래대금 순 그대로', ids(getOrderedSymbols().slice(3)) === 'XRPUSDT,BNBUSDT,DOGEUSDT', ids(getOrderedSymbols().slice(3)));
+
+/* 타점 순위가 손익비보다 먼저 — 3/3 손익비 2.6 이 2/3 손익비 4.9 보다 앞 */
+reset();
+state.statusMap = {
+  BTCUSDT: Object.assign(st(3), { cand:{ rr:2.6 } }),
+  ETHUSDT: Object.assign(st(2), { cand:{ rr:4.9 } }),
+  SOLUSDT: st(0), XRPUSDT: st(0), BNBUSDT: st(0), DOGEUSDT: st(0)
+};
+ok('B-3a 3/3 손익비 2.6 이 2/3 손익비 4.9 보다 앞', ids(getOrderedSymbols().slice(0, 2)) === 'BTCUSDT,ETHUSDT', ids(getOrderedSymbols()));
+
+/* 같은 등급 안에서 손익비 높은 순 (등급이 다르면 손익비가 역전돼도 등급 순) */
+reset();
+state.statusMap = {
+  BTCUSDT: Object.assign(st(3), { cand:{ rr:2.0 } }),
+  ETHUSDT: Object.assign(st(3), { cand:{ rr:5.0 } }),
+  SOLUSDT: Object.assign(st(2), { cand:{ rr:9.0 } }),
+  XRPUSDT: st(0), BNBUSDT: st(0), DOGEUSDT: st(0)
+};
+ok('B-3b 같은 3/3 안에서는 손익비 높은 순', ids(getOrderedSymbols().slice(0, 3)) === 'ETHUSDT,BTCUSDT,SOLUSDT', ids(getOrderedSymbols()));
+
+/* 2/3 대기가 자동 1 보다 먼저 — 자동 1 손익비가 더 높아도 */
+reset();
+state.statusMap = {
+  BTCUSDT: Object.assign(st(2), { cand:{ rr:1.0 } }),
+  ETHUSDT: Object.assign(st(0, true), { cand:{ rr:9.0 } }),
+  SOLUSDT: st(0), XRPUSDT: st(0), BNBUSDT: st(0), DOGEUSDT: st(0)
+};
+ok('B-3c 2/3 이 자동 1 보다 먼저(손익비 역전이어도)', ids(getOrderedSymbols().slice(0, 2)) === 'BTCUSDT,ETHUSDT', ids(getOrderedSymbols()));
+
+/* 자동 1이 함께 붙어도 빨간 점(3/3)·주황 점(2/3)이 자기 등급을 지킨다 */
+reset();
+state.statusMap = {
+  BTCUSDT: Object.assign(st(3, true), { cand:{ rr:1.0 } }),
+  ETHUSDT: Object.assign(st(2, true), { cand:{ rr:2.0 } }),
+  SOLUSDT: Object.assign(st(1, true), { cand:{ rr:9.0 } }),
+  XRPUSDT: st(0), BNBUSDT: st(0), DOGEUSDT: st(0)
+};
+ok('B-3d 3/3+자동1 → 2/3+자동1 → 자동1만(level1)', ids(getOrderedSymbols().slice(0, 3)) === 'BTCUSDT,ETHUSDT,SOLUSDT', ids(getOrderedSymbols()));
 
 /* 진입 중 포지션은 손익비와 무관하게 맨 앞 (최근 진입 순) */
 reset();
@@ -151,14 +191,14 @@ state.statusMap = {
 };
 ok('B-4 진입 중이 맨 앞(최근 진입 순) → 그다음 후보', ids(getOrderedSymbols()) === 'SOLUSDT,DOGEUSDT,ETHUSDT,BTCUSDT,XRPUSDT,BNBUSDT', ids(getOrderedSymbols()));
 
-/* 손익비 동률 — 빨간 점(3/3 타점 도달) 먼저 */
+/* 같은 등급 안 손익비 동률 — 타점 점수가 높은 순, 그래도 같으면 거래대금 순 */
 reset();
 state.statusMap = {
   XRPUSDT: Object.assign(st(2), { cand:{ rr:3.0 } }),
-  BNBUSDT: Object.assign(st(3), { cand:{ rr:3.0 } }),
+  BNBUSDT: Object.assign(st(2), { cand:{ rr:3.0 } }),
   BTCUSDT: st(0), ETHUSDT: st(0), SOLUSDT: st(0), DOGEUSDT: st(0)
 };
-ok('B-5 동률이면 3/3 먼저', ids(getOrderedSymbols().slice(0, 2)) === 'BNBUSDT,XRPUSDT', ids(getOrderedSymbols()));
+ok('B-5 동률이면 거래대금 순', ids(getOrderedSymbols().slice(0, 2)) === 'XRPUSDT,BNBUSDT', ids(getOrderedSymbols()));
 
 /* 손익비 없는 후보는 후보 중 맨 뒤 */
 reset();
@@ -167,9 +207,18 @@ state.statusMap = {
   ETHUSDT: Object.assign(st(2), { cand:{ rr:1.4 } }),
   SOLUSDT: st(0), XRPUSDT: st(0), BNBUSDT: st(0), DOGEUSDT: st(0)
 };
-ok('B-6 손익비 없는 후보는 맨 뒤', ids(getOrderedSymbols().slice(0, 2)) === 'ETHUSDT,BTCUSDT', ids(getOrderedSymbols()));
+ok('B-6 손익비 없는 후보는 같은 등급 안 맨 뒤', ids(getOrderedSymbols().slice(0, 2)) === 'ETHUSDT,BTCUSDT', ids(getOrderedSymbols()));
 
-/* 후보 6종목 전부 — 전부 앞 (거래대금 순서는 손익비가 같을 때만) */
+/* 손익비 없는 3/3 이라도 2/3(손익비 있음)보다 앞 — 등급이 먼저 */
+reset();
+state.statusMap = {
+  BTCUSDT: Object.assign(st(3), { cand:null }),
+  ETHUSDT: Object.assign(st(2), { cand:{ rr:4.8 } }),
+  SOLUSDT: st(0), XRPUSDT: st(0), BNBUSDT: st(0), DOGEUSDT: st(0)
+};
+ok('B-6a 손익비 없는 3/3 도 2/3 보다 앞', ids(getOrderedSymbols().slice(0, 2)) === 'BTCUSDT,ETHUSDT', ids(getOrderedSymbols()));
+
+/* 후보 6종목 전부 같은 등급 — 전부 앞 (거래대금 순서는 손익비가 같을 때만) */
 reset();
 state.statusMap = {
   BTCUSDT: Object.assign(st(2), { cand:{ rr:1.0 } }),
@@ -216,10 +265,12 @@ ctest('C-6 길게 누르면 1차·2차(title)', has("const rrt = cand ? ' · ' +
 ctest('C-7 작은 미니 탭(.psym)에는 넣지 않음',
       'class="crr"' in HTML and HTML.count('class="crr"') == 1, HTML.count('class="crr"'))
 ctest('C-8 순서 설명 문구 갱신',
-      has('<b>진입 중 포지션 → 후보(손익비 높은 순) → 바이낸스 선물 24시간 거래대금 순(6종목)</b>') and
+      has('<b>진입 중 포지션 → 3/3 타점 도달(손익비 순) → 2/3 대기(손익비 순) → 자동 1 도달(손익비 순) → 바이낸스 선물 24시간 거래대금 순(6종목)</b>') and
+      has('타점 순위가 높은 종목을 손익비보다 먼저 앞에 두고, 같은 타점 안에서만 손익비를 비교합니다.') and
       has('후보 칩은 종목 이름 아래 <b>손익비 3.45:1</b>'), '')
-ctest('C-9 정렬 함수가 후보를 손익비 순으로',
-      has('.sort((a, b) => (rr(b.id) - rr(a.id)) || (lvl(b.id) - lvl(a.id)) || (idx[a.id] - idx[b.id]))'), '')
+ctest('C-9 정렬 함수가 타점 등급 → 손익비 순으로',
+      has('(tier(a.id) - tier(b.id)) || (rr(b.id) - rr(a.id)) || (lvl(b.id) - lvl(a.id)) || (idx[a.id] - idx[b.id])') and
+      has('if (st.level >= 3) return 0;') and has('if (st.level === 2) return 1;') and has('if (st.a1) return 2;'), '')
 ctest('C-10 후보 판정은 점과 같은 기준(level>=2 || a1)',
       has('function candRROf(sym, st, a, v){') and has('!(st.level >= 2 || st.a1)'), '')
 ctest('C-11 applySymStatus 가 후보 손익비를 상태에 담는다',
