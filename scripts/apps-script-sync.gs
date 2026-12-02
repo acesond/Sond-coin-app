@@ -796,7 +796,9 @@ function renderBinanceSummary_(ss, snap) {
   [250, 320].forEach((w, i) => sh.setColumnWidth(i + 1, w));
   sh.getRange(mark.title, 1, 1, 2).merge().setFontSize(16).setFontWeight('bold').setFontColor('#1f2937');
   sh.getRange(mark.sub, 1, 1, 2).merge().setFontColor('#6b7280');
-  sh.getRange(mark.total, 1, 1, 2).merge().setFontWeight('bold').setFontSize(13).setBackground('#e8f0fe');
+  sh.getRange(mark.total, 1, 2).setFontWeight('bold').setBackground('#e8f0fe');
+  sh.getRange(mark.total, 1).setFontSize(13);
+  sh.getRange(mark.total, 2).setFontSize(14).setHorizontalAlignment('right');
   sh.getRange(mark.sec2, 1, 1, 2).merge().setFontWeight('bold').setBackground('#e8eaed').setFontColor('#1f2937');
   for (const k in mark) {
     if (rows[mark[k] - 1][0]) sh.getRange(mark[k], 1).setFontWeight('bold');

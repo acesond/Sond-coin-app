@@ -49,7 +49,7 @@ REPORT_VERSION = 1
 DEFAULT_DAYS = 14
 MAX_TRADE_SYMBOLS = 12
 TRADE_PAGE = 200
-MAX_TRADE_ROWS = 200
+MAX_TRADE_ROWS = 300
 
 
 # ───────────────────────────── HTTP ─────────────────────────────
@@ -163,9 +163,31 @@ class Binance:
             p["incomeType"] = income_type
         return self._call(FAPI, "/fapi/v1/income", p)
 
-    def user_trades(self, symbol, start_ms, limit=TRADE_PAGE):
-        return self._call(FAPI, "/fapi/v1/userTrades",
-                          {"symbol": symbol, "startTime": int(start_ms), "limit": limit})
+    def user_trades(self, symbol, start_ms=None, limit=TRADE_PAGE, from_id=None):
+        """체결 1페이지. fromId 를 주면 그 다음부터, 아니면 startTime 부터(오래된 것부터)."""
+        p = {"symbol": symbol, "limit": limit}
+        if from_id is not None:
+            p["fromId"] = int(from_id)
+        else:
+            p["startTime"] = int(start_ms)
+        return self._call(FAPI, "/fapi/v1/userTrades", p)
+
+    def user_trades_all(self, symbol, start_ms, limit=TRADE_PAGE, max_pages=6):
+        """startTime 이후 체결을 끝까지(페이지 최대 max_pages) 모읍니다.
+
+        userTrades 는 startTime 부터 '오래된 순'으로 limit 개만 주기 때문에, 한 번만 부르면
+        거래가 많은 종목은 최근 체결이 잘립니다. 마지막 id 다음부터 이어 받아 채웁니다."""
+        out = []
+        from_id = None
+        for _ in range(max_pages):
+            rows = self.user_trades(symbol, start_ms, limit=limit, from_id=from_id) or []
+            if not rows:
+                break
+            out.extend(rows)
+            if len(rows) < limit:
+                break
+            from_id = int(rows[-1].get("id") or 0) + 1
+        return out
 
     def futures_prices(self):
         rows = self._call(FAPI, "/fapi/v1/ticker/price", {}, signed=False)
@@ -334,7 +356,7 @@ def build_snapshot(bn, now_ms=None, days=DEFAULT_DAYS, errors=None):
     trades = []
     for s in syms:
         try:
-            rows = bn.user_trades(s, start_ms) or []
+            rows = bn.user_trades_all(s, start_ms) or []
         except BinanceError as e:
             errors.append("체결 %s: %s" % (s, e))
             continue
@@ -513,7 +535,10 @@ def selftest():
             return [{"symbol": "XRPUSDT", "income": "-5.5", "time": 1796000000000},
                     {"symbol": "BTCUSDT", "income": "12.0", "time": 1796000001000}]
 
-        def user_trades(self, symbol, start_ms, limit=TRADE_PAGE):
+        def user_trades_all(self, symbol, start_ms, limit=TRADE_PAGE, max_pages=6):
+            return self.user_trades(symbol, start_ms)
+
+        def user_trades(self, symbol, start_ms=None, limit=TRADE_PAGE, from_id=None):
             if symbol == "XRPUSDT":
                 return [{"id": 9, "side": "SELL", "price": "0.94", "qty": "300",
                          "realizedPnl": "-5.5", "commission": "0.12",

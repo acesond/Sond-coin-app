@@ -101,6 +101,28 @@ def test_partial_failure():
     ok("3-6 positionRisk 만 호출(중복 없음)", sum(1 for c in calls if "positionRisk" in c["url"]) == 1)
 
 
+def test_trade_paging():
+    """userTrades 는 오래된 순 1000건까지만 주므로 이어 받아 최근 체결까지 모으는지."""
+    calls = []
+
+    class PageBn:
+        def user_trades(self, symbol, start_ms=None, limit=1000, from_id=None):
+            calls.append(from_id)
+            if from_id is None:
+                return [{"id": i, "price": "1", "qty": "1", "side": "BUY", "time": 1,
+                         "realizedPnl": "0", "commission": "0", "commissionAsset": "USDT",
+                         "orderId": 1} for i in range(1, 1001)]
+            return [{"id": i, "price": "1", "qty": "1", "side": "SELL", "time": 2,
+                     "realizedPnl": "1", "commission": "0", "commissionAsset": "USDT",
+                     "orderId": 2} for i in range(1001, 1006)]
+
+    bn = bs.Binance("k", "s")
+    bn.user_trades = PageBn().user_trades
+    rows = bn.user_trades_all("XRPUSDT", 0)
+    ok("6-1 두 페이지 합쳐 1005건", len(rows) == 1005, len(rows))
+    ok("6-2 두 번째 호출은 fromId=1001", calls[1] == 1001, calls)
+
+
 def test_push_retry():
     tries = {"n": 0}
 
@@ -133,7 +155,7 @@ def test_env_file():
 
 
 def main():
-    for t in (test_signing, test_451, test_partial_failure, test_push_retry, test_env_file):
+    for t in (test_signing, test_451, test_partial_failure, test_trade_paging, test_push_retry, test_env_file):
         try:
             t()
         except Exception as e:  # noqa: BLE001
