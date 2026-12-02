@@ -58,6 +58,16 @@ const SHEET_JSON     = '_JournalJSON';
 const SHEET_ORDERS_JSON = '_OrdersJSON';
 const SHEET_STATE    = '_Sync';
 
+/* 바이낸스 자동 동기화 (scripts/binance_sync.py 가 POST action=binance 로 보냅니다)
+   · 앱이 쓰는 매매기록(journal)·예약주문(orders)·자산설정(asset)은 절대 건드리지 않습니다.
+   · 원본은 숨김 시트 _BinanceJSON 한 곳이고, 나머지 네 탭은 매번 원본에서 다시 그려집니다. */
+const BINANCE_SCHEMA = 1;
+const SHEET_BN        = '바이낸스';
+const SHEET_BN_POS    = '포지션';
+const SHEET_BN_ORD    = '바이낸스주문';
+const SHEET_BN_TRADE  = '체결내역';
+const SHEET_BN_JSON   = '_BinanceJSON';
+
 const JOURNAL_HEADERS = [
   '번호', '진입일시(KST)', '청산일시(KST)', '종목', '방향', '레버리지',
   '진입가', '청산가', '증거금(USDT)', '손익(USDT)', 'ROE(%)',
@@ -92,6 +102,10 @@ function doGet(e) {
         orderCount: st.orders.length,
         orders: st.orders
       };
+    } else if (action === 'binance') {
+      const snap = readBinance_();
+      payload = snap ? { ok: true, schema: BINANCE_SCHEMA, snapshot: snap }
+                     : { ok: true, schema: BINANCE_SCHEMA, snapshot: null };
     } else if (action === 'orders') {
       payload = {
         ok: true,
@@ -129,6 +143,21 @@ function doPost(e) {
       return json_({ ok: true, schema: SCHEMA_VERSION, updatedAt: st.updatedAt,
                      count: st.journal.length, journal: st.journal, asset: st.asset,
                      ordersUpdatedAt: st.ordersUpdatedAt, orderCount: st.orders.length, orders: st.orders });
+    }
+
+    if (action === 'binance') {
+      const snap = body.snapshot;
+      if (!snap || typeof snap !== 'object' || !snap.totals) {
+        return json_({ ok: false, error: 'snapshot 객체가 필요합니다.' });
+      }
+      // 잠금은 이미 잡혀 있습니다. 앱 데이터(journal/orders/asset)는 읽지도 쓰지도 않습니다.
+      writeBinance_(snap);
+      renderBinance_(spreadsheet_(), snap);
+      return json_({ ok: true, schema: BINANCE_SCHEMA, fetchedAt: numOr_(snap.fetchedAt, 0),
+                     positions: (snap.positions || []).length,
+                     openOrders: (snap.openOrders || []).length,
+                     trades: (snap.trades || []).length,
+                     warn: (snap.errors && snap.errors.length) ? String(snap.errors.join(' / ')).slice(0, 200) : '' });
     }
 
     if (action === 'save' || action === 'replace') {
@@ -659,6 +688,216 @@ function numOr_(v, dflt) {
 
 function round2_(v) {
   return Math.round(Number(v) * 100) / 100;
+}
+
+/* ───────────────────── 바이낸스 자동 동기화 (원본 · 탭) ─────────────────────
+ * 원본: _BinanceJSON  (A열=조각 번호, B열=JSON 조각)  — 한 셀 5만 자 제한이 있어 나눠 담습니다.
+ * 화면: 바이낸스(현황) · 포지션 · 바이낸스주문 · 체결내역
+ * 이 네 탭과 원본만 이 코드가 씁니다. 매매기록·예약주문·요약·_Sync 는 손대지 않습니다.
+ */
+
+function readBinance_() {
+  const ss = spreadsheet_();
+  const sh = ss.getSheetByName(SHEET_BN_JSON);
+  if (!sh || sh.getLastRow() < 2) return null;
+  const vals = sh.getRange(1, 1, sh.getLastRow(), 2).getValues();
+  let raw = '';
+  for (let i = 1; i < vals.length; i++) {
+    const idx = String(vals[i][0] === '' ? '' : vals[i][0]);
+    if (idx === '') continue;
+    raw += String(vals[i][1] || '');
+  }
+  if (!raw) return null;
+  try {
+    const o = JSON.parse(raw);
+    return (o && o.totals) ? o : null;
+  } catch (_) { return null; }
+}
+
+function writeBinance_(snap) {
+  const ss = spreadsheet_();
+  const sh = ensureSheet_(ss, SHEET_BN_JSON, { hidden: true });
+  sh.clearContents();
+  const json = JSON.stringify(snap);
+  const CH = 40000;
+  const rows = [['part', 'json']];
+  for (let i = 0, n = 0; i < json.length; i += CH, n++) rows.push([n, json.slice(i, i + CH)]);
+  sh.getRange(1, 1, rows.length, 2).setValues(rows);
+  try { sh.hideSheet(); } catch (_) {}
+}
+
+function renderBinance_(ss, snap) {
+  renderBinanceSummary_(ss, snap);
+  renderBinancePositions_(ss, snap);
+  renderBinanceOrders_(ss, snap);
+  renderBinanceTrades_(ss, snap);
+}
+
+function bnHeader_(sh, headers, widths) {
+  sh.clearContents();
+  sh.getRange(1, 1, 1, headers.length).setValues([headers])
+    .setFontWeight('bold').setFontColor('#ffffff').setBackground('#0f172a')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sh.setFrozenRows(1);
+  widths.forEach((w, i) => sh.setColumnWidth(i + 1, w));
+}
+
+function renderBinanceSummary_(ss, snap) {
+  const sh = ensureSheet_(ss, SHEET_BN);
+  const t = snap.totals || {};
+  const fut = t.futures || {}, spot = t.spot || {}, fund = t.funding || {};
+  const usd = v => (numOr_(v, 0) > 0 ? '+' : '') + numOr_(v, 0).toFixed(2) + ' USDT';
+  const walletLines = (list, label) => {
+    const out = [];
+    (list || []).slice(0, 8).forEach((a, i) => {
+      if (numOr_(a.value, 0) < 1) return;
+      out.push([label + ' · ' + String(a.asset || '') + (String(a.asset || '') === 'USDT' ? '' : ' (보유 ' + fmtQty_(a.free, a.locked) + ')'),
+                numOr_(a.value, 0).toFixed(2) + ' USDT']);
+    });
+    return out;
+  };
+
+  const rows = [];
+  const mark = {};
+  const put = (a, b) => { rows.push([a, b]); return rows.length; };
+  const putLabel = (key, a, b) => { mark[key] = put(a, b); };
+
+  putLabel('title', '바이낸스 자동 동기화', '');
+  putLabel('sub', '조회 전용(Read-Only) API · 읽기만 합니다', '');
+  put('', '');
+  putLabel('updated', '마지막 동기화 (KST)', snap.fetchedAt ? fmtTs_(snap.fetchedAt) : '아직 없음');
+  put('', '');
+  putLabel('total', '💰 바이낸스 총자산', numOr_(t.totalUsdt, 0).toFixed(2) + ' USDT');
+  putLabel('wallet', '   선물 지갑 잔액', numOr_(fut.wallet, 0).toFixed(2) + ' USDT');
+  putLabel('avail', '   선물 가용잔액', numOr_(fut.available, 0).toFixed(2) + ' USDT');
+  putLabel('upnl', '   선물 미실현손익', usd(fut.unrealized));
+  putLabel('margin', '   선물 마진잔액', numOr_(fut.margin, 0).toFixed(2) + ' USDT');
+  putLabel('spot', '   현물 지갑', numOr_(spot.value, 0).toFixed(2) + ' USDT');
+  putLabel('fund', '   자금(펀딩) 지갑', numOr_(fund.value, 0).toFixed(2) + ' USDT');
+
+  const w1 = walletLines(spot.assets, '  현물');
+  if (w1.length) { put('', ''); w1.forEach(r => put(r[0], r[1])); }
+  const w2 = walletLines(fund.assets, '  자금');
+  if (w2.length) { put('', ''); w2.forEach(r => put(r[0], r[1])); }
+
+  put('', '');
+  putLabel('sec2', '📒 현황', '');
+  putLabel('realized', '실현손익 (' + numOr_(snap.days, 14) + '일)', usd(t.realizedPnl) + ' · ' + numOr_(t.realizedCount, 0) + '건');
+  putLabel('pos', '진행 중 포지션', (snap.positions || []).length + '건');
+  putLabel('ord', '미체결 주문', (snap.openOrders || []).length + '건');
+  putLabel('trade', '최근 체결', (snap.trades || []).length + '건');
+  put('', '');
+  putLabel('warn', '⚠️ 확인 필요', (snap.errors && snap.errors.length) ? String(snap.errors.join(' / ')).slice(0, 480) : '없음');
+  put('', '');
+  putLabel('note', 'ℹ️ 이 탭들은 scripts/binance_sync.py 가 바이낸스에서 읽은 값을 그립니다. 매매기록·예약주문 탭과는 별개입니다.', '');
+
+  sh.clearContents();
+  sh.getRange(1, 1, rows.length, 2).setValues(rows);
+  [250, 320].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  sh.getRange(mark.title, 1, 1, 2).merge().setFontSize(16).setFontWeight('bold').setFontColor('#1f2937');
+  sh.getRange(mark.sub, 1, 1, 2).merge().setFontColor('#6b7280');
+  sh.getRange(mark.total, 1, 1, 2).merge().setFontWeight('bold').setFontSize(13).setBackground('#e8f0fe');
+  sh.getRange(mark.sec2, 1, 1, 2).merge().setFontWeight('bold').setBackground('#e8eaed').setFontColor('#1f2937');
+  for (const k in mark) {
+    if (rows[mark[k] - 1][0]) sh.getRange(mark[k], 1).setFontWeight('bold');
+  }
+  sh.getRange(mark.updated, 2).setHorizontalAlignment('right');
+  sh.getRange(mark.warn, 2).setWrap(true);
+  sh.getRange(mark.note, 1, 1, 2).merge().setFontColor('#9aa0a6').setFontSize(9);
+  if (snap.errors && snap.errors.length) sh.getRange(mark.warn, 2).setFontColor('#b91c1c');
+  const up = numOr_(fut.unrealized, 0);
+  sh.getRange(mark.upnl, 2).setFontColor(up > 0 ? '#c81e1e' : (up < 0 ? '#1d4ed8' : '#374151'));
+  const rz = numOr_(t.realizedPnl, 0);
+  sh.getRange(mark.realized, 2).setFontColor(rz > 0 ? '#c81e1e' : (rz < 0 ? '#1d4ed8' : '#374151'));
+}
+
+function fmtQty_(free, locked) {
+  const n = numOr_(free, 0) + numOr_(locked, 0);
+  return String(Math.round(n * 1e8) / 1e8);
+}
+
+function renderBinancePositions_(ss, snap) {
+  const sh = ensureSheet_(ss, SHEET_BN_POS);
+  const H = ['종목', '방향', '수량', '진입가', '현재가(마크)', '명목가치(USDT)', '증거금(USDT)',
+             '레버리지', '미실현손익(USDT)', 'ROE(%)', '청산가', '마진모드'];
+  const list = snap.positions || [];
+  bnHeader_(sh, H, [110, 56, 120, 110, 110, 130, 120, 80, 140, 90, 110, 90]);
+  if (!list.length) {
+    sh.getRange(2, 1).setValue('진행 중 포지션 없음');
+    return;
+  }
+  const rows = list.map(p => [
+    String(p.sym || ''), p.side === 'short' ? '숏' : '롱', numOr_(p.qty, ''),
+    numOr_(p.entry, ''), numOr_(p.mark, ''), numOr_(p.notional, ''), numOr_(p.margin, ''),
+    numOr_(p.lev, ''), numOr_(p.upnl, ''), numOr_(p.roe, ''), numOr_(p.liq, ''),
+    String(p.mode || '')
+  ]);
+  sh.getRange(2, 1, rows.length, H.length).setValues(rows);
+  sh.getRange('D2:F1000').setNumberFormat('#,##0.00########');
+  sh.getRange('G2:G1000').setNumberFormat('#,##0.00');
+  sh.getRange('I2:I1000').setNumberFormat('+#,##0.00;-#,##0.00;0.00');
+  sh.getRange('J2:J1000').setNumberFormat('+#,##0.00;-#,##0.00;0.00');
+  sh.getRange('K2:K1000').setNumberFormat('#,##0.00########');
+  sh.getRange('B2:B1000').setHorizontalAlignment('center');
+  sh.getRange('H2:H1000').setHorizontalAlignment('center');
+  list.forEach((p, i) => {
+    const c = numOr_(p.upnl, 0);
+    sh.getRange(i + 2, 9, 1, 2).setFontColor(c > 0 ? '#c81e1e' : (c < 0 ? '#1d4ed8' : '#374151'))
+      .setFontWeight('bold');
+  });
+}
+
+function renderBinanceOrders_(ss, snap) {
+  const sh = ensureSheet_(ss, SHEET_BN_ORD);
+  const H = ['등록일시(KST)', '종목', '방향', '유형', '주문가', '발동가', '수량', '체결수량',
+             '축소전용', '상태', '주문ID'];
+  const list = snap.openOrders || [];
+  bnHeader_(sh, H, [150, 110, 56, 130, 120, 120, 120, 110, 90, 90, 170]);
+  if (!list.length) {
+    sh.getRange(2, 1).setValue('미체결 주문 없음');
+    return;
+  }
+  const rows = list.map(o => [
+    o.time ? fmtTs_(o.time) : '', String(o.sym || ''), o.side === 'short' ? '숏' : '롱',
+    String(o.type || ''), numOr_(o.price, ''), numOr_(o.stop, ''), numOr_(o.qty, ''),
+    numOr_(o.filled, ''), o.reduceOnly ? '○' : '', String(o.status || ''), String(o.id || '')
+  ]);
+  sh.getRange(2, 1, rows.length, H.length).setValues(rows);
+  sh.getRange('E2:H1000').setNumberFormat('#,##0.00########');
+  ['C', 'I', 'J'].forEach(c => sh.getRange(c + '2:' + c + '1000').setHorizontalAlignment('center'));
+}
+
+function renderBinanceTrades_(ss, snap) {
+  const sh = ensureSheet_(ss, SHEET_BN_TRADE);
+  const H = ['체결일시(KST)', '종목', '방향', '가격', '수량', '실현손익(USDT)', '수수료', '수수료 자산', '주문ID'];
+  const list = snap.trades || [];
+  bnHeader_(sh, H, [150, 110, 56, 120, 120, 140, 100, 110, 170]);
+  if (!list.length) {
+    sh.getRange(2, 1).setValue('조회 기간에 체결 내역 없음');
+    return;
+  }
+  const rows = list.map(t => [
+    t.time ? fmtTs_(t.time) : '', String(t.sym || ''), t.side === 'short' ? '숏' : '롱',
+    numOr_(t.price, ''), numOr_(t.qty, ''), numOr_(t.realizedPnl, ''),
+    numOr_(t.commission, ''), String(t.commissionAsset || ''), String(t.orderId || '')
+  ]);
+  sh.getRange(2, 1, rows.length, H.length).setValues(rows);
+  sh.getRange('D2:E1000').setNumberFormat('#,##0.00########');
+  sh.getRange('F2:F1000').setNumberFormat('+#,##0.00;-#,##0.00;0.00');
+  sh.getRange('G2:G1000').setNumberFormat('#,##0.000000');
+  sh.getRange('C2:C1000').setHorizontalAlignment('center');
+  list.forEach((t, i) => {
+    const c = numOr_(t.realizedPnl, 0);
+    if (c !== 0) sh.getRange(i + 2, 6).setFontColor(c > 0 ? '#c81e1e' : '#1d4ed8');
+  });
+}
+
+/** 에디터에서 수동 실행용 — 지금 저장된 바이낸스 스냅샷을 탭에 다시 그립니다. */
+function binanceRedraw() {
+  const snap = readBinance_();
+  if (!snap) return '저장된 바이낸스 스냅샷이 없습니다.';
+  renderBinance_(spreadsheet_(), snap);
+  return '바이낸스 탭 4개를 다시 그렸습니다 · ' + fmtTs_(snap.fetchedAt) + ' KST 기준';
 }
 
 /* ───────────────────────── 편의 함수 (에디터에서 수동 실행) ─────────────────────────

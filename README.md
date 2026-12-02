@@ -17,7 +17,9 @@
 - `.github/workflows/coin-alert.yml` — 15분마다 위 스크립트를 실행하는 GitHub Actions 워크플로 (`actions/cache`에 60분 쿨다운 상태 저장)
 - `scripts/apps-script-sync.gs` — 구글 시트 동기화 서버 코드(Apps Script V8). v2부터 매매기록·자산과 **분리해 예약주문**도 저장합니다(`예약주문`·`_OrdersJSON` 탭). 예약주문 시트에 `감시 기준`(가설 / 🤖 자동 1 / 직접 입력) 칸이 있습니다. 시트 배포 방법은 파일 머리말 참고.
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
-- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104) 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
+- `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
+- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104) 테스트(모두 가짜 서버·가짜 네트워크).
 
 ## 매매기록 · 바이낸스 수수료
 
@@ -113,6 +115,18 @@
   - **거래량 패널** 라벨이 커서 봉 값으로 — `Vol 71.5K · 1.21×`(직전 20봉 평균 대비).
 - **모바일** — 손가락으로 **길게(0.38초) 누른 채 끌면** 십자선이 손가락을 따라오고, 손을 떼면 **2.6초 뒤** 사라집니다. 짧은 탭도 2.6초 표시. **짧은 스와이프는 그대로 차트 팬**, 두 손가락은 핀치 확대·축소(이슈 #57)입니다.
 - 계산부는 순수 함수 `hoverIndexAt()`·`hoverPriceAt()`·`hoverPctVs()`·`candleStats()`·`hoverGeo()`·`volMultAt()`·`kstFull()` 로 분리해 `scripts/test-chart-crosshair.py` 가 `quickjs` 로 직접 부릅니다. `NaN`/`Infinity`·0 나누기·패널 밖 좌표는 clamp 또는 `—` 로 막습니다.
+
+## 바이낸스 자동 동기화 (2026-12-02 추가)
+
+매매기록을 손으로 적지 않아도, 바이낸스 계좌의 실제 상태가 시트에 그대로 그려집니다.
+
+- **읽는 것** — 조회 전용(Read-Only) API 키로 ① 선물 지갑 잔액·가용잔액·미실현손익(`/fapi/v2/account`, `/fapi/v2/balance`) ② 진행 중 포지션(`/fapi/v2/positionRisk`) ③ 미체결 주문(`/fapi/v1/openOrders`) ④ 체결·실현손익(`/fapi/v1/income`, `/fapi/v1/userTrades`) ⑤ 현물 지갑(`/api/v3/account`) ⑥ 자금(펀딩) 지갑(`/sapi/v1/asset/get-funding-asset`).
+- **시트에 생기는 탭 4개** — `바이낸스`(총자산·선물 지갑/가용/미실현·현물·자금·실현손익·확인 필요) · `포지션` · `바이낸스주문` · `체결내역`. 원본은 숨김 `_BinanceJSON` 한 곳이고 네 탭은 매번 다시 그려집니다.
+- **앱 데이터는 건드리지 않습니다** — 매매기록(`_JournalJSON`·`매매기록`)·예약주문(`_OrdersJSON`·`예약주문`)·자산설정(`_Sync`의 `initial`, **초기금액 734**)은 이 동기화가 읽지도 쓰지도 않습니다. 서버 코드는 `action=binance` 한 갈래만 늘어난 것이라, 기존 앱 저장·불러오기와 완전히 분리돼 있습니다.
+- **실행 위치** — `fapi.binance.com` 은 **미국 IP 에서 HTTP 451** 로 막힙니다. GitHub Actions 호스팅 러너(미국)와 이 저장소의 다른 워크플로도 그래서 OKX 폴백을 씁니다. 그래서 이 동기화는 **한국 IP(집 PC)** 에서 돕니다. 한국에 있는 self-hosted 러너(`acesond/Sond-pickle` 의 `성훈♥나은` PC)나 그 PC 의 작업 스케줄러에서 10분마다 실행합니다.
+- **키 보관** — 저장소에는 키를 두지 않습니다. 워크플로에서는 `secrets.BINANCE_API_KEY`·`secrets.BINANCE_API_SECRET`, PC 직접 실행이면 `%USERPROFILE%\pc-tools\binance-sync\binance.env`(KEY=VALUE 두 줄)를 읽습니다.
+- **손으로 한 번** — `python3 scripts/binance_sync.py --dump` 로 읽은 값만 확인, `--dry-run --json-out snap.json` 로 시트에 쓰지 않고 스냅샷만 저장, `--selftest` 로 네트워크 없이 자체 점검.
+- 서버 코드(`apps-script-sync.gs`)를 고쳤으므로 **시트 Apps Script 를 한 번 다시 배포**해야 `action=binance` 가 생깁니다(배포 관리 → 수정 → 새 버전, URL 은 그대로).
 
 ## 자동 알림 (ntfy)
 
