@@ -19,7 +19,7 @@
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
 - `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
 - `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
-- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104) 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·바이낸스 실시간 자산 연동(`?action=binance`) 테스트(모두 가짜 서버·가짜 네트워크).
 
 ## 매매기록 · 바이낸스 수수료
 
@@ -127,6 +127,19 @@
 - **키 보관** — 저장소에는 키를 두지 않습니다. 워크플로에서는 `secrets.BINANCE_API_KEY`·`secrets.BINANCE_API_SECRET`, PC 직접 실행이면 `%USERPROFILE%\pc-tools\binance-sync\binance.env`(KEY=VALUE 두 줄)를 읽습니다.
 - **손으로 한 번** — `python3 scripts/binance_sync.py --dump` 로 읽은 값만 확인, `--dry-run --json-out snap.json` 로 시트에 쓰지 않고 스냅샷만 저장, `--selftest` 로 네트워크 없이 자체 점검.
 - 서버 코드(`apps-script-sync.gs`)를 고쳤으므로 **시트 Apps Script 를 한 번 다시 배포**해야 `action=binance` 가 생깁니다(배포 관리 → 수정 → 새 버전, URL 은 그대로).
+
+### 앱 자산현황이 그 값을 자동으로 받아옵니다 (2026-12-02 추가)
+
+「자산현황이 바이낸스 실시간을 자동으로 땡겨오게 해줘」 요청으로, 앱이 시트의 `?action=binance` 스냅샷을 직접 읽습니다.
+
+- **언제 부르나** — `syncNow()`(앱을 열 때·배지 클릭·화면이 다시 보일 때)가 `?action=pull` 과 **병렬**로 `?action=binance` 를 부릅니다. 앱이 열려 있는 동안에는 5분마다 한 번 더 받습니다(집 PC 스케줄러가 10분마다 올리므로 최대 5분 안에 화면에 반영).
+- **무엇이 바뀌나** — 받은 값이 있으면 `💰 현재 자산현황` 카드 맨 위에 초록색 **「🟢 바이낸스 실시간」** 줄이 생기고, 카드의 큰 숫자(현재 총자산·가용)가 바이낸스 값이 됩니다.
+  - 보여 주는 값: **총 자산**(`totals.totalUsdt`, 원화 환산 함께) · **선물 지갑** · **가용**(`futures.available`) · **미실현**(`futures.unrealized`) · **현물** · 최근 N일 실현 손익 · **동기화 시각**(`fetchedAt` 을 KST 로, `12/02 17:15 동기화 · 8분 전`).
+  - `가용 잔액 맞추기` 칸의 기본값도 바이낸스 가용 잔액이 됩니다(맞추기를 누를 때만 보정이 남습니다 — 자동으로 쓰지 않습니다).
+- **초기 금액·기록은 그대로** — `초기 금액 🔒 734.00`, 매매기록, 잔액 보정, 출금, 순수 매매 수익률 계산은 손대지 않습니다. 그래서 「초기 734 + 실현 손익 − 출금 = **834.96** [기록 기준]」과 「바이낸스 980.68」이 나란히 보이고, 그 아래 `총 자산 · 가용 · 기록 기준 · 차이` 한 줄로 얼마나 다른지 확인할 수 있습니다.
+- **실패하면 기존 계산으로** — 호출 실패·`snapshot: null`(스케줄러가 아직 안 올림)·`totals.totalUsdt` 없음이면 카드가 지금까지의 기록 계산 그대로 돌아가고, 「⚪ 바이낸스 실시간 · 대기」 줄에 이유가 나옵니다. 받은 값이 30분보다 오래되면 노란 **「오래됨」** 배지로 바뀝니다.
+- **캐시** — 마지막 성공 스냅샷은 `localStorage 'maeyo.binance.live.v1'` 에 남겨 앱을 다시 열어도 바로 보여 줍니다(시각·신선도 함께 표시). 「지금 확인」 단추로 즉시 다시 받을 수 있습니다.
+- **읽기 전용** — 이 경로는 GET 한 번뿐이고 시트에 아무것도 쓰지 않습니다(POST 없음). 테스트는 `scripts/test-binance-live.py` 87항목 + 헤드리스 크로미움 화면 확인 14항목.
 
 ## 자동 알림 (ntfy)
 

@@ -840,6 +840,34 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .ass-wd-i .ass-wd-t span{color:var(--dim2)}
 .ass-wd-i .ass-wd-n{font-weight:800; color:#ffb3c0; white-space:nowrap}
 .ass-note{font-size:8.5px; color:var(--dim2); line-height:1.5; margin-top:7px}
+/* 바이낸스 실시간 자산 줄 — 시트 스냅샷(?action=binance)을 그대로 보여 줍니다 */
+.bn-live{margin:0 0 7px; border-radius:10px; padding:7px 8px 6px; border:1px solid rgba(34,197,94,.34); background:linear-gradient(160deg,rgba(34,197,94,.12),rgba(34,197,94,.03))}
+.bn-live.stale{border-color:rgba(250,204,21,.42); background:linear-gradient(160deg,rgba(250,204,21,.11),rgba(250,204,21,.03))}
+.bn-live.off{border-color:rgba(148,163,184,.3); background:rgba(148,163,184,.06)}
+.bn-h{display:flex; align-items:center; gap:5px; font-size:9px; font-weight:800; color:#a7f3c4; line-height:1.4}
+.bn-live.stale .bn-h{color:#fde68a} .bn-live.off .bn-h{color:#9fb0c8}
+.bn-h b{font-size:10px; font-weight:800; letter-spacing:-.2px}
+.bn-h .bn-t{margin-left:auto; font-size:8px; font-weight:700; color:var(--dim2); font-variant-numeric:tabular-nums}
+.bn-h .bn-live-dot{font-size:7px; font-weight:900; color:#0b1220; background:#22c55e; border-radius:5px; padding:1px 4px; letter-spacing:.5px}
+.bn-h .bn-stale-t{font-size:7px; font-weight:900; color:#2a2114; background:#facc15; border-radius:5px; padding:1px 4px; letter-spacing:.3px}
+.bn-main{display:flex; align-items:baseline; gap:5px; margin:5px 0 4px}
+.bn-main .bn-l{font-size:9px; font-weight:700; color:#cfe0ff}
+.bn-main b{font-size:18px; font-weight:800; letter-spacing:-.5px; font-variant-numeric:tabular-nums; line-height:1}
+.bn-main .bn-u{font-size:9px; font-weight:700; color:var(--dim2)}
+.bn-main .bn-krw{margin-left:auto; font-size:9px; font-weight:800; color:#9fb6d8; font-variant-numeric:tabular-nums}
+.bn-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:3px 4px}
+.bn-grid span{display:flex; flex-direction:column; gap:1px; min-width:0}
+.bn-grid i{font-style:normal; font-size:8px; font-weight:700; color:var(--dim2)}
+.bn-grid b{font-size:10px; font-weight:800; color:#dbe6f5; font-variant-numeric:tabular-nums}
+.bn-grid b.up{color:var(--up)} .bn-grid b.down{color:var(--down)}
+.bn-f{display:flex; align-items:center; gap:5px; margin-top:5px; font-size:8px; font-weight:700; color:var(--dim2); line-height:1.45}
+.bn-btn{margin-left:auto; border:1px solid rgba(34,197,94,.4); background:rgba(34,197,94,.13); color:#a7f3c4; font-family:inherit; font-size:8.5px; font-weight:800; padding:3px 7px; border-radius:7px; cursor:pointer; flex:none}
+.bn-off-t{font-size:8.5px; font-weight:700; color:#9fb0c8; line-height:1.45; margin-top:3px}
+.bn-off-t b{color:#dbe6f5; font-weight:800}
+.ass-diff{display:flex; align-items:baseline; gap:4px; flex-wrap:wrap; margin:-3px 0 8px; font-size:8.5px; font-weight:700; color:var(--dim2); font-variant-numeric:tabular-nums; line-height:1.5}
+.ass-diff b{font-size:9.5px; font-weight:800; color:#dbe6f5}
+.ass-diff b.up{color:var(--up)} .ass-diff b.down{color:var(--down)}
+.ass-eq-tag{font-size:8px; font-weight:800; color:#9fb0c8; background:rgba(148,163,184,.16); border-radius:5px; padding:1px 4px}
 /* 실시간 USD/KRW 환율 · 원화(₩) 환산 줄 */
 .ass-krw{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; margin:-3px 0 3px}
 /* 순수 매매 수익률 — 출금을 빼고 계산한 값 (#96) */
@@ -9285,7 +9313,8 @@ async function refreshFxRate(){
 /* 카드 전체를 다시 그리지 않고 원화 표시만 갱신합니다(입력 중인 칸을 건드리지 않음). */
 function updateFxDisplays(){
   const kv = $('#assKrw'), fb = $('#assFxBadge'), sb = $('#assKrwSub');
-  if (kv) kv.textContent = krwAmt(availAsset());   /* 진행 중 증거금을 뺀 가용 자산 기준 */
+  if (kv) kv.textContent = krwAmt(bnDisplayAvail());   /* 바이낸스 실시간 값이 있으면 그 가용, 없으면 기록 기준 가용 */
+  if (typeof bnRenderLive === 'function') bnRenderLive();   /* 환율이 바뀌면 실시간 줄의 원화도 같이 */
   if (fb){ fb.textContent = fxBadgeTxt(); fb.className = fxBadgeCls(); }
   if (sb) sb.textContent = fxSubLine(realizedPnlUsd(), tradeLog.some(e => e.status === 'open') ? openPnlUsd() : NaN, totalCorrections());
 }
@@ -9298,6 +9327,156 @@ function startFxUpdates(){
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshFxRate(); });
   }
   return first;
+}
+
+/* ---------- 바이낸스 실시간 자산 (?action=binance) ----------
+   집 PC의 10분 스케줄러(SondBinanceSync)가 바이낸스 선물·현물 잔액/포지션/주문/체결을 구글 시트 4탭에 올리고,
+   Apps Script ?action=binance 가 그 스냅샷을 그대로 돌려줍니다. 앱은 그것을 «읽어서 보여 주기만» 합니다.
+   · 스냅샷이 있으면 자산현황의 큰 숫자(현재 총자산·가용)가 바이낸스 실시간 값이 됩니다.
+   · 초기 금액(734)·매매기록·잔액 보정·출금은 절대 건드리지 않습니다 — 기록 기준 계산은 그대로 두고
+     «기록 기준»이라고 따로 적어 둘 다 보이게 합니다.
+   · 호출 실패·스냅샷 없음이면 기존 계산 그대로 돌아가고, 받은 값이 30분보다 오래되면 «오래됨»으로 표시합니다.
+   · 마지막 성공 스냅샷은 localStorage 'maeyo.binance.live.v1' 에 남겨 앱을 다시 열어도 바로 보여 줍니다. */
+const BN_LIVE_KEY = 'maeyo.binance.live.v1';
+const BN_STALE_MS = 30 * 60 * 1000;      /* 스케줄러가 10분마다 → 30분을 넘기면 오래된 값 */
+const BN_EVERY_MS = 5 * 60 * 1000;       /* 앱이 열려 있는 동안 5분마다 새로 받음 */
+let bnLive = null;      /* {fetchedAt, at, total, wallet, avail, unreal, margin, spotValue, fundValue, realized, positions, orders} */
+let bnBusy = false;
+let bnErr = '';
+let bnLoadTried = false;
+
+function bnRound(v){ return isNum(v) ? Math.round(v * 100) / 100 : NaN; }
+function bnParse(v){ const n = parseFloat(v); return isNum(n) ? n : NaN; }
+function bnLiveOk(){ if (!bnLoadTried) bnLoadLive(); return !!(bnLive && isNum(bnLive.total)); }
+function bnAgeMs(){
+  return (bnLiveOk() && isNum(bnLive.fetchedAt) && bnLive.fetchedAt > 0) ? Math.max(0, Date.now() - bnLive.fetchedAt) : NaN;
+}
+function bnStale(){ const a = bnAgeMs(); return bnLiveOk() && isNum(a) && a > BN_STALE_MS; }
+function bnAgeTxt(){
+  const a = bnAgeMs();
+  if (!isNum(a)) return '';
+  const m = Math.floor(a / 60000);
+  if (m < 1) return '방금';
+  if (m < 60) return m + '분 전';
+  const h = Math.floor(m / 60);
+  return h < 24 ? h + '시간 ' + (m % 60) + '분 전' : Math.floor(h / 24) + '일 전';
+}
+function bnFetchedTxt(){
+  if (!bnLiveOk() || !isNum(bnLive.fetchedAt) || bnLive.fetchedAt <= 0) return '';
+  return kst(bnLive.fetchedAt, true) + ' 동기화 · ' + bnAgeTxt();
+}
+/* 가용 — 선물 지갑의 사용 가능 잔액. 값이 없으면 총 자산으로 대신합니다. */
+function bnLiveAvail(){
+  if (!bnLiveOk()) return NaN;
+  return (isNum(bnLive.avail) && bnLive.avail >= 0) ? bnLive.avail : bnLive.total;
+}
+/* 화면에 쓸 가용 자산 — 바이낸스 값이 있으면 그것, 없으면 기존 기록 계산 */
+function bnDisplayAvail(){
+  const v = bnLiveAvail();
+  return isNum(v) ? Math.round(Math.max(0, v) * 100) / 100 : availAsset();
+}
+function bnLoadLive(){
+  bnLoadTried = true;
+  const v = store(BN_LIVE_KEY);
+  if (!v || typeof v !== 'object' || !isNum(bnParse(v.total))) return false;
+  const at = bnParse(v.at) || 0, fetchedAt = bnParse(v.fetchedAt) || 0;
+  bnLive = {
+    at: at, fetchedAt: fetchedAt > 0 ? fetchedAt : at,
+    total: bnRound(bnParse(v.total)), wallet: bnRound(bnParse(v.wallet)), avail: bnRound(bnParse(v.avail)),
+    unreal: bnRound(bnParse(v.unreal)), margin: bnRound(bnParse(v.margin)),
+    spotValue: bnRound(bnParse(v.spotValue)), fundValue: bnRound(bnParse(v.fundValue)),
+    realized: bnRound(bnParse(v.realized)),
+    days: parseInt(v.days, 10) || 0,
+    positions: parseInt(v.positions, 10) || 0, orders: parseInt(v.orders, 10) || 0
+  };
+  return true;
+}
+/* 서버 스냅샷 → 화면에 필요한 숫자만. totals.totalUsdt 가 없으면 버리고 기존 계산을 유지합니다. */
+function bnApplySnapshot(snap){
+  if (!snap || typeof snap !== 'object' || !snap.totals) return false;
+  const t = snap.totals, f = t.futures || {}, s = t.spot || {}, fu = t.funding || {};
+  const total = bnParse(t.totalUsdt);
+  if (!isNum(total)) return false;
+  const fetchedAt = bnParse(snap.fetchedAt);
+  bnLive = {
+    at: Date.now(), fetchedAt: isNum(fetchedAt) && fetchedAt > 0 ? fetchedAt : Date.now(),
+    total: bnRound(total), wallet: bnRound(bnParse(f.wallet)), avail: bnRound(bnParse(f.available)),
+    unreal: bnRound(bnParse(f.unrealized)), margin: bnRound(bnParse(f.margin)),
+    spotValue: bnRound(bnParse(s.value)), fundValue: bnRound(bnParse(fu.value)),
+    realized: bnRound(bnParse(t.realizedPnl)),
+    days: parseInt(snap.days, 10) || 0,
+    positions: Array.isArray(snap.positions) ? snap.positions.length : 0,
+    orders: Array.isArray(snap.openOrders) ? snap.openOrders.length : 0
+  };
+  bnErr = '';
+  try { store(BN_LIVE_KEY, bnLive); } catch (e) {}
+  bnRenderLive();
+  return true;
+}
+function bnMarkError(msg){ bnErr = String(msg || '').slice(0, 120); bnRenderLive(); }
+function bnClearLive(){ bnLive = null; bnErr = ''; bnLoadTried = true; try { store(BN_LIVE_KEY, null); } catch (e) {} bnRenderLive(); }
+function bnCls(){ return bnLiveOk() ? (bnStale() ? 'stale' : 'ok') : 'off'; }
+function bnInnerHtml(){
+  if (!bnLiveOk()){
+    const why = bnErr ? ('확인 실패 — ' + escHtml(bnErr)) : '아직 바이낸스 스냅샷이 없습니다(집 PC가 10분마다 올립니다).';
+    return '<div class="bn-h"><b>⚪ 바이낸스 실시간</b><span class="bn-t">대기</span></div>' +
+      '<div class="bn-off-t">' + why + ' 지금은 <b>기록 기준</b>으로 계산합니다.</div>' +
+      '<div class="bn-f">구글 시트 ?action=binance<button type="button" class="bn-btn" id="bnNow">지금 확인</button></div>';
+  }
+  const t = bnLive, stale = bnStale(), u = t.unreal;
+  const uCls = isNum(u) ? (u > 0 ? 'up' : u < 0 ? 'down' : '') : '';
+  const g = v => isNum(v) ? v.toFixed(2) : '—';
+  return '<div class="bn-h"><b>🟢 바이낸스 실시간</b>' +
+      (stale ? '<span class="bn-stale-t">오래됨</span>' : '<span class="bn-live-dot">LIVE</span>') +
+      '<span class="bn-t">' + escHtml(bnFetchedTxt()) + '</span></div>' +
+    '<div class="bn-main"><span class="bn-l">총 자산</span><b class="num">' + g(t.total) + '</b><span class="bn-u">USDT</span>' +
+      '<span class="bn-krw">' + krwAmt(t.total) + '</span></div>' +
+    '<div class="bn-grid">' +
+      '<span><i>선물 지갑</i><b>' + g(t.wallet) + '</b></span>' +
+      '<span><i>가용</i><b>' + g(t.avail) + '</b></span>' +
+      '<span><i>미실현</i><b class="' + uCls + '">' + (isNum(u) ? usd2(u) : '—') + '</b></span>' +
+      '<span><i>현물</i><b>' + g(t.spotValue) + '</b></span>' +
+    '</div>' +
+    '<div class="bn-f">' +
+      (t.positions > 0 ? '포지션 ' + t.positions + '건 · ' : '') +
+      (t.orders > 0 ? '미체결 ' + t.orders + '건 · ' : '') +
+      (isNum(t.realized) ? ((t.days > 0 ? '최근 ' + t.days + '일 실현 ' : '누적 실현 ') + usd2(t.realized) + ' USDT') : '') +
+      '<button type="button" class="bn-btn" id="bnNow">지금 확인</button>' +
+    '</div>';
+}
+/* 카드 전체를 다시 그리지 않고 이 줄만 갱신합니다(입력 중인 칸을 건드리지 않음). */
+function bnRenderLive(){
+  const el = $('#bnLive');
+  if (!el) return;
+  el.className = 'bn-live ' + bnCls();
+  el.innerHTML = bnInnerHtml();
+  const btn = $('#bnNow');
+  if (btn) btn.addEventListener('click', () => { if (typeof bnRefresh === 'function') bnRefresh(); });
+}
+/* 시트에서 스냅샷 받기 — 읽기 전용 GET(쓰기 아님). CORS 가 막히면 JSONP 로 한 번 더. */
+async function bnPullOnce(){
+  let data = null, first = null;
+  try { data = await syncFetchJson(SYNC_URL + '?action=binance&t=' + Date.now(), { method: 'GET' }, 12000); }
+  catch (e){ first = e; }
+  if (!data || data.ok !== true){
+    try { data = await syncJsonp({ action: 'binance' }); } catch (e2){ throw (first || e2); }
+  }
+  if (!data || data.ok !== true) throw new Error((data && (data.error || data.reason)) || 'binance');
+  return data;
+}
+async function bnRefresh(){
+  if (bnBusy) return false;
+  if (typeof syncEnabled === 'function' && !syncEnabled()) return false;
+  bnBusy = true;
+  try {
+    const d = await bnPullOnce();
+    const ok = bnApplySnapshot(d && d.snapshot);
+    if (!ok) bnErr = '스냅샷 없음';
+    return ok;
+  } catch (e){
+    bnErr = (e && e.message) || 'network';
+    return false;
+  } finally { bnBusy = false; bnRenderLive(); }
 }
 
 /* ---------- 자산현황 (초기 금액 · 잔액 보정 · 출금 · 실현 손익) ----------
@@ -9636,6 +9815,13 @@ function renderAssetCard(){
   const tied = tiedMarginUsd(), avail = availAsset(), nOpen = openCount();
   const autoMg = tradeLog.filter(e => e && e.marginAuto).length;
   const availTxt = isNum(avail) ? avail : cur;
+  /* 바이낸스 실시간 스냅샷(?action=binance) — 있으면 이 값이 화면의 기준이 됩니다 */
+  const bk = (typeof bnLiveOk === 'function') ? bnLiveOk() : false;
+  const bTotal = bk ? bnLive.total : NaN;
+  const bAvail = bk ? bnLiveAvail() : NaN;
+  const bUnreal = (bk && isNum(bnLive.unreal)) ? bnLive.unreal : NaN;
+  const shownAvail = bk ? Math.round(Math.max(0, isNum(bAvail) ? bAvail : bTotal) * 100) / 100 : availTxt;
+  const bDiff = bk ? Math.round((bTotal - cur) * 100) / 100 : NaN;
   const cls = v => !isNum(v) ? '' : v > 0 ? 'up' : v < 0 ? 'down' : '';
   const ws = assetState.withdrawals.slice().sort((a, b) => b.at - a.at);
   const cs = (Array.isArray(assetState.corr) ? assetState.corr : []).slice().sort((a, b) => b.at - a.at);
@@ -9647,24 +9833,30 @@ function renderAssetCard(){
   const retCls = !isNum(ret) ? '' : ret > 0 ? 'up' : ret < 0 ? 'down' : '';
   const retTxt = isNum(ret) ? (ret > 0 ? '+' : ret < 0 ? '-' : '') + Math.abs(ret).toFixed(1) + '%' : '—';
   el.innerHTML =
-    '<div class="ass-h"><b>💰 현재 자산현황</b><span class="ass-sub">' + (syncEnabled() ? '폰·PC 시트 동기화' : '이 기기 기록 기준') + '</span></div>' +
+    '<div class="ass-h"><b>💰 현재 자산현황</b><span class="ass-sub">' + (bk ? '바이낸스 실시간' : syncEnabled() ? '폰·PC 시트 동기화' : '이 기기 기록 기준') + '</span></div>' +
+    (typeof bnInnerHtml === 'function' ? '<div class="bn-live ' + bnCls() + '" id="bnLive">' + bnInnerHtml() + '</div>' : '') +
     '<div class="ass-lock">🔒 초기 금액 고정 <b>' + base.toFixed(2) + '</b> USDT — 잔액 맞추기·매매기록 수정·삭제·시트 동기화·새로고침에도 바뀌지 않습니다' +
       (Math.abs(adj) >= 0.005 ? ' (잔액 보정 ' + usd2(adj) + '은 따로)' : '') + '</div>' +
     '<div class="ass-eq">초기 <b class="num">' + base.toFixed(2) + '</b> + 실현 손익 <b class="num ' + cls(realAll) + '">' + usd2(realAll) + '</b>' +
-      ' − 총 출금 <b class="num">' + wd.toFixed(2) + '</b> =</div>' +
+      ' − 총 출금 <b class="num">' + wd.toFixed(2) + '</b> =' +
+      (bk ? ' <b class="num">' + cur.toFixed(2) + '</b><span class="ass-eq-tag">기록 기준</span>' : '') + '</div>' +
     (Math.abs(adj) >= 0.005
       ? '<div class="ass-eq-sub">실현 손익 = 매매 손익 <b class="' + cls(real) + '">' + usd2(real) + '</b> ' +
         (adj > 0 ? '+ ' : '− ') + '잔액 맞추기 <b>' + Math.abs(adj).toFixed(2) + '</b> · 초기 금액에 맞춘 값</div>'
       : '') +
-    '<div class="ass-main"><span class="ass-l">' + (tied > 0 ? '가용 자산' : '현재 자산') + '</span><span class="ass-v num">' + availTxt.toFixed(2) + '</span><span class="ass-u">USDT</span>' +
-      (hasOpen ? '<span class="ass-open ' + cls(op) + '">미실현 참고 ' + usd2(op) + '</span>' : '') + '</div>' +
-    '<div class="ass-split">' +
-      '<span class="ass-si"><span>총 자산</span><b>' + cur.toFixed(2) + '</b></span>' +
-      (tied > 0
-        ? '<span class="ass-op">−</span><span class="ass-si"><span>묶인 증거금</span><b class="tied">' + tied.toFixed(2) + '</b><small>진행 ' + nOpen + '건</small></span>' +
-          '<span class="ass-op">=</span><span class="ass-si avail"><span>가용</span><b>' + availTxt.toFixed(2) + '</b></span>'
-        : '<span class="ass-none">진행 중 포지션 없음 — 전액 가용</span>') +
-    '</div>' +
+    '<div class="ass-main"><span class="ass-l">' + (bk ? '바이낸스 가용 자산' : tied > 0 ? '가용 자산' : '현재 자산') + '</span><span class="ass-v num">' + shownAvail.toFixed(2) + '</span><span class="ass-u">USDT</span>' +
+      (bk && isNum(bUnreal) ? '<span class="ass-open ' + cls(bUnreal) + '">미실현 ' + usd2(bUnreal) + '</span>' : hasOpen ? '<span class="ass-open ' + cls(op) + '">미실현 참고 ' + usd2(op) + '</span>' : '') + '</div>' +
+    (bk
+      ? '<div class="ass-diff">총 자산 <b>' + bTotal.toFixed(2) + '</b> · 가용 <b>' + shownAvail.toFixed(2) + '</b> · 기록 기준 <b>' + cur.toFixed(2) + '</b>' +
+        (tied > 0 ? ' (기록 묶임 ' + tied.toFixed(2) + ')' : '') +
+        ' · 차이 <b class="' + cls(bDiff) + '">' + usd2(bDiff) + '</b></div>'
+      : '<div class="ass-split">' +
+        '<span class="ass-si"><span>총 자산</span><b>' + cur.toFixed(2) + '</b></span>' +
+        (tied > 0
+          ? '<span class="ass-op">−</span><span class="ass-si"><span>묶인 증거금</span><b class="tied">' + tied.toFixed(2) + '</b><small>진행 ' + nOpen + '건</small></span>' +
+            '<span class="ass-op">=</span><span class="ass-si avail"><span>가용</span><b>' + availTxt.toFixed(2) + '</b></span>'
+          : '<span class="ass-none">진행 중 포지션 없음 — 전액 가용</span>') +
+      '</div>') +
     (assetState.anchor ? '<div class="ass-hold">🔒 지난 기록 고정 — 과거 기록의 증거금·수수료가 다시 계산돼도 잔액은 그대로' +
       (autoAdj ? ' · 다시 계산 자동 보정 <b>' + autoAdj + '건</b>' : '') + '</div>' : '') +
     '<div class="ass-rate"><span class="ass-rate-l">순수 매매 수익률</span>' +
@@ -9674,11 +9866,11 @@ function renderAssetCard(){
       (Math.abs(adj) >= 0.005 ? ' · 잔액 맞추기 ' + usd2(adj) + ' U는 매매 성과가 아님' : '') + '</span></div>' +
     (autoMg ? '<div class="ass-auto" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#2a2114;color:#e5b45a;font-size:10.5px;line-height:1.45">' +
       '증거금 없이 남아 있던 기록 <b>' + autoMg + '건</b>은 <b>같은 진입 기록·초기 금액</b>으로 증거금을 채워 실현 손익을 계산했습니다 — 매매기록 카드의 <b>증거금 자동</b>을 눌러 실제 값으로 고칠 수 있습니다.</div>' : '') +
-    '<div class="ass-krw"><span class="ass-krw-l">원화 환산</span><b class="ass-krw-v num" id="assKrw">' + krwAmt(availTxt) + '</b>' +
+    '<div class="ass-krw"><span class="ass-krw-l">원화 환산</span><b class="ass-krw-v num" id="assKrw">' + krwAmt(shownAvail) + '</b>' +
       '<span class="' + fxBadgeCls() + '" id="assFxBadge">' + fxBadgeTxt() + '</span></div>' +
     '<div class="ass-krw-sub" id="assKrwSub">' + fxSubLine(real, hasOpen ? op : NaN, adj) + '</div>' +
     '<div class="ass-row">' +
-      '<div class="ass-f"><label>가용 잔액 맞추기</label><input class="ass-inp" id="assFix" type="number" inputmode="decimal" step="any" min="0" value="' + availTxt.toFixed(2) + '"><span class="ass-u">USDT</span></div>' +
+      '<div class="ass-f"><label>가용 잔액 맞추기</label><input class="ass-inp" id="assFix" type="number" inputmode="decimal" step="any" min="0" value="' + shownAvail.toFixed(2) + '"><span class="ass-u">USDT</span></div>' +
       '<button class="ass-btn fix" id="assFixGo" type="button">맞추기</button>' +
     '</div>' +
     '<div class="ass-row">' +
@@ -9699,7 +9891,8 @@ function renderAssetCard(){
         '<button class="j-mini warn" data-wdel="' + w.id + '" type="button">삭제</button></div>').join('') + '</div>' : '') +
     '<div class="ass-note">현재 자산이 바이낸스 앱과 다르면 <b>가용 잔액 맞추기</b>에 실제 가용(사용 가능) 잔액을 넣고 [맞추기]를 누르세요 — 차액을 <b>잔액 맞추기</b>로 남기고 가용 잔액만 맞춥니다(매매 기록·출금은 그대로). <b>실현 손익</b>은 <b>매매 손익 + 잔액 맞추기</b>로, <b>초기 금액 + 실현 손익 − 출금 = 잔액</b>이 그대로 맞아떨어지게 보여 줍니다. 잔액을 맞춘 뒤에 지난 기록의 증거금이 자동으로 복구되거나 수수료·손익이 고쳐지면 그 차이는 <b>과거 기록 다시 계산</b> 보정으로 흡수되어 맞춘 잔액·실현 손익이 흔들리지 않습니다 — 잔액을 움직이는 건 <b>새 거래 청산과 새 출금</b>뿐입니다. <b>총 자산</b>은 초기 금액 + 실현 손익 − 출금이고, 진행 중 포지션에 투입한 <b>증거금</b>은 총 자산에는 그대로 있는 대신 <b>가용 자산에서만</b> 빠집니다 — 익절·손절·수동 청산(부분 청산은 남은 비중만큼 유지)하면 다시 가용으로 돌아오고 실현 손익도 함께 반영됩니다. <b>순수 매매 수익률</b>은 <b>실현 순손익 ÷ 초기 시드</b>로 계산하며 <b>출금·보정은 들어가지 않습니다</b> — 출금은 잔액(총 자산)에서만 빠지고 성과를 나타내지 않습니다. 증거금 비중(%)·권장 증거금도 가용 자산 기준입니다. <b>초기 금액</b>은 위 칸에 넣고 <b>[저장]</b>을 눌렀을 때만 바뀌며, 잔액 맞추기·과거 기록 재계산·매매기록 추가·수정·삭제·시트 동기화·새로고침·다른 기기 접속으로는 바뀌지 않습니다(🔒). 초기 금액·보정·출금 내역은 ' + (syncEnabled() ? '구글 시트와 함께 저장됩니다.' : '이 기기에만 저장됩니다.') + ' 실현 손익은 기록마다 입력한 <b>투입 증거금 × 실현 ROE</b>에서 <b>왕복 수수료</b>를 뺀 순손익으로 계산하며, 진행 중 포지션의 미실현 손익은 현재가 기준 참고값(예상 수수료 차감)입니다.</div>';
   const initEl = $('#assInit'), saveEl = $('#assSave'), wdEl = $('#assWd'), wmEl = $('#assWdMemo'), addEl = $('#assWdAdd');
-  const fixEl = $('#assFix'), fixGo = $('#assFixGo');
+  const fixEl = $('#assFix'), fixGo = $('#assFixGo'), bnNowEl = $('#bnNow');
+  if (bnNowEl) bnNowEl.addEventListener('click', () => { if (typeof bnRefresh === 'function') bnRefresh(); });
   if (saveEl) saveEl.addEventListener('click', () => setInitialAmount(initEl && initEl.value));
   if (initEl) initEl.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); setInitialAmount(initEl.value); } });
   if (fixGo) fixGo.addEventListener('click', () => fixCurrentAsset(fixEl));
@@ -10316,6 +10509,8 @@ async function syncNow(){
   if (syncBusy) return;
   syncBusy = true; renderSyncBadge();
   try {
+    /* 바이낸스 실시간 스냅샷(?action=binance)은 pull 과 «병렬»로 받습니다 — 서로를 기다리지 않습니다. */
+    const bnP = (typeof bnRefresh === 'function') ? bnRefresh() : null;
     syncApply(await syncPullOnce());
     let res = await syncPushOnce(false);
     if (res && res.ok === false && res.reason === 'stale'){
@@ -10323,6 +10518,7 @@ async function syncNow(){
       res = await syncPushOnce(true); /* 강제로 한 번 더 올림 */
     }
     if (!syncPushBodyOk(res)) throw syncPushBodyErr(res);
+    if (bnP) await bnP;
     syncMark('ok');
   } catch (e){ syncMark('err', e && e.message); }
   finally { syncBusy = false; renderSyncBadge(); }
@@ -10361,6 +10557,8 @@ function syncInit(){
     if (Date.now() - (syncState.at || 0) > 60000) syncNow();
   });
   if (syncEnabled()) setTimeout(syncNow, 400);   /* 첫 화면을 그린 뒤 시작 */
+  /* 바이낸스 실시간 스냅샷은 앱이 열려 있는 동안 5분마다 따로 받습니다(10분 스케줄러 값이 늦게 올라와도 바로 반영) */
+  if (typeof bnRefresh === 'function' && typeof setInterval === 'function') setInterval(bnRefresh, BN_EVERY_MS);
 }
 
 /* ------------------------- 자동 후보 스냅샷 -------------------------
