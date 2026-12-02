@@ -1089,6 +1089,17 @@ body.sheet-open{overflow:hidden}
 .hyp-src .hs-tm.wait{color:#ffd79a; background:rgba(245,158,11,.13); border:1px solid rgba(245,158,11,.34)}
 .hyp-src .hs-tm.hold{color:#a9b8cc; background:rgba(147,162,182,.12); border:1px solid rgba(147,162,182,.24)}
 
+/* 가설·진입 근거의 «확인 봉» 배지 — 어는 봉으로 자리를 보고 어는 봉으로 진입을 확인하는지 */
+.tf-line{display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; font-size:8.5px; font-weight:800; color:#8fa4c0; line-height:1.4; min-width:0}
+.tf-line .tf-k{font-size:8px; font-weight:800; letter-spacing:.02em; color:#9fb6d8; flex:none}
+.tf-b{display:inline-flex; align-items:baseline; gap:2px; border-radius:6px; padding:1px 5px; font-size:9.5px; font-weight:800; font-variant-numeric:tabular-nums; border:1px solid rgba(91,140,255,.3); background:rgba(91,140,255,.12); color:#cfe0ff; flex:none}
+.tf-b i{font-style:normal; font-size:7px; font-weight:700; color:#8fa4c0; letter-spacing:.02em}
+.tf-b.d{border-color:rgba(148,163,184,.38); background:rgba(148,163,184,.12); color:#dbe6f5}
+.tf-b.s{border-color:rgba(91,140,255,.36); background:rgba(91,140,255,.14); color:#cfe0ff}
+.tf-b.t{border-color:rgba(34,197,94,.42); background:rgba(34,197,94,.13); color:#a7f3c4}
+.tf-n{font-weight:700; font-size:8px; color:var(--dim2); line-height:1.35}
+.scn-tf{margin:0 0 6px; padding:4px 6px; border-radius:8px; background:rgba(91,140,255,.06); border:1px solid rgba(91,140,255,.18)}
+.rc-tf-line{margin:3px 0 1px}
 /* ---------- verdict ---------- */
 .verdict{display:flex; align-items:center; gap:12px; margin-bottom:11px}
 .v-badge{
@@ -2108,67 +2119,85 @@ const LEVELS = {
 const HYP = {
   'BTCUSDT': {
     h1: { id:'h1', cls:'short', kind:'short', title:'가설 1 · 깨진 1H 이평 띠 반등 숏', tag:'메인',
+          tf:{ d:'1D', s:'4H', t:'1H', n:'4H EMA20 60,038~1H EMA20 60,424 저항 띠 · 1H 윗꼬리 음봉' },
           entry:60380, stop:60800, t1:59603, t2:58930,
           why:'12/01 20:00 1H 봉이 61,485.0까지 오른 뒤 22:00부터 60,000~61,400에서 열다섯 시간을 버텼고, 12/02 07:00 봉이 59,603.0까지 밀어 57,831.3→61,485.0 상승 레그의 0.5 되돌림 59,658.1에 정확히 닿았다. 1H EMA20 60,424·EMA50 60,124·EMA100 60,003이 모두 현재가 위로 올라와 단기 이평이 역배열이고, 4H EMA20 60,038·EMA50 60,381도 위에 남아 60,000~60,424가 첫 저항 띠다. 진입 60,380은 그 띠 상단(1H EMA20 60,424)과 61,485→59,603 하락 레그의 0.382 되돌림 60,322 사이 — 방금 깬 이평을 되짚는 자리다. 손절 60,800은 0.618 되돌림 60,766 위로, 1H 종가 60,800이면 하락 레그를 62% 넘게 되돌린 것이라 반등 숏을 접고 위쪽 돌파 롱(감시선 60,987)으로 넘어간다. 1차 59,603은 오늘 07:00 저점, 2차 58,930은 12/01 08:00 저점(24h 저점 58,925). 손익비 1.85:1 · 3.45:1 — 60,380 리테스트에서 1H 윗꼬리 음봉일 때만, 59,603 아래 추격 금지.' },
     h2: { id:'h2', cls:'long', kind:'long', title:'가설 2 · 58,925 higher low 지지 롱', tag:'서브',
+          tf:{ d:'1D', s:'4H', t:'1H', n:'1D higher low 58,925 · 4H 지지 59,227 · 1H 아래꼬리 양봉' },
           entry:58950, stop:58540, t1:60380, t2:60987.2,
           why:'일봉 저점은 55,100(11/21) → 57,257.8(11/25) → 57,831.3(11/30) → 58,925.1(12/01)로 계속 높아지고 있고, 그 마지막 higher low가 58,925다. 그 위에서 61,485.0까지 6.3% 올랐다가 지금 다시 그 저점으로 돌아오는 중이다. 57,831.3→61,485.0 레그의 0.618 되돌림 59,227과 12/01 09:00 4H 저점 59,233이 1차 지지이고, 그 아래가 58,925다. 진입 58,950은 그 higher low 바로 위 — 1H 아래꼬리 양봉으로 58,925를 지키면 반등 자리다. 손절 58,540은 58,925 아래 0.74×1H ATR(521)로, 1H 종가 58,540이면 higher low 구조가 깨진 것으로 보고 하방 이탈 숏(58,190)을 기다린다. 1차 60,380은 가설 1 숏 진입(깨진 이평 띠), 2차 60,987은 11/30 고점. 손익비 3.49:1 · 5.00:1 — 58,950 지지 확인 뒤에만, 59,200 위에서는 추격 금지.' },
     br: { id:'br', cls:'short', kind:'short', title:'가설 3 · 58,190 이탈 숏', tag:'추세',
+          tf:{ d:'1D', s:'4H', t:'1H', n:'4H 저점 58,188.7 · 1H 확정 종가' },
           entry:58190, stop:58620, t1:57831.3, t2:57257.8,
           why:'58,925(12/01 higher low)를 1H 종가로 내주면 다음 지지는 58,188.7(11/29 4H 저점)이다. 그 아래 57,831.3은 11/30 05:00에 스윕한 저점이고, 57,257.8은 11/25 저점이다. 1H 확정 종가 58,190 아래 — 11/29 저점 58,188.7까지 내려가 하방 이탈이 확인되는 자리다. 손절 58,620은 이탈선 + 0.83×1H ATR(521)로, 1H 종가가 58,620 위로 돌아오면 이탈 실패다. 1차 57,831.3(11/30 스윕 저점), 2차 57,257.8(11/25 저점). 손익비 0.83:1 · 2.17:1 — 이탈 뒤 첫 1H 확정 종가를 보고 분할, 1차가 1:1 미만이라 절반 청산하고 2차까지.' },
   },
   'ETHUSDT': {
     h1: { id:'h1', cls:'short', kind:'short', title:'가설 1 · 4H EMA50 반등 숏', tag:'메인',
+          tf:{ d:'1D', s:'4H', t:'1H', n:'4H EMA50 1,685.4 · 1H EMA20 1,684.8 · 1H 윗꼬리 음봉' },
           entry:1686, stop:1712, t1:1647.84, t2:1617,
           why:'12/01 21:00 1H 봉이 1,726.39까지 오른 뒤 12/02 07:00 봉이 1,647.84까지 밀어 1,616.75→1,726.39 상승 레그를 66.7% 되돌렸고, 19:45 가설의 눌림 롱 손절 1,653 아래로 1H 종가를 냈다(07:45 현재가 1,653.25). 1H EMA20 1,684.8·EMA50 1,675.9·EMA100 1,672.1이 현재가 위로 역배열이고 4H EMA20 1,672.6·EMA50 1,685.4도 위다. 진입 1,686은 4H EMA50 1,685.4·1H EMA20 1,684.8과 1,726.39→1,647.84 하락 레그의 0.5 되돌림 1,687.1이 겹치는 자리다. 손절 1,712는 0.618 되돌림 1,696.4 위이자 12/02 01:00 4H 고가 1,703.1 위로, 1H 종가 1,712면 하락 레그 되돌림이 끝난 것으로 본다. 1차 1,647.84는 오늘 07:00 저점, 2차 1,617은 11/30·12/01 이중 바닥. 손익비 1.47:1 · 2.65:1 — 1,686 리테스트에서 1H 윗꼬리 음봉일 때만, 1,648 아래 추격 금지.' },
     h2: { id:'h2', cls:'long', kind:'long', title:'가설 2 · 1,617 이중 바닥 지지 롱', tag:'서브',
+          tf:{ d:'1D', s:'4H', t:'1H', n:'4H 이중 바닥 1,617 · 1H 아래꼬리 양봉' },
           entry:1621, stop:1599, t1:1686, t2:1704,
           why:'1,616.75(12/01 05:00)와 1,618.93(11/30 21:00)이 사흘 동안 두 번 지킨 바닥이다. 그 위에서 1,726.39까지 6.8% 올랐다가 지금 다시 그 바닥으로 돌아오는 중이다. 진입 1,621은 이중 바닥 위 — 1H 아래꼬리 양봉으로 1,617을 지키면 반등 자리다. 손절 1,599는 11/29 저점 1,601.3 아래로, 1H 종가 1,599면 1,600 바닥이 깨진 것으로 보고 하방 이탈 숏(1,596)을 본다. 1차 1,686은 가설 1 숏 진입(깨진 이평 띠), 2차 1,704는 12/02 01:00 4H 고가. 손익비 2.95:1 · 3.77:1 — 1,621 지지 확인 뒤에만, 1,630 위에서는 추격 금지.' },
     br: { id:'br', cls:'short', kind:'short', title:'가설 3 · 1,596 이탈 숏', tag:'추세',
+          tf:{ d:'1D', s:'4H', t:'1H', n:'4H 저점 1,601.3 · 1H 확정 종가' },
           entry:1596, stop:1622, t1:1570, t2:1536.28,
           why:'1,601.3(11/29 저점)과 1,616.75(12/01 저점)를 1H 종가로 함께 내주면 11/20 저점 1,578.9, 11/21 저점 1,536.28까지 아래가 비어 있다. 1H 확정 종가 1,596 아래가 이탈 확인 자리다. 손절 1,622는 이탈선 + 1.5×1H ATR(17.5)로, 1H 종가가 1,622 위로 돌아오면 이탈 실패다. 1차 1,570(11/20 저점 1,578.9 아래), 2차 1,536.28(11/21 저점). 손익비 1.00:1 · 2.30:1 — 1차가 1:1이라 절반 청산하고 2차까지.' },
   },
   'SOLUSDT': {
     h1: { id:'h1', cls:'short', kind:'short', title:'가설 1 · 74.22 두 번째 실패 반등 숏', tag:'메인',
+          tf:{ d:'', s:'4H', t:'1H', n:'4H EMA20 72.15 위 · 1H EMA20 73.07 되짚음 · 1H 윗꼬리 음봉' },
           entry:73.2, stop:73.8, t1:72.08, t2:71.61,
           why:'SOL은 4H EMA20 72.15·EMA50 71.81 위에 있어 6종목 중 가장 강하지만, 12/01 21:00 1H 봉 74.22와 12/02 03:00 봉 73.95로 두 번 74.2에서 막혔고 07:00 봉이 72.08까지 밀었다. 1H EMA20 73.07이 현재가 위로 올라왔고 1H EMA50 72.46도 위다. 진입 73.20은 74.22→72.08 하락 레그의 0.5 되돌림 73.15·1H EMA20 73.07 위 — 방금 깬 이평을 되짚는 자리다. 손절 73.80은 0.618 되돌림 73.40과 4H EMA100 73.63 위이자 11/27 고점 73.89 바로 아래로, 1H 종가 73.80이면 두 번째 실패가 무효가 된다. 1차 72.08은 오늘 07:00 저점, 2차 71.61은 24h 저점(69.07→74.22 레그의 0.5 되돌림 71.65). 손익비 1.87:1 · 2.65:1 — 4H EMA20 72.15가 아직 지지라 73.20 리테스트에서 1H 윗꼬리 음봉일 때만, 72.08 아래 추격 금지.' },
     h2: { id:'h2', cls:'long', kind:'long', title:'가설 2 · 70.08 이중 바닥 지지 롱', tag:'서브',
+          tf:{ d:'1D', s:'4H', t:'1H', n:'4H 이중 바닥 70.08 · 1H 아래꼬리 양봉' },
           entry:70.3, stop:69.6, t1:71.61, t2:72.9,
           why:'70.08(11/30 21:00)과 70.18(12/01 01:00)이 이틀 동안 두 번 지킨 바닥이고, 11/29 저점 69.07이 그 아래 마지막 지지다. 69.07→74.22 레그의 0.5 되돌림 71.65를 오늘 24h 저점 71.61이 정확히 찍고 반등했으니, 그 위 완충 지지는 71.61, 확실한 바닥은 70.08이다. 진입 70.30은 이중 바닥 위 — 1H 아래꼬리 양봉으로 70.08을 지키면 반등 자리다. 손절 69.60은 이중 바닥 아래 0.75×1H ATR(0.70)로, 1H 종가 69.60이면 바닥이 깨진 것으로 보고 하방 이탈 숏(69.07)을 기다린다. 1차 71.61(24h 저점·0.5 되돌림), 2차 72.90(하락 레그 0.382). 손익비 1.87:1 · 3.71:1 — 70.30 지지 확인 뒤에만, 71.00 위에서는 추격 금지.' },
     br: { id:'br', cls:'short', kind:'short', title:'가설 3 · 69.07 이탈 숏', tag:'추세',
+          tf:{ d:'', s:'4H', t:'1H', n:'4H 지지 70.08·69.07 · 1H 확정 종가' },
           entry:69.07, stop:69.85, t1:67.33, t2:65.78,
           why:'70.08 이중 바닥과 그 아래 69.07(11/29 저점)을 1H 종가로 함께 내주면 11/15 저점 67.33, 11/25 저점 65.78까지 아래가 열린다. 1H 확정 종가 69.07 아래가 이탈 확인 자리다. 손절 69.85는 이탈선 + 1.1×1H ATR(0.70)로, 1H 종가가 69.85 위로 돌아오면 이탈 실패다. 1차 67.33(11/15 저점), 2차 65.78(11/25 저점). 손익비 2.23:1 · 3.90:1 — 이탈 뒤 첫 1H 확정 종가를 보고 분할.' },
   },
   'XRPUSDT': {
     h1: { id:'h1', cls:'short', kind:'short', title:'가설 1 · 0.9540 이평 겹침 반등 숏', tag:'메인',
+          tf:{ d:'', s:'4H', t:'1H', n:'4H EMA20·50 0.9456 위 · 1H EMA20 0.9522 · 1H 윗꼬리 음봉' },
           entry:0.954, stop:0.9625, t1:0.9421, t2:0.9232,
           why:'12/01 20:00 1H 봉이 0.9636까지 찍은 뒤 12/02 07:00 봉이 0.9421로 밀어 0.9215→0.9636 상승 레그의 0.5 되돌림 0.9426을 아래로 지나갔다. 0.948~0.9552를 세 번 막았던 구간은 12/01에 뚫렸지만 지금 다시 그 아래로 돌아왔고, 1H EMA20 0.9522가 위, 4H EMA20·EMA50 0.9456이 바로 위에 있다. 진입 0.9540은 0.9636→0.9421 하락 레그의 0.5~0.618 되돌림(0.9529·0.9554)과 1H EMA20 0.9522가 겹치는 자리다. 손절 0.9625는 12/02 05:00 고가 0.9618 위로, 1H 종가 0.9625면 되돌림이 끝난 것으로 본다. 1차 0.9421은 오늘 07:00 저점, 2차 0.9232는 12/01 이중 바닥(0.9215·0.9232). 손익비 1.40:1 · 3.62:1 — 0.9540 리테스트에서 1H 윗꼬리 음봉일 때만, 0.9421 아래 추격 금지.' },
     h2: { id:'h2', cls:'long', kind:'long', title:'가설 2 · 0.9215 이중 바닥 지지 롱', tag:'서브',
+          tf:{ d:'1D', s:'4H', t:'1H', n:'1D 이중 바닥 0.9215 · 4H 지지 0.9232 · 1H 아래꼬리 양봉' },
           entry:0.9232, stop:0.9125, t1:0.9421, t2:0.954,
           why:'0.9215(12/01 05:00)와 0.9232(11/30 21:00)가 이틀 동안 두 번 지킨 바닥이다. 11/29 저점 0.9135가 그 아래 마지막 지지다. 진입 0.9232는 이중 바닥 위 — 1H 아래꼬리 양봉으로 0.9215를 지키면 반등 자리다. 손절 0.9125는 11/29 저점 0.9135 아래로, 1H 종가 0.9125면 0.92 바닥이 깨진 것으로 보고 하방 이탈 숏(0.9080)을 기다린다. 1차 0.9421(오늘 저점·0.5 되돌림), 2차 0.9540(가설 1 숏 진입). 손익비 1.77:1 · 2.69:1 — 0.9232 지지 확인 뒤에만, 0.9300 위에서는 추격 금지.' },
     br: { id:'br', cls:'short', kind:'short', title:'가설 3 · 0.9080 이탈 숏', tag:'추세',
+          tf:{ d:'', s:'4H', t:'1H', n:'4H 저점 0.9135 · 1H 확정 종가' },
           entry:0.908, stop:0.9185, t1:0.8884, t2:0.8593,
           why:'0.9215·0.9232 바닥과 0.9135(11/29 저점)를 1H 종가로 내주면 11/25 저점 0.8884, 11/21 저점 0.8593까지 아래가 열린다. 1H 확정 종가 0.9080 아래가 이탈 확인 자리다. 손절 0.9185는 이탈선 + 1.2×1H ATR(0.0086)로, 1H 종가가 0.9185 위로 돌아오면 이탈 실패다. 1차 0.8884(11/25 저점), 2차 0.8593(11/21 저점). 손익비 1.87:1 · 4.65:1 — 이탈 뒤 첫 1H 확정 종가를 보고 분할.' },
   },
   'BNBUSDT': {
     h1: { id:'h1', cls:'short', kind:'short', title:'가설 1 · 572.54 실패한 돌파 반등 숏', tag:'메인',
+          tf:{ d:'', s:'4H', t:'1H', n:'4H EMA100 574.00 아래 실패한 돌파 · 1H 윗꼬리 음봉' },
           entry:569.8, stop:573.6, t1:563.1, t2:559.8,
           why:'12/02 05:00 1H 봉이 572.54까지 올라 11/27 고점 568.08과 11/30 고점 568.7을 한 번에 넘었지만 06:00·07:00 봉이 563.09까지 되밀렸다 — 4H EMA100 574.00 바로 아래에서 막힌 실패한 돌파다. 1H EMA20 562.95가 현재가 바로 아래로 내려왔고 1H EMA50 559.03·EMA100 556.50도 아래에 몰려 있다. 진입 569.80은 572.54→563.09 하락 레그의 0.786 되돌림이자 깨진 돌파선 568.08 바로 위 — 돌파 실패를 되짚는 자리다. 손절 573.60은 572.54 + 0.23×1H ATR(4.63)로, 1H 종가 573.60이면 돌파가 살아난 것으로 보고 접는다. 1차 563.10은 오늘 07:00 저점, 2차 559.80은 12/02 03:00 저점 559.77·1H EMA50 559.03. 손익비 1.76:1 · 2.63:1 — 569.80 리테스트에서 1H 윗꼬리 음봉일 때만, 563.10 아래 추격 금지.' },
     h2: { id:'h2', cls:'long', kind:'long', title:'가설 2 · 1H EMA100 지지 롱', tag:'서브',
+          tf:{ d:'', s:'4H', t:'1H', n:'4H EMA20·50 557.6~558.0 · 1H EMA100 556.50 · 1H 아래꼬리 양봉' },
           entry:556.5, stop:551.9, t1:563.1, t2:569.8,
           why:'1H EMA100 556.50과 12/01 23:00 1H 저점 556.72가 겹치는 자리이고, 4H EMA20 557.61·EMA50 558.00이 바로 위다 — 544.21→572.54 상승의 0.566 되돌림이다. 24h 저점 551.96과 12/01 05:00 4H 저점 544.21이 그 아래 지지다. 진입 556.50은 1H EMA100 위 — 1H 아래꼬리 양봉으로 556.72를 지키면 반등 자리다. 손절 551.90은 24h 저점 551.96 바로 아래로, 1H 종가 551.90이면 12/02 저점이 깨진 것으로 보고 하방 이탈 숏(540.10)을 기다린다. 1차 563.10(오늘 저점), 2차 569.80(가설 1 숏 진입). 손익비 1.44:1 · 2.72:1 — 556.50 지지 확인 뒤에만, 560 위에서는 추격 금지.' },
     br: { id:'br', cls:'short', kind:'short', title:'가설 3 · 540.10 이탈 숏', tag:'추세',
+          tf:{ d:'', s:'4H', t:'1H', n:'4H 저점 544.21 · 1H 확정 종가' },
           entry:540.1, stop:545.5, t1:533, t2:526.04,
           why:'544.21(12/01 05:00 4H 저점)과 540.16(11/29 저점)을 1H 종가로 내주면 11/20 저점 530.46, 11/25 저점 526.04까지 아래가 열린다. 1H 확정 종가 540.10 아래가 이탈 확인 자리다. 손절 545.50은 이탈선 + 1.2×1H ATR(4.63)로, 1H 종가가 545.50 위로 돌아오면 이탈 실패다. 1차 533.00(11/20 저점 530.46 위), 2차 526.04(11/25 저점). 손익비 1.31:1 · 2.61:1 — 이탈 뒤 첫 1H 확정 종가를 보고 분할.' },
   },
   'DOGEUSDT': {
     h1: { id:'h1', cls:'short', kind:'short', title:'가설 1 · 0.0591 이평 겹침 반등 숏', tag:'메인',
+          tf:{ d:'1D', s:'4H', t:'1H', n:'1D EMA20 0.05977·4H EMA100 0.05891 위 · 1H 윗꼬리 음봉' },
           entry:0.0591, stop:0.0599, t1:0.05805, t2:0.0571,
           why:'12/01 09:00 4H 봉이 0.0608까지 올라 11/23 고점 0.06022와 1D EMA20 0.05977을 넘었지만 12/01 13:00부터 되밀려 12/02 07:00 0.05805 — 0.0571→0.0608 상승 레그를 71% 되돌렸다. 1H EMA20 0.05901이 위로 올라왔고 4H EMA100 0.05891, 1D EMA20 0.05977도 위다. 진입 0.05910은 0.0608→0.05805 하락 레그의 0.382 되돌림 0.05910과 1H EMA20 0.05901이 겹치는 자리다. 손절 0.05990은 0.618 되돌림 0.05975 위이자 1D EMA20 0.05977 위로, 1H 종가 0.05990이면 되돌림이 끝난 것으로 본다. 1차 0.05805는 오늘 07:00 저점, 2차 0.05710은 12/01 저점. 손익비 1.31:1 · 2.50:1 — 0.05910 리테스트에서 1H 윗꼬리 음봉일 때만, 0.05805 아래 추격 금지.' },
     h2: { id:'h2', cls:'long', kind:'long', title:'가설 2 · 0.0571 출발점 지지 롱', tag:'서브',
+          tf:{ d:'', s:'4H', t:'1H', n:'4H 지지 0.05694 · 1H 아래꼬리 양봉' },
           entry:0.05715, stop:0.0564, t1:0.0591, t2:0.0608,
           why:'0.05710(12/01 00:00 저점)이 12/01 상승의 출발점이고, 0.05694(11/30 저점)가 그 아래 지지다. 진입 0.05715는 0.0571 바로 위 — 1H 아래꼬리 양봉으로 0.0571을 지키면 반등 자리다. 손절 0.05640은 0.05694 아래 1.0×1H ATR(0.00052)로, 1H 종가 0.05640이면 상승 출발점이 깨진 것으로 보고 하방 이탈 숏(0.05528)을 기다린다. 1차 0.05910(가설 1 숏 진입), 2차 0.06080(12/01 고점). 손익비 2.60:1 · 4.87:1 — 0.05715 지지 확인 뒤에만, 0.0578 위에서는 추격 금지.' },
     br: { id:'br', cls:'short', kind:'short', title:'가설 3 · 0.05528 이탈 숏', tag:'추세',
+          tf:{ d:'', s:'4H', t:'1H', n:'4H 저점 0.05528 인근 · 1H 확정 종가' },
           entry:0.05528, stop:0.0563, t1:0.05373, t2:0.05215,
           why:'0.0571·0.05694를 1H 종가로 내주면 11/29 저점 0.05528, 그 아래 11/22~11/23 저점 0.05373·0.05432가 이어진다. 1H 확정 종가 0.05528 아래가 이탈 확인 자리다. 손절 0.05630은 이탈선 + 1.96×1H ATR(0.00052)로, 1H 종가가 0.05630 위로 돌아오면 이탈 실패다. 1차 0.05373(11/22 저점), 2차 0.05215(11/25 저점). 손익비 1.52:1 · 3.07:1 — 이탈 뒤 첫 1H 확정 종가를 보고 분할.' },
   },
@@ -5138,6 +5167,47 @@ function hypAll(sym){
 function hypByKind(kind, sym){ return hypAll(sym).filter(h => h.kind === kind); }
 function hypKindCls(h){ return h && h.kind === 'short' ? 'short' : 'long'; }
 function hypKindKr(h){ return h && h.kind === 'short' ? '숏' : '롱'; }
+/* ---------- 가설별 «확인 봉» (2026-12-02 추가) ----------
+   「가설이랑 진입근거에 몇 시간봉으로 확인해야 하는지도 넣어줘」 요청.
+   · 가설 데이터(HYP)의 tf = { d:큰 추세 봉, s:자리·구조 봉, t:진입 확인 봉, n:확인 방법 }
+   · tf 가 없는 가설(직접 입력·내 타점·예전 기록)은 설명문(why)의 1D·4H·1H 언급에서 채웁니다 —
+     아무 값도 없으면 우리 기본 순서(4H 자리 → 1H 확인)로 보여 주고 «설명문 기준»이라고 밝힙니다. */
+function hypTfOf(h){
+  if (!h) return null;
+  const t = (h.tf && typeof h.tf === 'object') ? h.tf : null;
+  const why = String(h.why || '');
+  const s = (t && t.s) || (/4H|4시간/.test(why) ? '4H' : (/1D|일봉/.test(why) ? '1D' : '4H'));
+  const d = (t && t.d) || (/1D|일봉/.test(why) ? '1D' : '');
+  return { d: d, s: s, t: (t && t.t) || '1H', n: (t && t.n) || '', derived: !t };
+}
+function hypTfText(h){
+  const f = hypTfOf(h);
+  if (!f) return '';
+  return (f.d ? f.d + ' 방향 → ' : '') + f.s + ' 자리 → ' + f.t + ' 확인';
+}
+/* 저장된 스냅샷의 확인 봉 — 진입 시점 값(s.tf)이 있으면 그대로, 없으면 그 기록의 가설에서 */
+function snapTfOf(s){
+  if (!s) return null;
+  if (s.tf && typeof s.tf === 'object') return { d: s.tf.d || '', s: s.tf.s || '4H', t: s.tf.t || '1H', n: s.tf.n || '', derived: false };
+  const h = s.hyp || null;
+  if (h && h.tf) return hypTfOf(h);
+  if (!h && !s.nw && !s.rsi) return null;
+  /* 예전 기록은 설명문 + 그때 3중 점검 문구에 나온 봉 이름에서 되살립니다(«4H 레그»처럼) */
+  const ckText = ((s.check && s.check.items) || []).map(it => String((it && it.text) || '')).join(' ');
+  const f = hypTfOf({ why: ((h && h.why) || '') + ' ' + ckText, tf: null });
+  if (s.nw && s.nw.bar && /^(15m|1H|4H|1D)$/.test(String(s.nw.bar))) f.t = '1H';
+  return f;
+}
+/* «확인 봉» 배지 — 가설 카드·진입 근거가 같은 모양을 씁니다 */
+function tfChipsHtml(tf, opt){
+  if (!tf) return '';
+  const b = (k, lab) => '<span class="tf-b ' + (k === '1D' ? 'd' : k === '4H' ? 's' : 't') + '">' + escHtml(k) + '<i>' + lab + '</i></span>';
+  const withK = !(opt && opt.k === false);   /* 줄 이름이 이미 «확인 봉» 인 자리에서는 배지만 */
+  return '<span class="tf-line">' + (withK ? '<span class="tf-k">확인 봉</span>' : '') +
+    (tf.d ? b(tf.d, '방향') : '') + b(tf.s, '자리') + b(tf.t, '진입') +
+    (tf.n ? '<b class="tf-n">' + escHtml(tf.n) + '</b>' : '') +
+    (tf.derived ? '<span class="tf-n">설명문 기준</span>' : '') + '</span>';
+}
 /* 지금 판정이 기반하는 가설 — 이탈 국면에서는 ‘하방 재이탈’ 가설, 평소에는 그 방향 메인 가설 */
 function hypPrimaryFor(a){
   if (!a) return null;
@@ -5254,6 +5324,7 @@ function renderEvHyp(a){
     ? '<span class="badge warn" title="수작업 가설 작성 시각 ' + ag.stamp + ' (KST)">가설 작성 후 ' + ag.txt + '</span>' : '';
   el.innerHTML = '<span>3중 점검 기준</span><b>' + p.title + '</b>' +
     '<span class="dim">진입 ' + fmtPx(hp.entry) + ' / 손절 ' + fmtPx(hp.stop) + '</span>' + agBadge +
+    tfChipsHtml(hypTfOf(p)) +
     '<span class="badge ' + hypKindCls(p) + '" style="margin-left:auto">근거 ' + n + '/3</span>';
 }
 
@@ -5675,6 +5746,7 @@ function renderScenarios(){
     return '<div class="scn ' + def.cls + flash + '" data-slot="' + slot + '">' +
       '<div class="scn-top"><div class="scn-title">' + def.title + ' <span class="badge ' + kindBadge + '">' + (def.kind === 'short' ? '숏' : '롱') + '</span>' + tagBadge + pEdit + '</div>' +
         '<div class="scn-dist">진입까지 <b style="color:' + (d >= 0 ? 'var(--up)' : 'var(--down)') + '">' + fmtPct(d) + '</b></div></div>' +
+      '<div class="scn-tf">' + tfChipsHtml(hypTfOf(def)) + '</div>' +
       miniChartSVG(slot) +
       '<div class="scn-grid">' +
         '<div class="scn-cell"><label>진입</label><b>' + fmtPx(p.entry) + '</b>' + etaCellHtml(p.entry, null, etaCtx, price) + '</div>' +
@@ -10703,6 +10775,7 @@ function rrEntrySnapshot(plan, margin){
 /* 진입 시점 근거 스냅샷 */
 function entrySnapshot(planArg){
   const a = state.ana;
+  const tfOf = (typeof hypTfOf === 'function') ? hypTfOf : (() => null);   /* 모듈만 떼어 쓰는 시험 환경 보호 */
   const plan = planArg || planFor(state.activeSlot);
   const side = plan.side === 'long' ? 'long' : 'short';
   const hp = hypOf(state.activeSlot);
@@ -10722,7 +10795,10 @@ function entrySnapshot(planArg){
     price: currentPrice(),
     bar: barLab,
     at: Date.now(),
+    /* 이 진입을 어는 봉으로 보고 확인했는지 — 가설 카드와 같은 값(2026-12-02) */
+    tf: tfOf(hp),
     hyp: hp ? { slot: state.activeSlot, title: hp.title, kind: hp.kind, why: hp.why || '', tag: hp.tag || '',
+                tf: tfOf(hp),
                 entry: plan.entry, stop: plan.stop, t1: plan.t1, t2: plan.t2 } : null,
     plan: { side: side, entry: plan.entry, stop: plan.stop, t1: plan.t1, t2: plan.t2, lev: isNum(plan.lev) ? plan.lev : parseLev(), feeMode: feeModeOf(plan.feeMode) },
     check: a ? {
@@ -11732,6 +11808,8 @@ function jSnapHtml(e){
   h += '<div class="j-row"><span class="j-k">가설</span><span class="j-v">' +
     (hyp ? '<b>' + escHtml(hyp.title) + '</b>' + (hyp.why ? '<span class="j-why">' + escHtml(hyp.why) + '</span>' : '')
          : '연결된 가설 없음(내 타점 기준)') + '</span></div>';
+  const tfs = (typeof snapTfOf === 'function') ? snapTfOf(s) : null;
+  if (tfs) h += '<div class="j-row"><span class="j-k">확인 봉</span><span class="j-v">' + tfChipsHtml(tfs, { k: false }) + '</span></div>';
   if (ck){
     h += '<div class="j-row"><span class="j-k">3중 점검</span><span class="j-v">' +
       '<b style="color:' + (ck.n >= 3 ? '#7ee2a4' : ck.n === 2 ? '#ffd79a' : '#b3c2d6') + '">' + (ck.side === 'short' ? '숏' : '롱') + ' ' + ck.n + '/3</b>' +
@@ -12625,6 +12703,8 @@ function rcHypHtml(e, s){
   } else {
     h += '<div class="rc-bd-none">연결된 가설 없음 — 내 타점(직접 입력)으로 기록한 매매입니다.</div>';
   }
+  const tfs = (typeof snapTfOf === 'function') ? snapTfOf(s) : null;
+  if (tfs) h += '<div class="rc-tf-line">' + tfChipsHtml(tfs) + '</div>';
   h += '<div class="rc-px">' +
     '<span>진입 <b>' + pxOf(entry, e.sym) + '</b></span>' +
     '<span>손절·무효화 <b>' + pxOf(stop, e.sym) + '</b></span>' +

@@ -19,7 +19,18 @@
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
 - `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
 - `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
-- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·바이낸스 실시간 자산 연동(`?action=binance`) 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시 테스트(모두 가짜 서버·가짜 네트워크).
+
+## 가설 · 진입 근거의 «확인 봉» (2026-12-02 추가)
+
+「가설이랑 진입근거에 몇 시간봉으로 확인해야하는지도 넣어줘」 요청으로, 가설 카드와 진입 근거마다 **어느 봉으로 자리를 보고 어느 봉으로 진입을 확인하는지**를 배지로 답니다.
+
+- **표시** — `확인 봉` 줄에 `1D 방향` · `4H 자리` · `1H 진입` 세 배지와 확인 방법(예: `4H EMA20 60,038~1H EMA20 60,424 저항 띠 · 1H 윗꼬리 음봉`)이 함께 나옵니다. 1D가 없는 가설은 `4H 자리 → 1H 진입` 두 단계만 나옵니다.
+- **나오는 곳** — ① `가설 시나리오` 카드 6종목 18개(`.scn-tf`) ② 판정 카드의 `3중 점검 기준` 머리(`#evHyp`) ③ `📒 매매기록` 카드의 `📌 진입 근거 스냅샷`(가설 줄 바로 아래) ④ `📈 차트 보기` 의 `진입 근거 4종` ③ 가설 카드.
+- **값의 출처** — 가설 데이터(`HYP`)에 `tf:{ d:방향 봉, s:자리 봉, t:진입 확인 봉, n:확인 방법 }`을 넣었습니다(6종목 18개 전부). 진입하는 순간 `entrySnapshot()` 이 그 값을 스냅샷에 `tf` 로 복사해 두므로, 나중에 가설이 바뀌어도 **그때 무엇으로 확인했는지**가 그대로 남습니다.
+- **값이 없는 기록** — 예전에 저장한 매매·직접 입력한 타점은 설명문(`why`)과 3중 점검 문구에 나온 `1D·4H·1H` 언급에서 채우고, 그 경우 배지 옆에 **`설명문 기준`** 이라고 밝힙니다. 아무 근거도 없으면 줄을 만들지 않습니다(`4H 자리 → 1H 확인`이 기본값).
+- **기준 순서** — 이 앱의 판정 순서 그대로입니다. **1D로 방향·큰 구조 → 4H로 자리(지지·저항·피보나치) → 1H 확정 종가·꼬리 모양으로 진입 확인**. 손절·폐기 판정도 같은 봉(1H 종가) 기준입니다.
+- 테스트는 `scripts/test-tf-badges.py` 35항목(가설 18개 값 점검·설명문 폴백·스냅샷 복원·화면 연결·CSS).
 
 ## 매매기록 · 바이낸스 수수료
 
