@@ -32,7 +32,7 @@ globalThis.Utilities = {
 
 function DummyRange(sheet){ this.sheet = sheet; }
 ['setFontWeight','setFontColor','setBackground','setHorizontalAlignment','setVerticalAlignment',
- 'setNumberFormat','setFontSize','merge','setWrap','clearContents'].forEach(function(m){
+ 'setNumberFormat','setFontSize','merge','breakApart','setWrap','clearContents'].forEach(function(m){
   DummyRange.prototype[m] = function(){ return this; };
 });
 
@@ -79,6 +79,7 @@ Sheet.prototype.getRange = function(r, c, nr, nc){
     setFontWeight(){ return this; }, setFontColor(){ return this; }, setBackground(){ return this; },
     setHorizontalAlignment(){ return this; }, setVerticalAlignment(){ return this; },
     setNumberFormat(){ return this; }, setFontSize(){ return this; }, merge(){ return this; },
+    breakApart(){ return this; },
     setWrap(){ return this; }, clearContents(){ return this; }
   };
 };

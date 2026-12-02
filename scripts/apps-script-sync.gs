@@ -792,6 +792,8 @@ function renderBinanceSummary_(ss, snap) {
   putLabel('note', 'ℹ️ 이 탭들은 scripts/binance_sync.py 가 바이낸스에서 읽은 값을 그립니다. 매매기록·예약주문 탭과는 별개입니다.', '');
 
   sh.clearContents();
+  // 이전 배포가 남긴 병합(예: 총자산 줄)이 있으면 값이 B열에서 사라지므로 먼저 풀어 둡니다.
+  try { sh.getRange(1, 1, Math.max(rows.length, 40), 2).breakApart(); } catch (_) {}
   sh.getRange(1, 1, rows.length, 2).setValues(rows);
   [250, 320].forEach((w, i) => sh.setColumnWidth(i + 1, w));
   sh.getRange(mark.title, 1, 1, 2).merge().setFontSize(16).setFontWeight('bold').setFontColor('#1f2937');
