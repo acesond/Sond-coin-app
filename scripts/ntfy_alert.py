@@ -1006,7 +1006,15 @@ def entry_timing(a, cs1):
     # 근거 2/3 — 한 개 더 + 정각 마감 대기
     if best == 2:
         goal = z["short"] if branch == "short" else z["long"]
-        out.update({"state": "wait", "label": "⏳ " + fx(goal) + " 도달 후 1H 마감 확인",
+        reached = (True if branch == "br"
+                   else (price >= z["short"] - tol) if branch == "short"
+                   else (price <= z["mid"] + tol))
+        if not reached:
+            out.update({"state": "wait", "label": "⏳ " + fx(goal) + " 도달 후 1H 마감 확인",
+                        "detail": side_kr + " 자리 " + fx(goal) + "까지 " + fmt_pct((goal - price) / price * 100)
+                                  + " — 도달하면 그 1H 봉의 마감을 확인합니다. " + last_txt + cur_txt + "."})
+            return out
+        out.update({"state": "wait", "label": "⏳ 조건 1개 더 + 1H 마감 확인 대기",
                     "detail": side_kr + " 근거 2/3 — 한 개(다이버전스·전환 캔들)가 더 필요합니다. " + last_txt + cur_txt + "."})
         return out
 
