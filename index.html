@@ -638,6 +638,7 @@ button.toggle b{font-variant-numeric:tabular-nums; color:#67e8f9; font-weight:80
 .jstate{margin-left:auto; font-size:9px; font-weight:800; padding:1px 6px; border-radius:5px; white-space:nowrap}
 .jstate.open{color:#cfe0ff; background:rgba(91,140,255,.16); border:1px solid rgba(91,140,255,.36)}
 .jstate.closed{color:#b3c2d6; background:rgba(147,162,182,.12); border:1px solid rgba(147,162,182,.24)}
+.jstate.tp1{color:#ffd79a; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.34)}
 .jwhen{font-size:9px; color:var(--dim2); font-variant-numeric:tabular-nums; margin-top:3px}
 /* 매매기록 «출처» 선택 — 가설/자동/수동을 카드에서 바로 (#104) */
 .jsrc{display:flex; align-items:center; gap:5px; margin-top:5px; flex-wrap:wrap}
@@ -9343,6 +9344,15 @@ function savePos(){ store(POS_KEY, state.pos || {}); }
 function toggleHalf(){
   const p = posOf(state.sym);
   if (!p) return;
+  /* 청산 기록으로 «1차 익절 · 2차 유지중» 을 남긴 포지션은 표시만 되돌리지 않습니다 —
+     실현 손익 기록과 화면(손절선·1차 목표)이 어긋나기 때문입니다. */
+  if (p.half){
+    const rec = tradeLog.find(x => x.status === 'open' && x.sym === state.sym);
+    if (rec && rec.tp1Hit === true && Array.isArray(rec.partials) && rec.partials.some(x => x && x.reason === 'tp1hold')){
+      toast('1차 익절 기록이 있습니다', '50% 익절이 이미 매매기록에 남아 있어 되돌릴 수 없습니다 — 남은 50%는 청산 기록에서 정리해 주세요.');
+      return;
+    }
+  }
   p.half = !p.half;
   savePos(); renderPosition();
 }
@@ -10778,12 +10788,13 @@ function seedTrades(){
 }
 
 const EXIT_REASON = {
+  tp1hold:{ kr:'1차 익절 · 2차 유지중', desc:'절반(50%)은 1차 목표에서 익절 확정, 남은 절반은 계속 보유' },
   tp1be:  { kr:'1차 익절 · 본절 종료', desc:'절반은 1차 목표에서 익절, 남은 절반은 본절(진입가)에 정리' },
   tp2:    { kr:'2차 익절', desc:'1차 50% 익절 후 2차 목표에서 나머지 50% 정리' },
   stop:   { kr:'손절', desc:'손절가에서 전량 정리(물타기 없음)' },
   manual: { kr:'수동 청산', desc:'청산 가격·비중(%)을 직접 넣어 부분·전액 청산' }
 };
-const EXIT_ORDER = ['tp1be', 'tp2', 'stop', 'manual'];
+const EXIT_ORDER = ['tp1hold', 'tp1be', 'tp2', 'stop', 'manual'];
 let tradeLog = [];
 const jFilter = { period:'all', sym:'ALL', result:'all', month:'', week:'' };
 const JPERIOD_KEY = 'maeyo.journal.period.v1';
@@ -11673,16 +11684,42 @@ function doOpenPosition(plan, memo, snap, margin, atArg){
 }
 
 /* 청산 — 사유별 실현 ROE */
+/* 청산 사유 표기 — 1차 익절을 이미 «50% 부분 기록»으로 남긴 진행 기록은
+   남은 50%만 정리하므로 tp1be·tp2 의 뜻이 «본절 종료 / 2차 익절» 하나로 줄어듭니다. */
+function exitReasonMeta(k, e){
+  const base = EXIT_REASON[k] || { kr:'청산', desc:'' };
+  if (!e || e.tp1Hit !== true) return base;
+  if (k === 'tp1be') return { kr:'2차 본절 종료 (잔여 50%)', desc:'이미 1차 50% 익절 — 남은 50%를 본절(진입가)에 정리' };
+  if (k === 'tp2')   return { kr:'2차 익절 (잔여 50%)',   desc:'이미 1차 50% 익절 — 남은 50%를 2차 목표에서 정리' };
+  return base;
+}
+/* 1차 익절 뒤 손절선은 본절(진입가) — 진행 기록의 stop 값은 그대로 두고 계산에만 씁니다 */
+function effStopOf(e){
+  if (!e) return NaN;
+  return (e.tp1Hit === true && isNum(e.entry) && e.entry > 0) ? e.entry : e.stop;
+}
+/* 청산 시트에 보여 줄 사유 순서 — 1차 목표가 있고 아직 1차 익절을 기록하지 않은 진행 기록만
+   «1차 익절 · 2차 유지중» 을 고를 수 있습니다(같은 50%를 두 번 익절로 만들지 않게). */
+function exitOrderFor(e){
+  const canTp1 = !!e && e.status === 'open' && e.tp1Hit !== true && isNum(e.t1) && e.t1 > 0;
+  return EXIT_ORDER.filter(k => k !== 'tp1hold' || canTp1);
+}
 function exitQuote(e){
   const lev = e.lev || 5;
   const roe = px => roeOf(e.entry, px, e.side, lev);
   const r1 = isNum(e.t1) ? roe(e.t1) : NaN;
   const r2 = isNum(e.t2) ? roe(e.t2) : NaN;
   const cur = livePriceOf(e.sym);
+  /* 1차 50%를 이미 «1차 익절 · 2차 유지중» 으로 확정한 기록은 남은 50%만 계산합니다 —
+     1차 몫을 다시 더하면(가중) 실현 손익이 두 번 잡힙니다. */
+  const done = e.tp1Hit === true;
+  const st = effStopOf(e);
   return {
-    tp1be:  { px: e.entry, roe: isNum(r1) ? r1 * 0.5 : 0 },
-    tp2:    { px: e.t2,    roe: (isNum(r1) ? r1 * 0.5 : 0) + (isNum(r2) ? r2 * 0.5 : 0) },
-    stop:   { px: e.stop,  roe: roe(e.stop) },
+    tp1hold:{ px: e.t1,    roe: isNum(r1) ? r1 : 0 },
+    tp1be:  { px: e.entry, roe: done ? 0 : (isNum(r1) ? r1 * 0.5 : 0) },
+    tp2:    { px: e.t2,    roe: done ? (isNum(r2) ? r2 : 0)
+                                    : (isNum(r1) ? r1 * 0.5 : 0) + (isNum(r2) ? r2 * 0.5 : 0) },
+    stop:   { px: st,      roe: roe(st) },
     manual: { px: cur,     roe: roe(cur) }
   };
 }
@@ -11691,8 +11728,12 @@ function exitQuote(e){
    tp1be 의 청산 계산·순손익은 그대로(px = e.entry) 두고 표기만 나눕니다. */
 function exitPxLabel(k, e, px){
   const sym = e.sym;
-  const p = isNum(px) ? px : (k === 'tp1be' ? e.entry : k === 'tp2' ? e.t2 : k === 'stop' ? e.stop : NaN);
+  const p = isNum(px) ? px : (k === 'tp1be' ? e.entry : k === 'tp2' ? e.t2 : k === 'stop' ? effStopOf(e) : NaN);
+  if (k === 'tp1hold'){
+    return isNum(e.t1) ? '1차 ' + pxOf(e.t1, sym) + ' · 잔여 50% 보유' : '잔여 50% 보유';
+  }
   if (k === 'tp1be'){
+    if (e.tp1Hit === true) return '본절 ' + pxOf(isNum(p) ? p : e.entry, sym) + ' · 잔여 50%';
     return isNum(e.t1)
       ? '1차 ' + pxOf(e.t1, sym) + ' · 본절 ' + pxOf(e.entry, sym)
       : '본절 ' + pxOf(p, sym);
@@ -11739,9 +11780,13 @@ function openExitSheet(sym){
   const mgX = marginOf(e) || guessMarginFor(e);
   const feeX = isNum(mgX) ? Math.round(mgX * (e.lev || 5) * frX * 100) / 100 : NaN;
   const row = k => {
-    const v = q[k], r = EXIT_REASON[k];
+    const v = q[k], r = exitReasonMeta(k, e);
+    /* 1차 익절 · 2차 유지중 — 지금 확정되는 것은 1차 50% 몫이므로 미리보기도 절반 기준 */
+    const halfK = (k === 'tp1hold');
+    const mgR = halfK && isNum(mgX) ? Math.round(mgX / 2 * 100) / 100 : mgX;
+    const feeR = halfK && isNum(feeX) ? Math.round(feeX / 2 * 100) / 100 : feeX;
     const cls = !isNum(v.roe) ? 'flat' : v.roe > 0 ? 'up' : v.roe < 0 ? 'down' : 'flat';
-    const netU = isNum(mgX) && isNum(v.roe) && isNum(feeX) ? Math.round((mgX * v.roe / 100 - feeX) * 100) / 100 : NaN;
+    const netU = isNum(mgR) && isNum(v.roe) && isNum(feeR) ? Math.round((mgR * v.roe / 100 - feeR) * 100) / 100 : NaN;
     return '<button class="sh-opt" data-exit="' + k + '" type="button">' +
       '<span class="sh-opt-l"><b>' + r.kr + '</b><span>' + r.desc + '</span></span>' +
       '<span class="sh-opt-r"><b class="' + cls + '">' + roeTxt(v.roe) + '</b>' +
@@ -11751,11 +11796,12 @@ function openExitSheet(sym){
   openSheet(
     '<div class="sh-grip"></div>' +
     '<div class="sh-t">📕 ' + symOf(sym).code + ' ' + (e.side === 'long' ? '롱' : '숏') + ' ' + (e.lev || 5) + '배 청산 기록</div>' +
-    '<div class="sh-sub">사유를 고르면 실현 ROE를 계산해 <b>종료됨</b>으로 보존합니다. <b>수동 청산</b>은 청산 가격·비중(%)을 넣는 창이 열립니다. 왕복 수수료 <b>' + FEE_MODE_LABEL[fr0 === FEE_RATES.maker ? 'maker' : 'taker'] + '</b>' +
+    '<div class="sh-sub">사유를 고르면 실현 ROE를 계산해 <b>종료됨</b>으로 보존합니다. <b>1차 익절 · 2차 유지중</b>은 1차 목표에서 <b>50%만 익절 확정</b>하고 나머지 50%는 <b>계속 보유</b>합니다. <b>수동 청산</b>은 청산 가격·비중(%)을 넣는 창이 열립니다. 왕복 수수료 <b>' + FEE_MODE_LABEL[fr0 === FEE_RATES.maker ? 'maker' : 'taker'] + '</b>' +
       (isNum(feeX) ? ' <b>-' + feeX.toFixed(2) + ' USDT</b>' : '') + '를 빼낸 순손익도 함께 남깁니다.</div>' +
     '<div class="sh-cur">현재가 <b>' + pxOf(cur, sym) + '</b> · 진입 <b>' + pxOf(e.entry, sym) + '</b> · 보유 <b>' + heldTime(e.at) + '</b>' +
-      (isNum(mgX) ? ' · 증거금 <b>' + mgX.toFixed(2) + ' U</b>' + (isNum(marginOf(e)) ? '' : ' <span style="color:#e5b45a">(자동)</span>') : '') + '</div>' +
-    '<div class="sh-opts">' + EXIT_ORDER.map(row).join('') + '</div>' +
+      (isNum(mgX) ? ' · 증거금 <b>' + mgX.toFixed(2) + ' U</b>' + (isNum(marginOf(e)) ? '' : ' <span style="color:#e5b45a">(자동)</span>') : '') +
+      (e.tp1Hit === true ? ' · <b style="color:#ffd79a">1차 익절 완료 — 2차 유지중</b>' : '') + '</div>' +
+    '<div class="sh-opts">' + exitOrderFor(e).map(row).join('') + '</div>' +
     '<button class="btn ghost sh-cancel" id="shCancel" type="button">취소 (계속 보유)</button>'
   );
   $('#sheetBd').onclick = closeSheet;
@@ -11773,6 +11819,8 @@ function closePositionRecord(id, reason, opt){
   if (!e || e.status !== 'open') return;
   ensureMargin(e);          /* 증거금이 비어 있던 기록은 청산 전에 채웁니다 — 실현 손익이 비지 않게 (#99·#100) */
   opt = opt || {};
+  /* 1차 익절 · 2차 유지중 — 전량 청산이 아니라 «절반만 확정»하는 부분 기록이라 종료로 바꾸지 않습니다 */
+  if (reason === 'tp1hold'){ closePositionTp1Hold(e); return; }
   const key = EXIT_REASON[reason] ? reason : 'manual';
   const pxIn = parseFloat(opt.price);
   const pctIn = parseFloat(opt.pct);
@@ -11958,16 +12006,19 @@ function openManualCloseSheet(id){
   });
   paint('init');
 }
-/* 부분 청산 — 청산분은 종료 기록으로 남기고, 진행 중 기록은 남은 증거금으로 줄입니다 */
-function closePositionPartial(e, px, pct){
+/* 부분 청산 — 청산분은 종료 기록으로 남기고, 진행 중 기록은 남은 증거금으로 줄입니다
+   · reason = 'tp1hold' 이면 «1차 익절 · 2차 유지중» — 1차 목표에서 50%만 확정하고
+     진행 기록에 tp1Hit·tp1At 을 남겨 카드·차트·통계가 «2차 유지중» 으로 보이게 합니다. */
+function closePositionPartial(e, px, pct, reason){
   const pl = manualClosePlan(e, px, pct);
   if (!e || !pl.ok || pl.full || !(pl.remainMg > 0)) return null;
+  const hold = reason === 'tp1hold';
   const rec = JSON.parse(JSON.stringify(e));          /* 진입 근거 스냅샷까지 그대로 복사 */
   rec.id = 'tl' + Date.now() + Math.random().toString(36).slice(2, 6);
   rec.margin = pl.closedMg;
   rec.status = 'closed';
   rec.exitAt = Date.now();
-  rec.exitReason = 'manual';
+  rec.exitReason = hold ? 'tp1hold' : 'manual';
   rec.exitPrice = pl.px;
   rec.roe = pl.roe;
   rec.feeMode = pl.feeMode;
@@ -11977,16 +12028,28 @@ function closePositionPartial(e, px, pct){
   rec.pnlNet = pl.net;
   rec.partialFrom = e.id;
   rec.partialPct = pl.pct;
-  rec.exitNote = '수동 부분 청산 ' + mcPctTxt(pl.pct) + '% · 입력가 ' + pxOf(pl.px, e.sym) +
-    ' (잔여 ' + mcPctTxt(mc2(100 - pl.pct)) + '% 보유)';
+  if (hold){
+    /* 이 기록은 «확정된 50% 익절분» — 남은 물량 상태(tp1Hit)는 진행 기록에만 남깁니다 */
+    delete rec.exitNote;
+    delete rec.tp1Hit;
+    delete rec.tp1At;
+  } else {
+    rec.exitNote = '수동 부분 청산 ' + mcPctTxt(pl.pct) + '% · 입력가 ' + pxOf(pl.px, e.sym) +
+      ' (잔여 ' + mcPctTxt(mc2(100 - pl.pct)) + '% 보유)';
+  }
   delete rec.marginAt;
   delete rec.partials;                                 /* 이전 부분 청산 내역은 진행 기록에만 남깁니다 */
   /* 진행 중 기록: 증거금을 남은 비율로 줄이고, 부분 청산 내역을 남깁니다 */
   e.margin = pl.remainMg;
   e.marginAt = rec.exitAt;                            /* 동기화에서 이 변경이 이기도록 */
   e.partials = (Array.isArray(e.partials) ? e.partials : []).concat([{
-    id: rec.id, at: rec.exitAt, px: pl.px, pct: pl.pct, margin: pl.closedMg, pnl: pl.net
+    id: rec.id, at: rec.exitAt, px: pl.px, pct: pl.pct, margin: pl.closedMg, pnl: pl.net,
+    reason: hold ? 'tp1hold' : 'manual'
   }]);
+  if (hold){
+    e.tp1Hit = true;
+    e.tp1At = rec.exitAt;
+  }
   tradeLog.unshift(rec);
   saveTradeLog();
   renderChips();
@@ -11994,9 +12057,45 @@ function closePositionPartial(e, px, pct){
   renderPosition();
   renderJournal();
   refreshAutoMargin();
-  toast('📕 부분 청산 기록 저장', mcPctTxt(pl.pct) + '% 청산 · 실현 ROE ' + roeTxt(rec.roe) +
-    ' · 순손익 ' + mcSigned(rec.pnlNet) + ' USDT — 남은 ' + mcPctTxt(mc2(100 - pl.pct)) +
-    '%는 증거금 ' + pl.remainMg.toFixed(2) + ' USDT로 계속 보유합니다.');
+  toast(hold ? '📕 1차 익절 기록 저장' : '📕 부분 청산 기록 저장',
+    hold
+      ? '1차 ' + pxOf(pl.px, e.sym) + ' 50% 익절 · 실현 ROE ' + roeTxt(rec.roe) +
+        ' · 순손익 ' + mcSigned(rec.pnlNet) + ' USDT — 남은 50%(증거금 ' + pl.remainMg.toFixed(2) +
+        ' USDT)는 «2차 유지중»으로 계속 보유합니다.'
+      : mcPctTxt(pl.pct) + '% 청산 · 실현 ROE ' + roeTxt(rec.roe) +
+        ' · 순손익 ' + mcSigned(rec.pnlNet) + ' USDT — 남은 ' + mcPctTxt(mc2(100 - pl.pct)) +
+        '%는 증거금 ' + pl.remainMg.toFixed(2) + ' USDT로 계속 보유합니다.');
+  return rec;
+}
+/* 1차 익절 · 2차 유지중 — 1차 목표에서 절반(50%)만 익절 확정하고 나머지는 계속 보유합니다.
+   · 1차 목표가 없거나 이미 1차 익절을 기록한 기록은 막습니다(같은 50%를 두 번 익절로 만들지 않게)
+   · 청산 가격은 입력값이 아니라 기록의 1차 목표가(e.t1) — 실제 익절이 일어난 자리 그대로입니다 */
+function closePositionTp1Hold(e){
+  if (!e || e.status !== 'open') return null;
+  if (e.tp1Hit === true){
+    toast('이미 1차 익절을 기록했습니다', '남은 50%는 «2차 익절 · 본절 종료 · 손절 · 수동 청산» 중에서 정리해 주세요.');
+    return null;
+  }
+  const long = e.side !== 'short';
+  if (!isNum(e.t1) || e.t1 <= 0 || (isNum(e.entry) && (long ? e.t1 <= e.entry : e.t1 >= e.entry))){
+    toast('1차 목표 확인', '이 기록에 쓸 수 있는 1차 목표가 없습니다 — 수동 청산에서 가격과 비중을 직접 넣어 주세요.');
+    return null;
+  }
+  ensureMargin(e);
+  const mg = marginOf(e);
+  if (!isNum(mg) || mg <= 0){
+    toast('투입 증거금 확인', '증거금이 없어 실현 손익을 계산할 수 없습니다 — 매매기록 카드에서 증거금을 먼저 넣어 주세요.');
+    return null;
+  }
+  const rec = closePositionPartial(e, e.t1, 50, 'tp1hold');
+  if (!rec) return null;
+  const p = state.pos && state.pos[e.sym];
+  if (p && (!p.logId || p.logId === e.id)){
+    p.half = true;
+    if (!p.logId) p.logId = e.id;
+    savePos();
+    renderPosition();                 /* 포지션 카드도 «1차 익절 완료 · 손절 본절» 로 */
+  }
   return rec;
 }
 
@@ -12832,7 +12931,7 @@ function jEtaRowHtml(e){
     isNum(price) ? price : 'na'].join('|');
   const memo = jEtaMemo.map[e.id];
   if (memo && memo.key === key) return memo.html;
-  const rows = posTargetEta({ entry:e.entry, stop:e.stop, t1:e.t1, t2:e.t2,
+  const rows = posTargetEta({ entry:e.entry, stop:effStopOf(e), t1:e.t1, t2:e.t2,
     side:(e.side === 'short' ? 'short' : 'long'), price:price,
     ctx:reachEtaCtx(cs1, cs4), half:half });
   const cell = (lab, r) => '<span class="j-eta-c"><i>' + lab + '</i>' +
@@ -12880,13 +12979,18 @@ function jCard(e){
   const cur = open ? livePriceOf(e.sym) : e.exitPrice;
   const roe = open ? roeOf(e.entry, cur, e.side, lev) : e.roe;
   const rc = !isNum(roe) ? 'flat' : roe > 0 ? 'up' : roe < 0 ? 'down' : 'flat';
-  const rr = EXIT_REASON[e.exitReason];
+  const rr = exitReasonMeta(e.exitReason, e);
+  const tp1Hold = e.status === 'closed' && e.exitReason === 'tp1hold';
   const reason = open
-    ? '진행 중 · 보유 ' + heldTime(e.at) + (isNum(cur) ? '' : ' · 현재가 확인 대기')
+    ? (e.tp1Hit === true ? '1차 익절 완료 · 2차 유지중' : '진행 중') + ' · 보유 ' + heldTime(e.at) + (isNum(cur) ? '' : ' · 현재가 확인 대기')
     : e.exitNote
     ? '사유 ' + e.exitNote + ' · ' + kst(e.exitAt, true) + ' KST'
-    : '사유 ' + (rr ? rr.kr : '청산') + (e.exitReason === 'tp2' ? ' (1차 50% + 2차 50% 가중)' : e.exitReason === 'tp1be' ? ' (절반 1차 익절 + 절반 본절 가중)' : '') +
+    : '사유 ' + (rr ? rr.kr : '청산') +
+      (e.tp1Hit === true ? '' : e.exitReason === 'tp2' ? ' (1차 50% + 2차 50% 가중)' : e.exitReason === 'tp1be' ? ' (절반 1차 익절 + 절반 본절 가중)' : '') +
       ' · ' + exitPxLabel(e.exitReason, e, e.exitPrice) + ' · ' + kst(e.exitAt, true) + ' KST';
+  /* 상태 배지 — 1차 익절을 기록한 기록은 «종료됨 / 진행 중» 대신 «1차 익절 / 2차 유지중» */
+  const stateCls = tp1Hold || (open && e.tp1Hit === true) ? 'tp1' : (open ? 'open' : 'closed');
+  const stateTxt = tp1Hold ? '1차 익절' : (open ? (e.tp1Hit === true ? '2차 유지중' : '진행 중') : '종료됨');
   const memoHtml = e.memo
     ? '<div class="j-memo"><span class="j-memo-t"><b>메모</b> ' + escHtml(e.memo) + '</span><button class="j-mini" data-jmemo="' + e.id + '" type="button">수정</button></div>'
     : '<div class="j-memo"><span class="j-memo-t" style="color:var(--dim2)">메모 없음</span><button class="j-mini" data-jmemo="' + e.id + '" type="button">메모 추가</button></div>';
@@ -12895,7 +12999,7 @@ function jCard(e){
       '<span class="jcode">' + escHtml(e.code || symOf(e.sym).code) + '</span>' +
       '<span class="jside ' + (long ? 'long' : 'short') + '">' + (long ? '롱' : '숏') + '</span>' +
       '<span class="jlev">' + lev + '배</span>' +
-      '<span class="jstate ' + (open ? 'open' : 'closed') + '">' + (open ? '진행 중' : '종료됨') + '</span>' +
+      '<span class="jstate ' + stateCls + '">' + stateTxt + '</span>' +
     '</div>' +
     '<div class="jwhen">진입 <b>' + kst(e.at, true) + ' KST</b>' +
       '<button class="j-mini" data-jat="' + e.id + '" type="button">시간 수정</button></div>' +
@@ -13201,7 +13305,7 @@ function rplEtaRows(e){
   const key = [e.sym, c.mtfAt || 0, e.side, e.stop, e.t1, e.t2, half ? 1 : 0,
     isNum(price) ? price : 'na', rpl.bar, (rpl.candles || []).length].join('|');
   if (rpl.etaMemo && rpl.etaMemo.key === key) return rpl.etaMemo.rows;
-  const rows = posTargetEta({ entry:e.entry, stop:e.stop, t1:e.t1, t2:e.t2,
+  const rows = posTargetEta({ entry:e.entry, stop:effStopOf(e), t1:e.t1, t2:e.t2,
     side:(e.side === 'short' ? 'short' : 'long'), price:price,
     ctx:reachEtaCtx(cs1, cs4), half:half });
   rpl.etaMemo = { key:key, rows:rows };
@@ -13241,7 +13345,7 @@ function rplTp1(cs, e){
   const iE = rplIdxOf(cs, e.at);
   const iX = rplIdxOf(cs, rplExitTs(e));
   const last = e.status === 'open' ? cs.length - 1 : Math.max(iE, iX);
-  const viaReason = e.tp1Hit === true || e.exitReason === 'tp1be' || e.exitReason === 'tp2';
+  const viaReason = e.tp1Hit === true || e.exitReason === 'tp1be' || e.exitReason === 'tp2' || e.exitReason === 'tp1hold';
   let idx = -1;
   if (isNum(e.tp1At)){
     idx = rplIdxOf(cs, e.tp1At);

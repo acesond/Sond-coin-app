@@ -160,6 +160,11 @@ const __px = {};
 function livePriceOf(sym){ return isNum(__px[sym]) ? __px[sym] : NaN; }
 function pxOf(v, sym){ return isNum(v) ? v.toFixed(1) : '—'; }
 const rpl = { e:null, bar:'1H', candles:[], etaMemo:null };
+/* 1차 익절(tp1Hit) 뒤 손절선은 본절(진입가) — jEtaRowHtml 이 쓰는 앱 함수와 같은 규칙 */
+function effStopOf(e){
+  if (!e) return NaN;
+  return (e.tp1Hit === true && isNum(e.entry) && e.entry > 0) ? e.entry : e.stop;
+}
 """
 
 DRIVER = r"""

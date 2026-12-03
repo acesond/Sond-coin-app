@@ -19,7 +19,7 @@
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
 - `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
 - `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
-- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-macro-guide.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-macro-guide.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬 테스트(모두 가짜 서버·가짜 네트워크).
 
 ## ⚡ 일정 대응 지침 — 메인 화면 최상단 (2026-12-03 추가, 이슈 #107)
 
@@ -78,6 +78,11 @@
   - **미리보기**: 그 가격·비중 기준 **실현 ROE · 청산 증거금 · 실현 손익 · 왕복 수수료 · 순손익**과, 부분 청산이면 **남는 증거금·수량**을 즉시 보여 줍니다.
   - **100%** = 지금까지와 같은 전량 청산(입력가로 종료). **1~99%** = 그 비중만큼만 `수동 부분 청산 N%` 종료 기록으로 실현 손익을 확정하고, 진행 중 기록의 **증거금을 남은 비율로 줄여 계속 보유**합니다. 그래서 자산현황(`초기 + 실현 손익 − 출금`)은 부분 청산분만큼만 늘어나고, 포지션 카드에 남은 증거금·부분 청산 횟수가 표시됩니다.
   - 시트에는 부분 청산 기록과 줄어든 진행 기록이 함께 올라가고, 줄인 증거금은 `marginAt`으로 다른 기기의 옛 값보다 우선합니다.
+- **1차 익절 · 2차 유지중 (2026-12-03 추가)** — 「청산기록에 1차익절 2차 유지중 넣어줘」 요청으로, 진행 포지션의 `청산·해제` 창 맨 위에 **`1차 익절 · 2차 유지중`** 사유가 생겼습니다.
+  - 누르면 **1차 목표가에서 50%만 익절 확정**하고(종료 기록 1건 + 실현 손익·수수료·순손익), 진행 기록은 **남은 50% 증거금으로 계속 보유**합니다. 별도 가격·비중 입력이 필요 없습니다.
+  - 매매기록 목록에는 `1차 익절 · 2차 유지중` 기록(배지 `1차 익절`)과, 남은 물량의 진행 카드(배지 **`2차 유지중`**, 사유 줄 `1차 익절 완료 · 2차 유지중`)가 나란히 남습니다. 포지션 카드도 `1차 익절 완료 · 손절 본절`로 바뀝니다.
+  - 1차 익절을 기록한 기록은 청산 창에서 `1차 익절 · 2차 유지중`이 사라지고, 남은 50% 기준으로 **`2차 익절 (잔여 50%)` · `2차 본절 종료 (잔여 50%)` · 손절(본절가) · 수동 청산**만 고를 수 있습니다 — 1차 몫을 두 번 더하지 않습니다.
+  - 부분 청산과 같은 회계 경로라 자산현황(`초기 + 실현 손익 − 출금`)·가용 자산(묶인 증거금은 남은 50%)·통계·시트 동기화(`marginAt` 우선)가 그대로 맞습니다.
 - **증거금이 비어 있는 기록의 수동 청산 · 실현 손익 (2026-12-02 보강, 이슈 #99·#100)** — 예전 버전에서 만든 진행 포지션(이관 기록)이나 시트에서 증거금 없이 내려온 사본은 `투입 증거금`이 비어 있어, ① 수동 청산 창이 “청산 가격을 0보다 큰 숫자로…”만 띄우고 `실행` 버튼이 잠겨 있었고 ② 어떤 사유로 청산해도 `pnl`·`fee`가 비어 **실현 손익에 아무것도 잡히지 않았습니다**(잔액 맞추기로 맞춘 숫자와 실현 손익이 계속 어긋나던 원인).
   - 이제 증거금이 비어 있으면 **① 같은 종목·방향·진입가의 지난 기록(그때 실제로 넣은 증거금) → ② 초기 금액** 순으로 채웁니다. 두 기기가 같은 값을 계산하도록 기기별 가용 자산은 쓰지 않습니다.
   - 채운 기록은 매매기록 카드에 **`증거금 자동`** 배지가 붙고, `수정`으로 실제 값으로 고칠 수 있습니다. 자산현황 카드에도 자동으로 채운 건수를 알려 줍니다.

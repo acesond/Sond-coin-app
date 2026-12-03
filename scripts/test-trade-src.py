@@ -73,7 +73,15 @@ function storedFeeRate(e){ return null; }
 function roundTripFee(){ return NaN; }
 const FEE_RATES = { taker: 0.001, maker: 0.0004 };
 const FEE_MODE_LABEL = { taker: '시장가 0.10%', maker: '지정가 0.04%' };
-const EXIT_REASON = { tp2: { kr:'2차 익절' }, stop: { kr:'손절' }, manual: { kr:'수동 청산' }, tp1be: { kr:'1차 익절 · 본절 종료' } };
+const EXIT_REASON = { tp1hold: { kr:'1차 익절 · 2차 유지중' }, tp2: { kr:'2차 익절' }, stop: { kr:'손절' }, manual: { kr:'수동 청산' }, tp1be: { kr:'1차 익절 · 본절 종료' } };
+/* 청산 사유 표기 — 1차 익절을 이미 기록한 진행 기록은 남은 50% 기준 문구 (앱과 같은 규칙) */
+function exitReasonMeta(k, e){
+  const base = EXIT_REASON[k] || { kr:'청산', desc:'' };
+  if (!e || e.tp1Hit !== true) return base;
+  if (k === 'tp1be') return { kr:'2차 본절 종료 (잔여 50%)', desc:'이미 1차 50% 익절 — 남은 50%를 본절(진입가)에 정리' };
+  if (k === 'tp2')   return { kr:'2차 익절 (잔여 50%)',   desc:'이미 1차 50% 익절 — 남은 50%를 2차 목표에서 정리' };
+  return base;
+}
 const state = { pos: {}, sym: 'BTCUSDT' };
 function livePriceOf(){ return 63000; }
 let __toasts = [];

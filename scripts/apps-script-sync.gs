@@ -640,6 +640,7 @@ function resultLabel_(e) {
   if (!e || e.status !== 'closed') return '진행 중';
   return ({
     tp2: '익절(2차)',
+    tp1hold: '익절(1차·유지중)',
     tp1be: '익절(1차·본절)',
     stop: '손절',
     manual: '수동 청산'
@@ -651,6 +652,7 @@ function reasonLabel_(e) {
   if (!e || e.status !== 'closed') return '';
   return ({
     tp2: '2차 익절 (1차 50% + 2차 50%)',
+    tp1hold: '1차 익절 · 2차 유지중 (50% 익절 · 잔여 50% 보유)',
     tp1be: '1차 익절 · 남은 절반 본절',
     stop: '손절가 전량 정리',
     manual: '현재가 수동 청산'
