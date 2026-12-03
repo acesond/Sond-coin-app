@@ -166,11 +166,14 @@ out.append({'name': 'F-1 ntfy에 entry_gate가 있다', 'pass': 'def entry_gate(
 out.append({'name': 'F-2 ntfy가 gate 결과로 zone_hit을 정한다',
             'pass': 'zone_hit = bool(best >= 3 and gate.get("hit"))' in src, 'extra': ''})
 
-g1 = ntfy.entry_gate('short', 58000, 'BTCUSDT')
-g2 = ntfy.entry_gate('short', 57420, 'BTCUSDT')
-g3 = ntfy.entry_gate('long', 55800, 'BTCUSDT')
-g4 = ntfy.entry_gate('short', 58660, 'BTCUSDT')
-g5 = ntfy.entry_gate('short', 57020, 'BTCUSDT')
+# 시세는 배포된 가설에서 계산합니다 (가설은 점검마다 바뀝니다)
+_BH = ntfy.HYP_DATA["HYP"]["BTCUSDT"]
+_S, _L = _BH["h1"], _BH["h2"]
+g1 = ntfy.entry_gate('short', _S["entry"], 'BTCUSDT')
+g2 = ntfy.entry_gate('short', _S["entry"] * 0.99, 'BTCUSDT')
+g3 = ntfy.entry_gate('long', _L["entry"] * 1.005, 'BTCUSDT')
+g4 = ntfy.entry_gate('short', _S["stop"] * 1.002, 'BTCUSDT')
+g5 = ntfy.entry_gate('long', _L["t1"] * 1.001, 'BTCUSDT')
 out.append({'name': 'F-3 ntfy — 진입가 도달만 hit', 'pass': g1['stage'] == 'hit' and g1['hit'] is True, 'extra': g1['stage']})
 out.append({'name': 'F-4 ntfy — 1% 떨어진 자리는 근접(예전 타점)', 'pass': g2['stage'] == 'near' and g2['hit'] is False, 'extra': g2['stage']})
 out.append({'name': 'F-5 ntfy — 롱 1% 위는 근접', 'pass': g3['stage'] == 'near', 'extra': g3['stage']})

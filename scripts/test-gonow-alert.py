@@ -127,64 +127,133 @@ def add(name, a, cs, expect_state, expect_branch):
                  "state": expect_state, "branch": expect_branch})
 
 
+# ---- 시세 기준은 항상 «지금 배포된 가설»에서 계산합니다 (가설은 점검마다 바뀝니다) ----
+def _Z(sym):
+    return ntfy.HYP_DATA["ZONE_DEF"][sym]
+
+
+def _H(sym, slot):
+    return ntfy.HYP_DATA["HYP"][sym][slot]
+
+
+def short_go_price(sym):
+    """숏 ‘지금 진입 가능’ — 2차 목표 기준 손익비 3:1을 넘는 가격(숏 존 안·손절 아래)."""
+    z, h = _Z(sym), _H(sym, "h1")
+    need = (h["t2"] + 3 * h["stop"]) / 4 * 1.002
+    return min(z["shortTop"], max(need, z["short"] * 1.001))
+
+
+def long_go_price(sym):
+    """눌림 롱 ‘지금 진입 가능’ — 2차 목표 기준 손익비 3:1을 넘는 가격(롱 손절 위)."""
+    z, h = _Z(sym), _H(sym, "h2")
+    need = (h["t2"] + 3 * h["stop"]) / 4 * 0.998
+    return max(z["warnL"] * 1.002, min(need, z["mid"]))
+
+
+def bear_at_zone(sym, t=T0):
+    """저항 존에서 밀린 음봉 — 시가가 존 안, 종가가 존 하단."""
+    z = _Z(sym)
+    w = z["shortTop"] - z["short"]
+    return c(z["shortTop"] - w * 0.1, z["shortTop"] + w * 0.3, z["short"] - w * 0.3, z["short"] + w * 0.15, t=t)
+
+
+def wick_at_zone(sym, t=T0):
+    """저항 존에서 밀린 긴 윗꼬리 — 고가가 존 안, 종가가 봉 하단 절반."""
+    z = _Z(sym)
+    w = z["shortTop"] - z["short"]
+    return c(z["short"] + w * 0.25, z["shortTop"] - w * 0.05, z["short"] - w * 0.1, z["short"] + w * 0.1, t=t)
+
+
+def bull_at_zone(sym, price, t=T0):
+    """지지 존에서 받은 양봉 — 시가가 존 안, 종가가 존 상단, 저가는 현재가 아래."""
+    z = _Z(sym)
+    w = z["mid"] - z["long"]
+    return c(z["long"] + w * 0.2, z["mid"] + w * 0.05, min(price - w * 0.15, z["long"] - w * 0.3),
+             z["long"] + w * 0.6, t=t)
+
+
+BZ, BH1, BH2 = _Z("BTCUSDT"), _H("BTCUSDT", "h1"), _H("BTCUSDT", "h2")
+BGAP = BZ["shortTop"] - BZ["short"]
+
 # 1) BTC 숏 — 저항에서 밀린 음봉 마감 → 지금 진입
-add("BTC 숏 저항 음봉 마감", an("BTCUSDT", 57950, "short", 3, "short", HIT(58000, 0.086), True),
-    [c(58050, 58300, 57980, 58020)], "go", "short")
+add("BTC 숏 저항 음봉 마감", an("BTCUSDT", short_go_price("BTCUSDT"), "short", 3, "short",
+                            HIT(BH1["entry"], 0.086), True),
+    [bear_at_zone("BTCUSDT")], "go", "short")
 # 2) BTC 숏 — 긴 윗꼬리 확인봉(종가가 봉 하단 절반)
-add("BTC 숏 윗꼬리 마감", an("BTCUSDT", 57900, "short", 3, "short", HIT(58000, 0.17), True),
-    [c(57800, 58350, 57780, 57900)], "go", "short")
+add("BTC 숏 윗꼬리 마감", an("BTCUSDT", short_go_price("BTCUSDT"), "short", 3, "short",
+                         HIT(BH1["entry"], 0.17), True),
+    [wick_at_zone("BTCUSDT")], "go", "short")
 # 3) BTC 숏 — 확인봉 고가 위로 올라감 → 확인 무효
-add("BTC 숏 확인 무효(고가 돌파)", an("BTCUSDT", 58000, "short", 3, "short", HIT(58000, 0.0), True),
-    [c(57900, 57950, 57600, 57750)], "wait", "short")
+add("BTC 숏 확인 무효(고가 돌파)", an("BTCUSDT", BZ["stop"] - BGAP * 0.2, "short", 3, "short",
+                                HIT(BH1["entry"], 0.0), True),
+    [c(BZ["short"] + BGAP * 0.2, BZ["short"] + BGAP * 0.6, BZ["short"] - BGAP * 0.2, BZ["short"] + BGAP * 0.05)],
+    "wait", "short")
 # 4) BTC 숏 — 확인봉이 양봉(밀림 없음) → 마감 대기
-add("BTC 숏 확인봉 없음", an("BTCUSDT", 58020, "short", 3, "short", HIT(58000, 0.034), True),
-    [c(57900, 58030, 57890, 58020)], "wait", "short")
+add("BTC 숏 확인봉 없음", an("BTCUSDT", short_go_price("BTCUSDT"), "short", 3, "short",
+                        HIT(BH1["entry"], 0.034), True),
+    [c(BZ["short"] + BGAP * 0.2, BZ["shortTop"], BZ["short"] + BGAP * 0.1, BZ["shortTop"] - BGAP * 0.1)], "wait", "short")
 # 5) BTC 숏 — 정각 마감 전(진행봉만 존 안) → 대기
-add("BTC 숏 마감 전 진행봉", an("BTCUSDT", 57950, "short", 3, "short", HIT(58000, 0.086), True),
-    [c(57400, 57600, 57350, 57300, conf=True, t=T0 - 3600000),
-     c(58060, 58310, 57990, 58030, conf=False, t=T0)], "wait", "short")
+add("BTC 숏 마감 전 진행봉", an("BTCUSDT", short_go_price("BTCUSDT"), "short", 3, "short",
+                           HIT(BH1["entry"], 0.086), True),
+    [c(BZ["stop"] * 1.01, BZ["stop"] * 1.012, BZ["stop"] * 1.005, BZ["stop"] * 1.01, conf=True, t=T0 - 3600000),
+     c(BZ["short"] + BGAP * 0.1, BZ["shortTop"], BZ["short"] - BGAP * 0.2, BZ["short"] + BGAP * 0.2,
+       conf=False, t=T0)], "wait", "short")
 # 6) BTC 롱 — 지지에서 받은 양봉 마감 → 지금 진입
-add("BTC 롱 지지 양봉 마감", an("BTCUSDT", 55280, "long", 3, "long", HIT(55250, 0.054), True),
-    [c(55100, 55280, 55050, 55250)], "go", "long")
+add("BTC 롱 지지 양봉 마감", an("BTCUSDT", long_go_price("BTCUSDT"), "long", 3, "long",
+                           HIT(BH2["entry"], 0.054), True),
+    [bull_at_zone("BTCUSDT", long_go_price("BTCUSDT"))], "go", "long")
 # 7) BTC 롱 — 확인봉 저가 아래로 내려감 → 확인 무효
-add("BTC 롱 확인 무효(저가 이탈)", an("BTCUSDT", 55280, "long", 3, "long", HIT(55250, 0.054), True),
-    [c(55290, 55360, 55320, 55350)], "wait", "long")
+add("BTC 롱 확인 무효(저가 이탈)", an("BTCUSDT", BZ["warnL"] * 1.002, "long", 3, "long",
+                              HIT(BH2["entry"], 0.054), True),
+    [c(BZ["long"] + 10, BZ["mid"] - 20, BZ["long"] - 300, BZ["long"] + 200)], "wait", "long")
 # 8) BTC 롱 — 현재가 기준 손익비 3:1 미달 → 대기
-add("BTC 롱 손익비 미달", an("BTCUSDT", 56000, "long", 3, "long", HIT(55250, 1.36), True),
-    [c(55400, 56100, 55300, 55900)], "wait", "long")
+add("BTC 롱 손익비 미달", an("BTCUSDT", BZ["mid"] * 0.999, "long", 3, "long",
+                        HIT(BH2["entry"], 1.36), True),
+    [bull_at_zone("BTCUSDT", BZ["mid"] * 0.999)], "wait", "long")
 # 9) BTC 3/3이지만 진입가 근접(미도달) → 대기
-add("BTC 3/3 진입가 근접", an("BTCUSDT", 57420, "short", 3, "mid",
-                              gate("near", 58000, -1.0, "진입가 58,000.0까지 1.00%", "근접"), False),
-    [c(57500, 57600, 57400, 57500)], "wait", "none")
+add("BTC 3/3 진입가 근접", an("BTCUSDT", BZ["short"] * 0.99, "short", 3, "mid",
+                          gate("near", BH1["entry"], -1.0, "", "근접"), False),
+    [c(BZ["short"] * 0.99, BZ["short"] * 0.995, BZ["short"] * 0.985, BZ["short"] * 0.99)], "wait", "none")
 # 10) BTC 가설 무효 → 진입 대기(알림 없음)
-add("BTC 가설 무효", an("BTCUSDT", 58660, "short", 3, "void",
-                        gate("void", 58000, 1.14, "숏 손절선 58,650.0 넘음 — 가설 무효", "무효"), False),
-    [c(58600, 58700, 58550, 58650)], "hold", "none")
+add("BTC 가설 무효", an("BTCUSDT", BZ["stop"] * 1.01, "short", 3, "void",
+                    gate("void", BH1["entry"], 1.14, "", "무효"), False),
+    [c(BZ["stop"] * 1.01, BZ["stop"] * 1.015, BZ["stop"] * 1.005, BZ["stop"] * 1.01)], "hold", "none")
 # 11) BTC 근거 2/3 → 대기
-add("BTC 근거 2/3", an("BTCUSDT", 57950, "short", 2, "short",
-                       gate("near", 58000, -0.09, "진입가 58,000.0까지 0.09%", "근접"), False),
-    [c(58050, 58300, 57980, 58020)], "wait", "short")
+add("BTC 근거 2/3", an("BTCUSDT", BZ["short"] * 1.002, "short", 2, "short",
+                   gate("near", BH1["entry"], -0.09, "", "근접"), False),
+    [bear_at_zone("BTCUSDT")], "wait", "short")
 # 12) BTC 관망(근거 1/3) → 홀드
-add("BTC 관망", an("BTCUSDT", 57950, "short", 1, "short", gate("far", 58000, -0.09, "", "대기"), False),
-    [c(58050, 58300, 57980, 58020)], "hold", "none")
+add("BTC 관망", an("BTCUSDT", short_go_price("BTCUSDT"), "short", 1, "short",
+                gate("far", BH1["entry"], -0.09, "", "대기"), False),
+    [bear_at_zone("BTCUSDT")], "hold", "none")
 # 13) BTC 돌파 롱 — 1H 종가가 돌파선 위 안착 → 지금 진입
-add("BTC 돌파 롱 종가 안착", an("BTCUSDT", 58700, "long", 3, "brkup", HIT(58650, 0.085), True),
-    [c(58600, 58720, 58580, 58680)], "go", "br")
+add("BTC 돌파 롱 종가 안착", an("BTCUSDT", BZ["brkup"] * 1.003, "long", 3, "brkup",
+                          HIT(BZ["brkupTop"], 0.085), True),
+    [c(BZ["brkup"] * 0.999, BZ["brkup"] * 1.004, BZ["brkup"] * 0.997, BZ["brkup"] * 1.004)], "go", "br")
 # 14) BTC 돌파 롱 — 종가 미안착 → 대기
-add("BTC 돌파 롱 종가 미안착", an("BTCUSDT", 58700, "long", 3, "brkup", HIT(58650, 0.085), True),
-    [c(58640, 58760, 58600, 58600)], "wait", "br")
+add("BTC 돌파 롱 종가 미안착", an("BTCUSDT", BZ["brkup"] * 1.003, "long", 3, "brkup",
+                           HIT(BZ["brkupTop"], 0.085), True),
+    [c(BZ["brkup"] * 0.999, BZ["brkup"] * 1.004, BZ["brkup"] * 0.994, BZ["brkup"] * 0.996)], "wait", "br")
 # 15) ETH 숏 — 저항 음봉 마감(dp 2)
-add("ETH 숏 저항 음봉 마감", an("ETHUSDT", 1626, "short", 3, "short", HIT(1625, 0.062), True),
-    [c(1630, 1640, 1622, 1626)], "go", "short")
+add("ETH 숏 저항 음봉 마감", an("ETHUSDT", short_go_price("ETHUSDT"), "short", 3, "short",
+                          HIT(_H("ETHUSDT", "h1")["entry"], 0.062), True),
+    [bear_at_zone("ETHUSDT")], "go", "short")
 # 16) XRP 롱 — 지지 양봉 마감(dp 4)
-add("XRP 롱 지지 양봉 마감", an("XRPUSDT", 0.8875, "long", 3, "long", HIT(0.89, -0.281), True),
-    [c(0.8845, 0.8895, 0.8835, 0.8885)], "go", "long")
+add("XRP 롱 지지 양봉 마감", an("XRPUSDT", long_go_price("XRPUSDT"), "long", 3, "long",
+                          HIT(_H("XRPUSDT", "h2")["entry"], -0.281), True),
+    [bull_at_zone("XRPUSDT", long_go_price("XRPUSDT"))], "go", "long")
 # 17) BNB 롱 — 지지 양봉 마감(dp 2)
-add("BNB 롱 지지 양봉 마감", an("BNBUSDT", 540.5, "long", 3, "long", HIT(541.5, -0.185), True),
-    [c(539.8, 541.4, 539.5, 541.0)], "go", "long")
+add("BNB 롱 지지 양봉 마감", an("BNBUSDT", long_go_price("BNBUSDT"), "long", 3, "long",
+                          HIT(_H("BNBUSDT", "h2")["entry"], -0.185), True),
+    [bull_at_zone("BNBUSDT", long_go_price("BNBUSDT"))], "go", "long")
 # 18) DOGE 숏 — 확인봉 없음 → 대기(dp 5)
-add("DOGE 숏 확인봉 없음", an("DOGEUSDT", 0.0572, "short", 3, "short", HIT(0.0571, 0.175), True),
-    [c(0.0568, 0.0574, 0.0567, 0.0573)], "wait", "short")
+add("DOGE 숏 확인봉 없음", an("DOGEUSDT", short_go_price("DOGEUSDT"), "short", 3, "short",
+                        HIT(_H("DOGEUSDT", "h1")["entry"], 0.175), True),
+    [c(_Z("DOGEUSDT")["short"] + (_Z("DOGEUSDT")["shortTop"] - _Z("DOGEUSDT")["short"]) * 0.2,
+       _Z("DOGEUSDT")["shortTop"] - (_Z("DOGEUSDT")["shortTop"] - _Z("DOGEUSDT")["short"]) * 0.02,
+       _Z("DOGEUSDT")["short"] + (_Z("DOGEUSDT")["shortTop"] - _Z("DOGEUSDT")["short"]) * 0.1,
+       _Z("DOGEUSDT")["shortTop"] - (_Z("DOGEUSDT")["shortTop"] - _Z("DOGEUSDT")["short"]) * 0.1)],
+    "wait", "short")
 
 OUT = []
 
@@ -233,19 +302,26 @@ title = ntfy.gonow_title(a_go, meta, tm_go)
 ok("B-1 제목 — [1H 마감] 종목·방향", title == "[1H 마감] BTC 숏 지금 진입 가능", title)
 ok("B-2 본문 — 확인봉 시각·형태", "확인봉" in body and "16:00" in body and "음봉" in body,
    [l for l in body.split("\n") if "확인봉" in l][0])
+_dp = meta["dp"]
+_lv = lambda v: ntfy.fmt_lv(v, _dp)   # noqa: E731
+_px = lambda v: ntfy.fmt_px(v, _dp)   # noqa: E731
 ok("B-3 본문 — 현재가·진입·손절·1차·2차",
-   all(k in body for k in ("현재가 57,950.0", "진입 58,000", "손절 58,650", "1차 57,036.4", "2차 55,250")))
+   all(k in body for k in ("현재가 " + _px(a_go["price"]), "진입 " + _lv(BH1["entry"]),
+                           "손절 " + _lv(BH1["stop"]), "1차 " + _lv(BH1["t1"]), "2차 " + _lv(BH1["t2"]))))
 ok("B-4 본문 — 손익비(현재가 기준)", "손익비 1차" in body and ":1" in body,
    [l for l in body.split("\n") if "손익비" in l][0])
 ok("B-5 본문 — 주문 실행 안 함 안내", "주문은 실행하지 않습니다" in body)
 br = ntfy.entry_timing(SCEN[12]["a"], SCEN[12]["cs"])     # 13) 돌파 롱
 body_br = ntfy.gonow_body(SCEN[12]["a"], meta, br, None)
+_bl1, _bl2 = ntfy.break_targets("BTCUSDT")
 ok("B-6 돌파 롱 본문 — 돌파선 리테스트·목표",
-   "돌파선 58,650" in body_br and "리테스트" in body_br and "60,728.6" in body_br and "62,199.2" in body_br)
+   "돌파선 " + _lv(BZ["brkup"]) in body_br and "리테스트" in body_br
+   and _lv(_bl1 if _bl1 is not None else BZ["ext"]) in body_br
+   and (_bl2 is None or _lv(_bl2) in body_br))
 
 # ---------------------------------------------------------------- C) 쿨다운 독립 (main 실행)
 # 가짜 스캔 결과 — ① BTC 숏: 타점 도달 + 1H 마감 둘 다, ② XRP 롱: 1H 마감만
-rA = {"sym": "BTCUSDT", "price": 57950, "side": "short", "best": 3, "nS": 3, "nL": 0,
+rA = {"sym": "BTCUSDT", "price": SCEN[0]["a"]["price"], "side": "short", "best": 3, "nS": 3, "nL": 0,
       "zoneHit": True, "zone": {"code": "short", "text": "가설 1 숏 진입 구간"},
       "gate": SCEN[0]["a"]["gate"], "label": "타점 도달", "alertable": True,
       "ticker": {"chg": -2.1}, "auto1": {"ok": False},
@@ -259,13 +335,13 @@ rA = {"sym": "BTCUSDT", "price": 57950, "side": "short", "best": 3, "nS": 3, "nL
       "rsi": {"1D": 23.6, "4H": 25.0, "1H": 24.8}, "trendRef": None, "nwRef": None}
 rA["timing"] = ntfy.entry_timing(rA, SCEN[0]["cs"])
 rA["gonow"] = rA["timing"]["gonow"]
-rB = {"sym": "XRPUSDT", "price": 0.8875, "side": "long", "best": 3, "nS": 0, "nL": 3,
+rB = {"sym": "XRPUSDT", "price": SCEN[15]["a"]["price"], "side": "long", "best": 3, "nS": 0, "nL": 3,
       "zoneHit": True, "zone": {"code": "long", "text": "가설 2 지지 롱 구간"},
       "gate": SCEN[15]["a"]["gate"], "label": "롱 근접", "alertable": False,
       "ticker": {"chg": -1.2}, "auto1": {"ok": False}}
 rB["timing"] = ntfy.entry_timing(rB, SCEN[15]["cs"])
 rB["gonow"] = rB["timing"]["gonow"]
-rC = {"sym": "DOGEUSDT", "price": 0.0572, "side": "short", "best": 3, "nS": 3, "nL": 0,
+rC = {"sym": "DOGEUSDT", "price": SCEN[17]["a"]["price"], "side": "short", "best": 3, "nS": 3, "nL": 0,
       "zoneHit": True, "zone": {"code": "short", "text": ""}, "gate": SCEN[17]["a"]["gate"],
       "label": "타점 도달", "alertable": False, "ticker": {"chg": 0.4},
       "auto1": {"ok": False}}

@@ -309,7 +309,7 @@ ok("13-10 자동 1 주문의 반대편 가설선(stale)은 쓰지 않음",
    "stale" not in [c["key"] for c in evaluate_c(SOL_A1, 69.0, C4_SHORT_M1)["conds"]],
    [c["key"] for c in evaluate_c(SOL_A1, 69.0, C4_SHORT_M1)["conds"]])
 # ---------- 14) 자동 1 후보가 반대 방향으로 바뀌면 auto1_flip
-ev = evaluate_c(SOL_A1, 72.0, C4_LONG_M1)
+ev = evaluate_c(SOL_A1, round(_SOL_A1_LIMIT * 1.03, 2), C4_LONG_M1)
 keys = [c["key"] for c in ev["conds"]]
 ok("14-1 4H m1 이 롱으로 바뀌면 auto1_flip", keys == ["auto1_flip"], keys)
 ok("14-2 제목에 '자동 1' 표기", "자동 1" in core.order_title(ev, ev["best"]), core.order_title(ev, ev["best"]))
