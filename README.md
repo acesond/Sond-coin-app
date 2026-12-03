@@ -19,7 +19,19 @@
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
 - `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
 - `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
-- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-macro-guide.py` — 동기화·시트·감시·자산 보정·수동 청산·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬 테스트(모두 가짜 서버·가짜 네트워크).
+
+## ⚡ 일정 대응 지침 — 메인 화면 최상단 (2026-12-03 추가, 이슈 #107)
+
+「코인에 코인·거시 주요 일정 나오거나 발표되면 어떻게 진행해야하는지도 제일 상단에 넣어줘」 요청으로, **잠금을 풀면 제일 먼저 보이는 카드**가 생겼습니다. 일정 목록(`📅 코인·거시 주요 일정`)은 그대로 아래에 있고, 맨 위 카드는 **다음 일정과 지금 해야 할 행동**만 보여 줍니다.
+
+- **기본 화면(접힌 상태)** — ① 상태 배지(`발표 예정 · 내일` / `발표 직전 · 40분 남음` / `발표 직후 · 10분 경과` / `발표 완료 · 3시간 경과`) ② 일정 제목·시각·중요도 ③ ⚡ 시장 자극 한 줄 ④ **지금 할 일** 한 줄 ⑤ 3타일(**발표 전 · 발표 직후 · 결과별**) — 지금 단계 타일이 파랗게 켜집니다.
+- **지금 단계 판단** — 방금 발표(60분 이내) → 곧 발표(60분 이내) → 발표 완료(6시간 이내) → 발표 전 → 일정 없음 순서로 고릅니다. 1분마다 다시 계산해서 «발표 직전»·«발표 직후»로 스스로 넘어갑니다.
+- **단계별 지침 4개** — 발표 전 / 발표 직전(60분) / 발표 직후(60분) / 발표 완료. 각 4줄로 «신규 진입 금지», «레버리지·비중 절반», «손절은 넓히지 말고 크기를 줄인다», «첫 15분봉 전 추격 금지», «되돌림 확인» 같은 실행 문장만 적었습니다.
+- **결과별 대응** — 일정 카테고리에 맞춰 표가 바뀝니다. 매크로는 **예상 상회 / 부합 / 하회**, 만기(옵션·선물)는 만기 전·직후·맥스페인, 언락은 헤드라인·거래소 입금·재잠금, 규제는 우호적·강경·절차일, 업그레이드는 확정·연기·결론 없음, 휴장은 휴장 중·재개·주말입니다.
+- **일정 상태** — 전체 보기 맨 아래에 **최근 발표 1건(발표 완료) + 다가오는 5건(발표 예정)** 을 시간순으로 붙입니다. 기존 «주요 일정» 목록은 지난 일정을 지우지만, 이 줄은 «방금 무슨 일이 있었는지»를 남깁니다.
+- **표시 전용** — 주문·매매기록·시트·저장값을 읽지도 쓰지도 않습니다. 데이터는 기존 `crypto-events.json`(없으면 내장 사본) 그대로이고, 일정을 새로 넣으면 맨 위 카드에 바로 반영됩니다.
+- 테스트는 `scripts/test-macro-guide.py` 104항목(상태·단계 우선순위·목록·표기·카테고리별 결과표·화면 구성·일정 없음·토글 유지·회귀 확인).
 
 ## 가설 · 진입 근거의 «확인 봉» (2026-12-02 추가)
 
