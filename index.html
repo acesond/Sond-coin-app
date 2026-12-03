@@ -12029,10 +12029,11 @@ function closePositionPartial(e, px, pct, reason){
   rec.partialFrom = e.id;
   rec.partialPct = pl.pct;
   if (hold){
-    /* 이 기록은 «확정된 50% 익절분» — 남은 물량 상태(tp1Hit)는 진행 기록에만 남깁니다 */
-    delete rec.exitNote;
+    /* 이 기록은 «확정된 50% 익절분» — 남은 물량 상태(tp1Hit)는 진행 기록에만 남깁니다.
+       사유 문구(exitNote)를 넣어 두면 구글 시트 사유 칸에도 «1차 익절 · 2차 유지중» 이 그대로 보입니다. */
     delete rec.tp1Hit;
     delete rec.tp1At;
+    rec.exitNote = '1차 익절 · 2차 유지중 · 1차 ' + pxOf(pl.px, e.sym) + ' 50% 익절 · 잔여 50% 보유';
   } else {
     rec.exitNote = '수동 부분 청산 ' + mcPctTxt(pl.pct) + '% · 입력가 ' + pxOf(pl.px, e.sym) +
       ' (잔여 ' + mcPctTxt(mc2(100 - pl.pct)) + '% 보유)';

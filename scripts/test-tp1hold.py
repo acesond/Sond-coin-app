@@ -226,7 +226,8 @@ globalThis.__run = function(){
     Math.abs(part.roe - 16.1290) < 0.001 && part.pnl === 58.87 && part.fee === 1.83 && part.pnlNet === 57.04,
     [part.roe, part.pnl, part.fee, part.pnlNet].join('/'));
  ok('5-12 종료 기록에 남은 물량 표시(tp1Hit) 없음', part.tp1Hit === undefined);
- ok('5-13 종료 기록에 exitNote 없음(사유 라벨 사용)', part.exitNote === undefined);
+ ok('5-13 종료 기록 사유 문구에 «1차 익절 · 2차 유지중»·«잔여 50% 보유»',
+    String(part.exitNote || '').indexOf('1차 익절 · 2차 유지중') >= 0 && String(part.exitNote || '').indexOf('잔여 50% 보유') >= 0, part.exitNote);
  ok('5-14 원 기록 연결 partialFrom', part.partialFrom === 'op1');
  ok('5-15 포지션 카드 half = true', state.pos.BTCUSDT.half === true);
  ok('5-16 logId 유지', state.pos.BTCUSDT.logId === 'op1');
@@ -281,7 +282,7 @@ globalThis.__run = function(){
  const cardPart = jCard(tradeLog.find(x => x.status === 'closed'));
  ok('9-3 1차 익절 카드 배지 «1차 익절»', cardPart.indexOf('>1차 익절</span>') >= 0, cardPart.slice(cardPart.indexOf('jstate'), cardPart.indexOf('jstate') + 80));
  ok('9-4 카드 사유 «1차 익절 · 2차 유지중»', cardPart.indexOf('사유 1차 익절 · 2차 유지중') >= 0);
- ok('9-5 카드 사유에 «1차 64,000.0 · 잔여 50% 보유»', cardPart.indexOf('1차 64,000.0 · 잔여 50% 보유') >= 0);
+ ok('9-5 카드 사유에 1차 가격·«잔여 50% 보유»', cardPart.indexOf('1차 64,000.0') >= 0 && cardPart.indexOf('잔여 50% 보유') >= 0);
  ok('9-6 카드에 «종료됨» 배지 없음', cardPart.indexOf('>종료됨</span>') < 0);
  const cardFinal = jCard(rec({ status:'closed', exitReason:'tp2', exitPrice:66000, exitAt:Date.now(), roe:32.2581, margin:365, tp1Hit:true,
    pnl:117.74, pnlNet:115.91, fee:1.83 }));
