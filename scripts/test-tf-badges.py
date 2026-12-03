@@ -73,7 +73,7 @@ ok('A-7 지지 롱은 일봉 방향까지', HYP['BTCUSDT'].h2.tf.d === '1D' && H
 /* ---------- B) 표시 규칙 ---------- */
 const b1 = hypTfOf(HYP['BTCUSDT'].h1);
 ok('B-1 HYP 값 그대로', b1.d === '1D' && b1.s === '4H' && b1.t === '1H' && b1.derived === false, JSON.stringify(b1));
-ok('B-2 설명문(4H 자리 60,038)', b1.n.indexOf('4H EMA20 60,038') >= 0, b1.n);
+ok('B-2 설명문(4H 자리)', b1.n === HYP['BTCUSDT'].h1.tf.n && b1.n.indexOf('4H') >= 0, b1.n);
 const legacy = { title: '예전 가설', why: '일봉 저점은 높아지고 4H 지지는 58,925, 1H 아래꼬리 양봉으로 확인.' };
 const b2 = hypTfOf(legacy);
 ok('B-3 tf 없으면 설명문에서 채움', b2.d === '1D' && b2.s === '4H' && b2.t === '1H' && b2.derived === true, JSON.stringify(b2));
@@ -87,7 +87,7 @@ ok('B-8 방향 봉 없으면 두 단계', hypTfText({ why: '4H 지지' }) === '4
 let chip = tfChipsHtml(b1);
 ok('B-9 배지에 확인 봉·세 봉', chip.indexOf('확인 봉') >= 0 && chip.indexOf('1D') >= 0 && chip.indexOf('4H') >= 0 && chip.indexOf('1H') >= 0, '');
 ok('B-10 역할 이름', chip.indexOf('<i>방향</i>') >= 0 && chip.indexOf('<i>자리</i>') >= 0 && chip.indexOf('<i>진입</i>') >= 0, '');
-ok('B-11 확인 방법 함께', chip.indexOf('4H EMA20 60,038') >= 0, '');
+ok('B-11 확인 방법 함께', chip.indexOf(HYP['BTCUSDT'].h1.tf.n) >= 0, '');
 ok('B-12 봉별 색 구분 클래스', chip.indexOf('tf-b d') >= 0 && chip.indexOf('tf-b s') >= 0 && chip.indexOf('tf-b t') >= 0, '');
 ok('B-13 설명문 기준이면 그렇게 밝힘', tfChipsHtml(b2).indexOf('설명문 기준') >= 0, '');
 ok('B-14 값이 없으면 빈 문자열', tfChipsHtml(null) === '', '');
