@@ -145,14 +145,14 @@ HYP_DATA = {
   },
   "HYP": {
     "BTCUSDT": {
-      "h1": {"id": "h1", "kind": "short", "title": "가설 1 · 55,250 반등 연장 숏", "tag": "메인", "entry": 55250, "stop": 56650, "t1": 53250, "t2": 51900},
+      "h1": {"id": "h1", "kind": "short", "title": "가설 1 · 55,250 반등 연장 숏", "tag": "메인", "entry": 55250, "stop": 56650, "t1": 53250, "t2": 50820},
       "h2": {"id": "h2", "kind": "long", "title": "가설 2 · 52,440 0.618 눌림 롱", "tag": "서브", "entry": 52440, "stop": 51730, "t1": 54555, "t2": 55215},
       "br": {"id": "br", "kind": "short", "title": "가설 3 · 50,810 이탈 숏", "tag": "추세", "entry": 50720, "stop": 51760, "t1": 49000, "t2": 47300},
     },
     "ETHUSDT": {
       "h1": {"id": "h1", "kind": "short", "title": "가설 1 · 1,680 반등 연장 숏", "tag": "메인", "entry": 1680, "stop": 1710, "t1": 1626, "t2": 1563},
       "h2": {"id": "h2", "kind": "long", "title": "가설 2 · 1,602 0.618 눌림 롱", "tag": "서브", "entry": 1602, "stop": 1580, "t1": 1665, "t2": 1670.7},
-      "br": {"id": "br", "kind": "short", "title": "가설 3 · 1,478 이탈 숏", "tag": "추세", "entry": 1472, "stop": 1502, "t1": 1430, "t2": 1400},
+      "br": {"id": "br", "kind": "short", "title": "가설 3 · 1,478 이탈 숏", "tag": "추세", "entry": 1472, "stop": 1502, "t1": 1430, "t2": 1371},
     },
     "SOLUSDT": {
       "h1": {"id": "h1", "kind": "short", "title": "가설 1 · 71.00 반등 연장 숏", "tag": "메인", "entry": 71, "stop": 72.2, "t1": 68.6, "t2": 66.2},
@@ -192,7 +192,7 @@ HYP_DATA = {
     "DOGEUSDT": {"stopClose": 0.05945, "stopNote": "가설 1 숏 폐기선 — 이 위로 1H 종가면 반등 숏 폐기", "longClose": 0.05775, "longNote": "06:00 반등 고점 0.05770 위 0.05775 돌파 롱 안착 · 1H 종가", "shortZone": 0.0583, "pullLo": 0.05556, "pullHi": 0.05637, "pullLabel": "가설 2 0.618 눌림 롱 0.05556 지지 · 0.05556~0.05637", "sup": 0.05245, "supNote": "이탈 경계 · 1H 종가 0.05245 이하"},
   },
   "DEFAULT_PLANS": {
-    "BTCUSDT": {"side": "short", "entry": 55250, "stop": 56650, "t1": 53250, "t2": 51900, "lev": 5, "margin": 0},
+    "BTCUSDT": {"side": "short", "entry": 55250, "stop": 56650, "t1": 53250, "t2": 50820, "lev": 5, "margin": 0},
     "ETHUSDT": {"side": "short", "entry": 1680, "stop": 1710, "t1": 1626, "t2": 1563, "lev": 5, "margin": 0},
     "SOLUSDT": {"side": "short", "entry": 71, "stop": 72.2, "t1": 68.6, "t2": 66.2, "lev": 5, "margin": 0},
     "XRPUSDT": {"side": "short", "entry": 0.8965, "stop": 0.915, "t1": 0.873, "t2": 0.8352, "lev": 5, "margin": 0},
