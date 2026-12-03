@@ -31,7 +31,7 @@ def block(start, end, label):
 
 
 SHAPE_MOD = block('function candleShape(c){', 'function entryTiming(', 'candleShape')
-A1_MOD = block('const AUTO1_TOL = 1.0;', '/* 자동 1 판정 카드 그리기', '자동 1 판정')
+A1_MOD = block('const AUTO1_TOL = ENTRY_HIT_TOL;', '/* 자동 1 판정 카드 그리기', '자동 1 판정')
 
 # 계약(구조) 확인 — 고친 자리가 실제로 그 자리에 있는지
 assert 'function auto1ConfirmCandle(shp, side){' in A1_MOD, '확인봉 방향 일치 함수가 없습니다'
@@ -46,6 +46,7 @@ assert 'v.lineRef || v.extRef || v.ownRef' not in HTML, '② 라인 그림이 �
 PRELUDE = r"""
 globalThis.window = globalThis;
 if (!globalThis.console) globalThis.console = { warn(){}, log(){} };
+const ENTRY_HIT_TOL = 0.35;   /* 이슈 #108 — 진입가 도달 폭 (index.html entryGate와 같은 값) */
 function isNum(v){ return typeof v === 'number' && isFinite(v); }
 function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
 function fmtPx(n){ return isNum(n) ? (Math.round(n * 100) / 100).toFixed(2) : '—'; }

@@ -724,12 +724,12 @@ def auto1_refs(candles, price):
 
 # ---------------------------------------------------------------- 3중 점검
 
-# 가설 진입 구간 실제 일치 — 현재가가 그 방향 가설의 진입 구간 안인가.
+# 가설 진입 구간 실제 일치 — 현재가가 그 방향 가설의 진입가 근처인가.
 # 요청(2026-11-26): 「타점 도달(3/3)」은 근거가 겹쳐도 현재가가 그 가설의 진입 구간에
-# 실제로 들어와 있을 때만 성립합니다. 진입가에서 1.0% 넘게 떨어져 있으면 3/3이어도
-# 타점 도달로 승격하지 않고 「대기(진입가와 X% 차이)」로 남깁니다.
-# 진입 구간 = 가설 진입가 기준 ±1.0% (숏·롱·돌파 모두).
-ZONE_MATCH_TOL = 1.0   # 진입가 기준 허용 갭 (%)
+# 실제로 들어와 있을 때만 성립합니다.
+# 2026-12-03 (이슈 #108): ±1.0% 폭이 너무 넓어 1H ATR의 약 1배 떨어진 곳에서도 ‘타점 도달’이
+# 떴습니다. 이 값은 이제 「근접」 단계 폭이고, 실제 도달 판정은 entry_gate()가 맡습니다.
+ZONE_MATCH_TOL = 1.0   # 근접 폭 (%) — 도달 판정은 ENTRY_HIT_TOL
 
 
 def hyp_zone_match(side, price, sym):
@@ -753,6 +753,99 @@ def hyp_zone_match(side, price, sym):
               or (cand["inZone"] == pick["inZone"] and abs(gap_pct) < abs(pick["gapPct"]))):
             pick = cand
     return pick or {"inZone": False, "entry": None, "slot": None, "gapPct": None}
+
+
+# ---------------------------------------------------------------- 완전 진입 자리 판정 (이슈 #108)
+# 성훈님 요청(2026-12-03): 「코인에 타점도달이 너무 빨리 뜨는 거 같아 — 완전히 들어갈 자리가
+# 나왔을 때 나타내줘」.
+#   기존: 근거 3/3 + 진입가 ±1.0% → 진입가에서 1H ATR의 약 1배 떨어진 곳에서도 ‘타점 도달’.
+#   개선: 아래를 모두 갖춰야 hit(타점 도달)입니다.
+#     · 진입가 도달 — 현재가가 가설 진입가 ±0.35% 안
+#       돌파·이탈 가설(br)은 진입선을 넘어선 쪽 1.0%까지 인정하되 1H 확정 종가가 선 밖에서 마감해야 함
+#     · 계획 유효 — 손절선 이전 (숏: 현재가 < 손절, 롱: 현재가 > 손절)
+#     · 목표 여유 — 아직 1차 목표를 지나지 않음
+#   그 전 단계는 near(근접 ±1.0%) · approach(접근중 ±3.0%) · far/stretch(대기·지나감) ·
+#   void(무효) · expired(만료) · confirm(종가 확인 대기)로 나눕니다.
+#   손익비는 웹앱 판정 카드에서 ✓/✗로 보여 주고, 알림은 ‘타점 도달’일 때만 보냅니다.
+ENTRY_HIT_TOL = 0.35      # 진입가 도달 폭 ±0.35%
+ENTRY_BREAK_TOL = 1.0     # 돌파·이탈 가설이 진입선을 넘어선 뒤 종가 확인으로 인정하는 폭
+ENTRY_NEAR_TOL = 1.0      # 근접 — 기존 ‘타점’ 기준, 이제는 도달 전 단계
+ENTRY_APPROACH_TOL = 3.0  # 접근중
+
+
+def gate_plan_pick(side, price, sym):
+    """같은 방향 가설 중 지금 살아 있는(손절·1차 목표 이전) 것 가운데 진입가가 가장 가까운 가설.
+    살아 있는 가설이 없으면 가장 가까운 가설을 골라 그 무효·만료 이유를 그대로 보여 줍니다."""
+    h = HYP_DATA["HYP"].get(sym) or {}
+    long = side == "long"
+    cs = []
+    for slot in ("h1", "h2", "br"):
+        hy = h.get(slot)
+        if not hy or hy.get("kind") != side:
+            continue
+        entry = hy.get("entry")
+        if not is_num(entry) or entry <= 0:
+            continue
+        stop, t1 = hy.get("stop"), hy.get("t1")
+        cs.append({"slot": slot, "entry": entry, "stop": stop, "t1": t1, "t2": hy.get("t2"),
+                   "gapPct": (price - entry) / entry * 100,
+                   "voided": bool(is_num(stop) and ((price <= stop) if long else (price >= stop))),
+                   "expired": bool(is_num(t1) and ((price >= t1) if long else (price <= t1)))})
+    if not cs:
+        return None
+    live = [c for c in cs if not c["voided"] and not c["expired"]]
+    pool = live or cs
+    pool.sort(key=lambda c: abs(c["gapPct"]))
+    return pool[0]
+
+
+def entry_gate(side, price, sym, candles=None):
+    long = side == "long"
+    pick = gate_plan_pick(side, price, sym) if (is_num(price) and price > 0) else None
+    g = {"ok": False, "side": side, "stage": "none", "hit": False, "arrived": False,
+         "entry": None, "slot": None, "stop": None, "t1": None, "t2": None,
+         "gapPct": None, "absGap": None, "brk": False, "brkConfirmed": False,
+         "label": "대기", "text": ""}
+    if not pick:
+        g["text"] = "가설·시세 대기"
+        return g
+    g.update({"ok": True, "entry": pick["entry"], "slot": pick["slot"], "gapPct": pick["gapPct"],
+              "absGap": abs(pick["gapPct"]), "brk": pick["slot"] == "br",
+              "stop": pick["stop"], "t1": pick["t1"], "t2": pick["t2"]})
+    cs1 = ((candles or {}).get("1H") or [])
+    conf = [c for c in cs1 if c.get("conf")]
+    last = conf[-1] if conf else None
+    if last is not None and is_num(g["entry"]):
+        g["brkConfirmed"] = bool((last["c"] >= g["entry"]) if long else (last["c"] <= g["entry"]))
+    voided = bool(pick["voided"])
+    expired = bool(pick["expired"])
+    lo = -ENTRY_BREAK_TOL if (g["brk"] and not long) else -ENTRY_HIT_TOL
+    hi = ENTRY_BREAK_TOL if (g["brk"] and long) else ENTRY_HIT_TOL
+    g["arrived"] = bool(lo <= g["gapPct"] <= hi)
+    px = fmt_px(g["entry"], 2)
+    if voided:
+        g.update({"stage": "void", "label": "무효",
+                  "text": ("롱 손절선 " if long else "숏 손절선 ") + fmt_px(g["stop"], 2) + (" 이탈" if long else " 넘음") + " — 가설 무효"})
+    elif expired:
+        g.update({"stage": "expired", "label": "만료",
+                  "text": "1차 목표 " + fmt_px(g["t1"], 2) + " 이미 통과 — 지금은 진입 자리 아님"})
+    elif g["arrived"]:
+        if g["brk"] and not g["brkConfirmed"]:
+            g.update({"stage": "confirm", "label": "종가 확인 대기",
+                      "text": "진입선 " + px + " 도달 — 1H 확정 종가가 선 밖에서 마감해야 인정"})
+        else:
+            g.update({"stage": "hit", "hit": True, "label": "도달",
+                      "text": "진입가 " + px + " 도달 (" + f"{g['absGap']:.2f}% 차)"})
+    elif g["absGap"] <= ENTRY_NEAR_TOL:
+        g.update({"stage": "near", "label": "근접",
+                  "text": "진입가 " + px + "까지 " + f"{g['absGap']:.2f}%"})
+    elif g["absGap"] <= ENTRY_APPROACH_TOL:
+        g.update({"stage": "approach", "label": "접근중",
+                  "text": "진입가 " + px + "까지 " + f"{g['absGap']:.2f}%"})
+    else:
+        g.update({"stage": "far", "label": "대기",
+                  "text": "진입가 " + px + "까지 " + f"{g['absGap']:.2f}%"})
+    return g
 
 
 def build_analysis(sym, price, candles):
@@ -819,8 +912,9 @@ def build_analysis(sym, price, candles):
         side = z_side
 
     best = ev_of(side)                       # 판정 방향의 근거 개수 (반대 방향은 참고)
-    z_side_m = zone_s if side == "short" else zone_l
-    zone_hit = best >= 3 and z_side_m["inZone"]   # 실제 진입 구간 일치가 확인된 3/3만 타점
+    gate = entry_gate(side, price, sym, candles)
+    # 이슈 #108 — ‘타점 도달’은 진입가에 실제로 닿았을 때만 (±0.35% · 손절 이전 · 목표 이전)
+    zone_hit = bool(best >= 3 and gate.get("hit"))
     # 참고 정보 — 판정을 깎지 않습니다.
     # 3/3이면 폐기·이탈이 아닌 한 ‘타점 도달’(매억남 기본)이고, NEoWave·1D 역추세는 본문 참고 줄로만.
     nw_ref = None
@@ -844,10 +938,23 @@ def build_analysis(sym, price, candles):
     if zone_hit:
         label, cls = "타점 도달", ("bad" if side == "short" else "long")
     elif best >= 3:
-        # 근거 3/3이어도 현재가가 진입 구간 밖 — 타점 도달로 승격하지 않습니다
-        gap_txt = (f" (진입가 {abs(z_side_m['gapPct']):.2f}% 차이)"
-                   if z_side_m.get("gapPct") is not None else "")
-        label, cls = ("숏 대기" if side == "short" else "롱 대기") + " — 3/3 구간 밖" + gap_txt, ("bad" if side == "short" else "long")
+        # 근거 3/3이어도 ‘완전히 들어갈 자리’가 아니면 타점 도달이 아닙니다 (이슈 #108)
+        side_kr = "숏" if side == "short" else "롱"
+        gap_txt = (f" (진입가 {abs(gate['gapPct']):.2f}% 차이)"
+                   if gate.get("gapPct") is not None else "")
+        stage = gate.get("stage")
+        if stage == "void":
+            label, cls = side_kr + " 무효", "warn"
+        elif stage == "expired":
+            label, cls = side_kr + " 만료", "neutral"
+        elif stage == "confirm":
+            label, cls = side_kr + " 종가 확인 대기", ("bad" if side == "short" else "long")
+        elif stage == "near":
+            label, cls = side_kr + " 근접" + gap_txt, ("bad" if side == "short" else "long")
+        elif stage == "approach":
+            label, cls = side_kr + " 접근중" + gap_txt, ("bad" if side == "short" else "long")
+        else:
+            label, cls = side_kr + " 대기" + gap_txt, ("bad" if side == "short" else "long")
     elif best == 2:
         label, cls = ("숏 대기" if side == "short" else "롱 대기"), ("bad" if side == "short" else "long")
     elif best == 1:
@@ -886,8 +993,9 @@ def build_analysis(sym, price, candles):
         "cls": cls,
         "best": best,
         "zoneHit": zone_hit,
-        "zoneEntry": z_side_m.get("entry"),
-        "zoneGap": z_side_m.get("gapPct"),
+        "gate": gate,
+        "zoneEntry": gate.get("entry"),
+        "zoneGap": gate.get("gapPct"),
         "nwRef": nw_ref,
         "trendRef": trend_ref,
         "alertable": best >= 3 and zone_hit and label == "타점 도달",
@@ -989,6 +1097,9 @@ def alert_body(a, sym_meta, tk):
     else:
         lines.append("② 라인 ✗ — 근처 라인 없음")
     lines.append(f"③ 다이버전스 {mark(chk['div'])} — " + ("1H·4H " + ("하락" if a["side"] == "short" else "상승") + " 다이버전스" if chk["div"] else "1H·4H 다이버전스 없음"))
+    g = a.get("gate") or {}
+    if g.get("ok"):
+        lines.append(f"진입 자리 {mark(g.get('hit'))} — {g.get('text')} (±0.35% 안에 실제 도달해야 타점)")
     lines.append("")
     if hyp:
         lines.append(f"기준 가설 · {hyp['title']} ({hyp['tag']})")
