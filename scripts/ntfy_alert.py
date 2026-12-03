@@ -211,6 +211,14 @@ def now_kst():
     return datetime.now(KST)
 
 
+def kst_hm(ts):
+    """봉 시각(ms) → KST 'HH:MM' — 웹앱 kst(ts)와 같은 표기."""
+    try:
+        return datetime.fromtimestamp(int(ts) / 1000.0, KST).strftime("%H:%M")
+    except Exception:  # noqa: BLE001
+        return "—"
+
+
 def fmt_px(v, dp):
     if not is_num(v):
         return "—"
@@ -849,6 +857,250 @@ def entry_gate(side, price, sym, candles=None):
     return g
 
 
+# ---------------------------------------------------------------- 1H 봉 마감 진입 가능 (goNow)
+# 성훈님 요청(2026-12-03): 웹앱에서 「✅ 지금 진입 가능」이 뜰 때도 ntfy 알림이 오게.
+#   웹앱 index.html의 entryTiming()이 3/3 타점(진입 자리 도달) 뒤에 1H 확정봉 모양으로
+#   ‘지금 들어가도 되는가’를 한 번 더 판정합니다. 그 goNow 조건만 그대로 옮겼습니다.
+#     · 돌파 롱(br) — 직전 확정 1H 종가가 돌파선(brkup) 위 마감 → 리테스트 진입
+#     · 숏 리테스트 — 확정봉이 저항 존에서 밀린 음봉·긴 윗꼬리(종가가 봉 하단 절반)
+#     · 눌림목 롱 — 확정봉이 지지 존에서 받은 양봉·긴 아래꼬리(종가가 봉 상단 절반)
+#     · 확인봉 고가(숏)/저가(롱)를 현재가가 깨면 ‘확인 무효’, 현재가 기준 손익비 3:1 미달이면 대기
+#   기존 「타점 도달」·「자동 1」 알림과 쿨다운 키를 따로 써서(gonow:{종목}:{분기}) 타점 알림이
+#   먼저 간 뒤 정각 1H 마감이 확인돼도 놓치지 않고 한 번 더 알립니다.
+TIMING_ZONE_TOL = 0.004   # 웹앱 entryTiming의 존 판정 여유 ±0.4%
+GONOW_LABEL = {
+    "br": "✅ 지금 진입 가능 (1H 돌파 안착 확인 — 리테스트 진입)",
+    "short": "✅ 지금 진입 가능 (직전 1H 저항 마감 확인)",
+    "long": "✅ 지금 진입 가능 (직전 1H 지지 마감 확인)",
+}
+GONOW_BRANCH_KR = {"br": "돌파 롱", "short": "숏 리테스트", "long": "눌림목 롱"}
+
+
+def candle_shape(c):
+    """웹앱 candleShape()와 같은 기준 — 꼬리 ≥ 몸통, 꼬리 ≥ 범위 15%면 ‘긴 꼬리’."""
+    if not c:
+        return None
+    body = abs(c["c"] - c["o"])
+    rng = max(c["h"] - c["l"], 0.0)
+    upper = max(c["h"] - max(c["o"], c["c"]), 0.0)
+    lower = max(min(c["o"], c["c"]) - c["l"], 0.0)
+
+    def wick_ok(w):
+        return rng > 0 and w > 0 and w >= body and w >= rng * 0.15
+
+    return {"body": body, "range": rng, "upper": upper, "lower": lower,
+            "bear": c["c"] < c["o"], "bull": c["c"] > c["o"],
+            "longUpper": wick_ok(upper), "longLower": wick_ok(lower),
+            "text": ("음봉" if c["c"] < c["o"] else "양봉" if c["c"] > c["o"] else "도지")
+                    + ("·윗꼬리" if wick_ok(upper) else "·아래꼬리" if wick_ok(lower) else "")}
+
+
+def timing_rr(sym, side, branch, price):
+    """웹앱 entryTiming의 rr 블록 — 가설 진입·손절·목표를 쓰되 ‘진입가’ 대신 현재가로 다시 계산."""
+    hs = HYP_DATA["HYP"].get(sym)
+    if not hs or not is_num(price):
+        return None
+    if branch == "br":
+        slot = hs.get("br")
+    else:
+        slot = next((hs.get(k) for k in ("h1", "h2")
+                     if hs.get(k) and hs[k].get("kind") == side), None)
+    if not slot or not is_num(slot.get("stop")) or not is_num(slot.get("t1")):
+        return None
+    stop, entry, t1, t2 = slot["stop"], slot.get("entry"), slot["t1"], slot.get("t2")
+    sg = -1 if slot.get("kind") == "short" else 1
+    risk = (price - stop) if sg > 0 else (stop - price)
+
+    def ratio(t, e):
+        if not is_num(t) or not is_num(e):
+            return None
+        rw = (t - e) if sg > 0 else (e - t)
+        rk = (e - stop) if sg > 0 else (stop - e)
+        return rw / rk if rk > 0 else None
+
+    r1 = (((t1 - price) if sg > 0 else (price - t1)) / risk) if risk > 0 else None
+    r2 = ((((t2 - price) if sg > 0 else (price - t2)) / risk) if (risk > 0 and is_num(t2)) else None)
+    re1, re2 = ratio(t1, entry), ratio(t2, entry)
+    return {"slot": slot.get("id"), "title": slot.get("title"), "tag": slot.get("tag"),
+            "entry": entry, "stop": stop, "t1": t1, "t2": t2,
+            "risk": abs(risk), "rew1": abs(t1 - price), "r1": r1, "r2": r2,
+            "best": max(r1 if r1 is not None else -9, r2 if r2 is not None else -9),
+            "rrEntry": "%.1f" % max(re1 or 0, re2 or 0)}
+
+
+def break_targets(sym):
+    """돌파 롱 목표 — 같은 가설의 LEVELS에서 ‘롱 1차·2차 목표’를 그대로 씁니다."""
+    lv = HYP_DATA["LEVELS"].get(sym) or []
+    pick = lambda tag: next((l["p"] for l in lv if l.get("tag") == tag), None)  # noqa: E731
+    return pick("롱 1차 목표"), pick("롱 2차 목표")
+
+
+def entry_timing(a, cs1):
+    """웹앱 entryTiming(a, c1h)의 판정을 그대로 옮긴 순수 함수.
+
+    돌려주는 state — 'go'(✅ 지금 진입 가능) · 'wait'(정각 마감 대기) · 'hold'(진입 대기).
+    a 는 build_analysis 결과이고, cs1 은 1H 캔들(conf 플래그 포함)입니다.
+    """
+    price = a.get("price")
+    sym = a.get("sym")
+    best = a.get("best") if is_num(a.get("best")) else max(a.get("nS") or 0, a.get("nL") or 0)
+    out = {"state": "hold", "gonow": False, "branch": "none",
+           "branchKr": "관망", "label": "⏸ 진입 대기 — 타점 조건 미충족",
+           "detail": "", "last": None, "rr": None, "gate": a.get("gate") or {}}
+    if not is_num(price) or price <= 0:
+        out["detail"] = "시세·1H 캔들이 아직 없습니다."
+        return out
+
+    z = HYP_DATA["ZONE_DEF"].get(sym)
+    dp = (SYM_BY_ID.get(sym) or {"dp": 2})["dp"]
+    fx = lambda n: fmt_px(n, dp)  # noqa: E731
+    cs = list(cs1 or [])
+    conf = [c for c in cs if c and c.get("conf")]
+    last = conf[-1] if conf else None            # 직전 확정 마감봉
+    cur = cs[-1] if (cs and cs[-1] and not cs[-1].get("conf")) else None   # 진행 중 봉
+    ic = candle_shape(last)
+    cf = ((last["c"] - last["l"]) / (last["h"] - last["l"])) if (last and last["h"] > last["l"]) else None
+    if last and ic:
+        out["last"] = {"t": last["t"], "o": last["o"], "h": last["h"], "l": last["l"], "c": last["c"],
+                       "kst": kst_hm(last["t"]), "shape": ic["text"],
+                       "bear": ic["bear"], "bull": ic["bull"], "cf": cf}
+    last_txt = ("직전 확정봉 " + kst_hm(last["t"]) + " " + ic["text"] + " · 고가 " + fx(last["h"])
+                + " · 종가 " + fx(last["c"])) if (last and ic) else "직전 확정 1H 봉 없음"
+    cur_txt = (" · " + kst_hm(cur["t"]) + " 봉이 " + fx(cur["c"]) + "로 진행 중") if cur else ""
+    zone = a.get("zone") or {}
+
+    if not z or not zone or zone.get("code") == "void" or best < 2:
+        out["detail"] = ("가설 폐기 구간 — 새 가설이 서야 진입 타이밍을 봅니다."
+                         if (not z or not zone or zone.get("code") == "void")
+                         else "근거 %d/3 — 2개 이상 겹쳐야 진입 타이밍을 봅니다. %s." % (best, last_txt))
+        return out
+
+    tol = price * TIMING_ZONE_TOL
+
+    def in_r(v, lo, hi):
+        return is_num(v) and (lo - tol) <= v <= (hi + tol)
+
+    branch = "br" if price >= z["brkup"] else ("short" if a.get("side") == "short" else "long")
+    side_kr = "숏" if a.get("side") == "short" else "롱"
+    out.update({"branch": branch, "branchKr": GONOW_BRANCH_KR[branch]})
+
+    # 근거 3/3이어도 ‘완전히 들어갈 자리’가 아니면 타점 아님 — goNow에 닿지 않습니다 (이슈 #108)
+    if best >= 3 and not a.get("zoneHit"):
+        g = a.get("gate") or {}
+        st = g.get("stage") or "near"
+        if st in ("void", "expired"):
+            out.update({"branch": "none", "label": "⛔ 가설 무효" if st == "void" else "⏱ 만료",
+                        "detail": (g.get("text") or "") + " — 근거 3/3이어도 진입하지 않습니다. " + last_txt + "."})
+        else:
+            gap = g.get("absGap")
+            goal = fmt_lv(g.get("entry"), dp) if is_num(g.get("entry")) else "진입 구간"
+            # 웹앱과 같게 — ‘종가 확인 대기(confirm)’만 분기를 남기고 근접·접근중·대기는 branch:'none'
+            br_keep = branch if st == "confirm" else "none"
+            out.update({"state": "wait", "branch": br_keep,
+                        "label": "⏳ " + side_kr + " " + (g.get("label") or "대기") + " — 아직 타점 아님",
+                        "detail": (g.get("text") or "") + " — 진입가 " + goal
+                                  + (("까지 " + ("%.2f" % gap) + "%%") if is_num(gap) else "")
+                                  + ". " + last_txt + cur_txt + "."})
+        return out
+
+    # 근거 2/3 — 한 개 더 + 정각 마감 대기
+    if best == 2:
+        goal = z["short"] if branch == "short" else z["long"]
+        out.update({"state": "wait", "label": "⏳ " + fx(goal) + " 도달 후 1H 마감 확인",
+                    "detail": side_kr + " 근거 2/3 — 한 개(다이버전스·전환 캔들)가 더 필요합니다. " + last_txt + cur_txt + "."})
+        return out
+
+    rr = timing_rr(sym, a.get("side"), branch, price)
+    out["rr"] = rr
+    rr_txt = (lambda r: "1차 " + ("–" if r["r1"] is None else "%.1f" % r["r1"])
+              + ":1 · 2차 " + ("–" if r["r2"] is None else "%.1f" % r["r2"]) + ":1")(rr) if rr else ""
+    rr_blocked = bool(rr and rr["best"] < 3)
+
+    if branch == "br":
+        if last and is_num(last["c"]) and last["c"] >= z["brkup"]:
+            out.update({"state": "go", "gonow": True, "label": GONOW_LABEL["br"],
+                        "detail": "직전 확정봉 " + kst_hm(last["t"]) + " 종가 " + fx(last["c"])
+                                  + "가 돌파선 " + fx(z["brkup"]) + " 위에서 마감 안착 — " + fx(z["brkup"])
+                                  + " 리테스트에서 진입하고, 종가 위 추격은 금지."})
+            return out
+        out.update({"state": "wait", "label": "⏳ " + fx(z["brkup"]) + " 1H 종가 안착 확인 후 진입",
+                    "detail": "아직 " + (kst_hm(cur["t"]) + " 봉이 " + fx(cur["c"]) + "로 진행 중" if cur else "확정 종가 없음")
+                              + " — " + fx(z["brkup"]) + " 위에서 1H 종가가 찍혀야 안착입니다."})
+        return out
+
+    if branch == "short":
+        if price > z["stop"]:
+            out.update({"label": "⏸ 진입 대기 — 타점 조건 미충족",
+                        "detail": "현재가 " + fx(price) + "가 숏 손절선 " + fx(z["stop"]) + " 위 — 가설 폐기 구간입니다."})
+            return out
+        if price < z["short"] - tol:
+            out.update({"state": "wait", "label": "⏳ " + fx(z["short"]) + " 리테스트 도달 후 1H 마감 확인",
+                        "detail": "숏 진입 존 " + fx(z["short"]) + "~" + fx(z["shortTop"]) + "까지 "
+                                  + fmt_pct((z["short"] - price) / price * 100) + " — 반등이 와서 존에 닿은 뒤 1H 마감을 확인합니다. " + last_txt + "."})
+            return out
+        bear_at_zone = bool(last and ic and ic["bear"] and last["c"] < z["stop"]
+                            and (in_r(last["c"], z["short"], z["shortTop"])
+                                 or in_r(last["o"], z["short"], z["shortTop"])))
+        wick_at_zone = bool(last and ic and ic["longUpper"] and cf is not None and cf <= 0.5
+                            and last["c"] < z["stop"] and in_r(last["h"], z["short"], z["shortTop"]))
+        if (bear_at_zone or wick_at_zone) and last and price > last["h"]:
+            out.update({"state": "wait", "label": "⛔ 확인 무효 — 확인봉 고가 " + fx(last["h"]) + " 위로 올라갔습니다",
+                        "detail": "직전 확정봉 " + kst_hm(last["t"]) + "의 고가 " + fx(last["h"]) + "를 현재가 "
+                                  + fx(price) + "가 넘었습니다 — 그 음봉·윗꼬리는 더 이상 확인이 아닙니다. 다음 1H 봉이 다시 밀려 마감하는지 기다리세요."})
+            return out
+        if (bear_at_zone or wick_at_zone) and rr_blocked:
+            out.update({"state": "wait", "label": "📉 손익비 미달 — 현재가 기준 " + rr_txt + " (최소 3:1)",
+                        "detail": "확인 캔들은 있지만 지금 가격(" + fx(price) + ")으로 들어가면 손절까지 "
+                                  + fx(rr["risk"]) + " · 1차까지 " + fx(rr["rew1"]) + "뿐입니다. 진입가 "
+                                  + fx(rr["entry"]) + "까지 되돌려 주거나(그 자리 손익비 " + rr["rrEntry"] + ":1) 건너뛰세요."})
+            return out
+        if bear_at_zone or wick_at_zone:
+            out.update({"state": "go", "gonow": True, "label": GONOW_LABEL["short"],
+                        "detail": "직전 확정봉 " + kst_hm(last["t"]) + "이 " + ("음봉" if ic["bear"] else "긴 윗꼬리")
+                                  + "(고가 " + fx(last["h"]) + " · 종가 " + fx(last["c"]) + ")으로 "
+                                  + fx(z["short"]) + "~" + fx(z["shortTop"]) + " 저항에서 밀렸고 현재가 "
+                                  + fx(price) + "가 손절선 " + fx(z["stop"]) + " 아래 — 지금 들어가도 됩니다."})
+            return out
+        out.update({"state": "wait", "label": "⏳ 1H 마감 확인 후 진입 (음봉·윗꼬리 확인)",
+                    "detail": last_txt + " — 저항 존 " + fx(z["short"]) + "~" + fx(z["shortTop"])
+                              + "에서 밀린 음봉·윗꼬리가 아직 없습니다."})
+        return out
+
+    # 눌림목 롱
+    if price > z["mid"] + tol:
+        out.update({"state": "wait", "label": "⏳ " + fx(z["long"]) + " 눌림 도달 후 1H 마감 확인",
+                    "detail": "롱 지지 존 " + fx(z["long"]) + "~" + fx(z["mid"]) + "까지 "
+                              + fmt_pct((z["long"] - price) / price * 100) + " — 눌림이 와서 존에 닿은 뒤 1H 마감을 확인합니다. " + last_txt + "."})
+        return out
+    bull_at_zone = bool(last and ic and ic["bull"] and last["c"] > z["warnL"]
+                        and (in_r(last["c"], z["long"], z["mid"])
+                             or in_r(last["o"], z["long"], z["mid"])))
+    low_wick = bool(last and ic and ic["longLower"] and cf is not None and cf >= 0.5
+                    and last["c"] > z["warnL"] and in_r(last["l"], z["long"], z["mid"]))
+    if (bull_at_zone or low_wick) and price > z["warnL"] and last and price < last["l"]:
+        out.update({"state": "wait", "label": "⛔ 확인 무효 — 확인봉 저가 " + fx(last["l"]) + " 아래로 내려갔습니다",
+                    "detail": "직전 확정봉 " + kst_hm(last["t"]) + "의 저가 " + fx(last["l"]) + "를 현재가 "
+                              + fx(price) + "가 깼습니다 — 그 양봉·아래꼬리는 더 이상 확인이 아닙니다. 다음 1H 봉이 다시 받쳐 마감하는지 기다리세요."})
+        return out
+    if (bull_at_zone or low_wick) and price > z["warnL"] and rr_blocked:
+        out.update({"state": "wait", "label": "📉 손익비 미달 — 현재가 기준 " + rr_txt + " (최소 3:1)",
+                    "detail": "확인 캔들은 있지만 지금 가격(" + fx(price) + ")으로 들어가면 손절까지 "
+                              + fx(rr["risk"]) + " · 1차까지 " + fx(rr["rew1"]) + "뿐입니다. 진입가 "
+                              + fx(rr["entry"]) + "까지 되돌려 주거나(그 자리 손익비 " + rr["rrEntry"] + ":1) 건너뛰세요."})
+        return out
+    if (bull_at_zone or low_wick) and price > z["warnL"]:
+        out.update({"state": "go", "gonow": True, "label": GONOW_LABEL["long"],
+                    "detail": "직전 확정봉 " + kst_hm(last["t"]) + "이 " + ("양봉" if ic["bull"] else "긴 아래꼬리")
+                              + "(저가 " + fx(last["l"]) + " · 종가 " + fx(last["c"]) + ")으로 "
+                              + fx(z["long"]) + "~" + fx(z["mid"]) + " 지지에서 받았고 현재가 "
+                              + fx(price) + "가 손절선 " + fx(z["warnL"]) + " 위 — 지금 들어가도 됩니다."})
+        return out
+    out.update({"state": "wait", "label": "⏳ 1H 마감 확인 후 진입 (양봉·아래꼬리 확인)",
+                "detail": last_txt + " — 지지 존 " + fx(z["long"]) + "~" + fx(z["mid"])
+                          + "에서 받은 양봉·아래꼬리가 아직 없습니다."})
+    return out
+
+
 def build_analysis(sym, price, candles):
     tfs = {bar: tf_analysis(bar, candles, price) for bar in ("1Dutc", "4H", "1H")}
     if not all(tfs[b]["ok"] for b in tfs):
@@ -967,7 +1219,7 @@ def build_analysis(sym, price, candles):
     if zone["code"] == "brk2" and n_s >= 2:
         label, cls = "이탈", "bad"
 
-    return {
+    out = {
         "sym": sym,
         "price": price,
         "side": side,
@@ -1001,6 +1253,10 @@ def build_analysis(sym, price, candles):
         "trendRef": trend_ref,
         "alertable": best >= 3 and zone_hit and label == "타점 도달",
     }
+    # 1H 봉 마감 진입 타이밍(✅ 지금 진입 가능) — 웹앱 entryTiming()을 그대로 옮긴 판정
+    out["timing"] = entry_timing(out, (candles or {}).get("1H"))
+    out["gonow"] = bool(out["timing"].get("gonow"))
+    return out
 
 
 # ---------------------------------------------------------------- ntfy
@@ -1181,6 +1437,56 @@ def auto1_body(a, sym_meta, tk, refs):
     lines.append("")
     lines.append("⏳ 자동 1은 수작업 가설·3중 점검 판정과 별개로, 지금 4H 캔들에서 다시 계산한 참고 후보입니다.")
     lines.append("   1H 봉 마감(정각) 확인 후 진입 판단 — 이 알림은 분석 참고용이고 주문은 실행하지 않습니다.")
+    return "\n".join(lines)
+
+
+def gonow_title(a, sym_meta, tm):
+    """1H 확정봉으로 ‘지금 진입 가능’이 확인됐을 때의 제목 — 타점 도달·자동 1과 구분됩니다."""
+    dir_kr = "돌파 롱" if tm.get("branch") == "br" else ("숏" if a.get("side") == "short" else "롱")
+    return f"[1H 마감] {sym_meta['code']} {dir_kr} 지금 진입 가능"
+
+
+def gonow_body(a, sym_meta, tm, tk):
+    """1H 봉 마감 진입 가능 알림 본문 — 확인봉 · 현재가 · 진입/손절/목표 · 손익비."""
+    dp = sym_meta["dp"]
+    p = lambda n: fmt_lv(n, dp)  # noqa: E731
+    px = lambda n: fmt_px(n, dp)  # noqa: E731
+    price = a["price"]
+    branch = tm.get("branch")
+    dir_kr = "돌파 롱" if branch == "br" else ("숏" if a.get("side") == "short" else "롱")
+    last = tm.get("last") or {}
+    rr = tm.get("rr") or {}
+    g = tm.get("gate") or {}
+
+    lines = []
+    lines.append(f"🟢 {sym_meta['code']} {sym_meta['name']} · {dir_kr} — 1H 봉 마감 확인")
+    if tk:
+        lines.append(f"현재가 {px(price)} (24h {fmt_pct(tk['chg'])})  ·  {now_kst():%m/%d %H:%M} KST")
+    else:
+        lines.append(f"현재가 {px(price)}  ·  {now_kst():%m/%d %H:%M} KST")
+    lines.append("")
+    if last:
+        lines.append(f"확인봉 — {last['kst']} 확정 1H {last['shape']} · 고가 {px(last['h'])} · 저가 {px(last['l'])} · 종가 {px(last['c'])}")
+    lines.append("판정 — " + tm.get("label", ""))
+    if tm.get("detail"):
+        lines.append(tm["detail"])
+    lines.append("")
+    if branch == "br":
+        z = HYP_DATA["ZONE_DEF"][a["sym"]]
+        l1, l2 = break_targets(a["sym"])
+        lines.append(f"진입 — 돌파선 {p(z['brkup'])} 리테스트 (종가 위 추격 금지)")
+        lines.append(f"손절 — 고정 손절값 없음 · 1H 종가가 돌파선 {p(z['brkup'])} 아래로 돌아오면 무효")
+        lines.append(f"목표 — 1차 {p(l1 if l1 is not None else z['ext'])} · 2차 {p(l2) if l2 is not None else '—'}")
+    elif rr:
+        lines.append(f"기준 가설 — {rr.get('title', '')} ({rr.get('tag', '')})")
+        lines.append(f"진입 {p(rr['entry'])} · 손절 {p(rr['stop'])} · 1차 {p(rr['t1'])} · 2차 {p(rr['t2'])}")
+        r1 = "–" if rr.get("r1") is None else "%.1f" % rr["r1"]
+        r2 = "–" if rr.get("r2") is None else "%.1f" % rr["r2"]
+        lines.append(f"현재가 기준 손익비 1차 {r1}:1 · 2차 {r2}:1 (3:1 이상 확인 · 진입가 기준 {rr.get('rrEntry', '–')}:1)")
+    lines.append("")
+    lines.append(f"근거 {a.get('best')}/3 · 진입 자리 ✓" + ((" " + g.get("text")) if g.get("text") else ""))
+    lines.append("")
+    lines.append("✅ 정각 1H 봉이 마감된 뒤의 확인입니다 — 진입은 본인 판단으로, 이 알림은 분석 참고용이고 주문은 실행하지 않습니다.")
     return "\n".join(lines)
 
 
@@ -1600,7 +1906,8 @@ def in_cooldown(st, key, now_ts, minutes):
 
 
 # ---------------------------------------------------------------- 실행
-def write_summary(results, sent, source, feed, sent_auto=None, sent_ord=None, order_watch=None):
+def write_summary(results, sent, source, feed, sent_auto=None, sent_ord=None, order_watch=None,
+                  sent_gonow=None):
     """GitHub Actions 실행 요약(GITHUB_STEP_SUMMARY)에 한 줄씩 남깁니다."""
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not path:
@@ -1616,6 +1923,7 @@ def write_summary(results, sent, source, feed, sent_auto=None, sent_ord=None, or
         else:
             lines.append(f"| {a['sym']} | {fmt_px(a['price'], meta['dp'])} | {a['nS']}/3 | {a['nL']}/3 | {a['label']} | {auto_cell(a, meta['dp'])} |")
     lines += ["", "- 발송(3중 점검): " + (", ".join(s["key"] for s in sent) or "없음"),
+             "- 발송(1H 마감 진입): " + (", ".join(s["key"] for s in (sent_gonow or [])) or "없음"),
              "- 발송(자동 1): " + (", ".join(s["key"] for s in (sent_auto or [])) or "없음"),
              "- 발송(예약주문): " + (", ".join(s["key"] for s in (sent_ord or [])) or "없음")]
     ow = order_watch or {}
@@ -1663,7 +1971,8 @@ def scan(feed, verbose=True):
             out.append(a)
             if verbose:
                 print(f"· {sym:<9} {fmt_px(price, meta['dp']):>12}  숏 {a['nS']}/3 · 롱 {a['nL']}/3 → {a['label']}"
-                      f" ({a['zone']['code']})", flush=True)
+                      f" ({a['zone']['code']})"
+                      + (" · ✅ 1H 마감 진입 가능" if a.get("gonow") else ""), flush=True)
                 if auto.get("ok"):
                     print(f"   · 자동 1 {('롱' if auto['side'] == 'long' else '숏')}"
                           f" 진입 {fmt_px(auto['entry'], meta['dp'])}"
@@ -1732,6 +2041,40 @@ def main(argv=None):
             "count": a["best"],
             "price": a["price"],
             "label": a["label"],
+        }
+
+    # ---- 1H 봉 마감 진입 가능(✅ 지금 진입 가능) — ‘타점 도달’·‘자동 1’과 별도 키로 쿨다운
+    #   타점 도달 알림이 먼저 가고 정각 1H 봉 마감에 확인봉이 생기는 경우에도 한 번 더 알립니다.
+    sent_go, skipped_go = [], []
+    for a in results:
+        if a.get("error"):
+            continue
+        tm = a.get("timing") or {}
+        if not tm.get("gonow"):
+            continue
+        key = f"gonow:{a['sym']}:{tm.get('branch')}"
+        left = in_cooldown(st, key, now_ts, args.cooldown)
+        if left > 0:
+            skipped_go.append((key, round(left, 1)))
+            print(f"· 1H 마감 진입 쿨다운 {key} — {left:.0f}분 남음, 발송 생략", flush=True)
+            continue
+        body = gonow_body(a, meta[a["sym"]], tm, a.get("ticker"))
+        title = gonow_title(a, meta[a["sym"]], tm)
+        try:
+            r = send_ntfy(title, body, dry_run=args.dry_run, tags="white_check_mark,bell")
+        except Exception as e:  # noqa: BLE001
+            print(f"!! 1H 마감 진입 알림 발송 실패 {key}: {e}", flush=True)
+            continue
+        sent_go.append({"key": key, "title": title, "res": r})
+        print(f"🔔 1H 마감 진입 알림 발송 {key} — {title}", flush=True)
+        st.setdefault("alerts", {})[key] = {
+            "ts": now_ts,
+            "iso": now_kst().isoformat(timespec="seconds"),
+            "kind": "gonow",
+            "branch": tm.get("branch"),
+            "confirmBar": (tm.get("last") or {}).get("kst"),
+            "price": a["price"],
+            "label": tm.get("label"),
         }
 
     # ---- 자동 1 (4H 모노웨이브 추세 재개) — 수작업 3중 점검과 별도 키로 쿨다운
@@ -1807,6 +2150,7 @@ def main(argv=None):
             "cooldownMin": args.cooldown,
             "sent": [s["key"] for s in sent],
             "sentAuto": [s["key"] for s in sent_auto],
+            "sentGonow": [s["key"] for s in sent_go],
             "sentOrders": [s["key"] for s in sent_ord],
             "orders": {
                 "supported": ow.get("supported"),
@@ -1816,7 +2160,7 @@ def main(argv=None):
                 "errors": ow.get("errors") or [],
                 "why": ow.get("why") or ""
             },
-            "skipped": skipped + skipped_auto + skipped_ord,
+            "skipped": skipped + skipped_auto + skipped_go + skipped_ord,
             "symbols": [
                 {k: v for k, v in a.items() if k not in ("ticker",)}
                 for a in results
@@ -1833,18 +2177,19 @@ def main(argv=None):
                      "label": a.get("label"), "error": a.get("error")} for a in results],
         "sent": [s["key"] for s in sent],
         "sentAuto": [s["key"] for s in sent_auto],
+        "sentGonow": [s["key"] for s in sent_go],
         "sentOrders": [s["key"] for s in sent_ord],
         "pendingOrders": len(ow.get("orders") or []),
     }
     if not args.dry_run:
         save_state(args.state, st)
 
-    write_summary(results, sent, source, feed, sent_auto, sent_ord, ow)
+    write_summary(results, sent, source, feed, sent_auto, sent_ord, ow, sent_gonow=sent_go)
 
     ok = [a for a in results if "error" not in a]
-    print(f"· 3/3 알림 {len(sent)}건 · 자동 1 알림 {len(sent_auto)}건 · 예약주문 알림 {len(sent_ord)}건"
+    print(f"· 3/3 알림 {len(sent)}건 · 1H 마감 진입 알림 {len(sent_go)}건 · 자동 1 알림 {len(sent_auto)}건 · 예약주문 알림 {len(sent_ord)}건"
           f"(미체결 {len(ow.get('orders') or [])}건) · 판정 {len(ok)}/{len(results)}종목"
-          f" · 쿨다운 생략 {len(skipped) + len(skipped_auto) + len(skipped_ord)}건", flush=True)
+          f" · 쿨다운 생략 {len(skipped) + len(skipped_go) + len(skipped_auto) + len(skipped_ord)}건", flush=True)
     if not ok:
         print("!! 모든 종목 조회 실패 — 데이터 소스 확인 필요", flush=True)
         return 1
