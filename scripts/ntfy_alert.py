@@ -822,13 +822,14 @@ def entry_gate(side, price, sym, candles=None):
     lo = -ENTRY_BREAK_TOL if (g["brk"] and not long) else -ENTRY_HIT_TOL
     hi = ENTRY_BREAK_TOL if (g["brk"] and long) else ENTRY_HIT_TOL
     g["arrived"] = bool(lo <= g["gapPct"] <= hi)
-    px = fmt_px(g["entry"], 2)
+    dp = (SYM_BY_ID.get(sym) or {}).get("dp", 2)   # 종목별 소수 자릿수 (DOGE 5 · BTC 1)
+    px = fmt_px(g["entry"], dp)
     if voided:
         g.update({"stage": "void", "label": "무효",
-                  "text": ("롱 손절선 " if long else "숏 손절선 ") + fmt_px(g["stop"], 2) + (" 이탈" if long else " 넘음") + " — 가설 무효"})
+                  "text": ("롱 손절선 " if long else "숏 손절선 ") + fmt_px(g["stop"], dp) + (" 이탈" if long else " 넘음") + " — 가설 무효"})
     elif expired:
         g.update({"stage": "expired", "label": "만료",
-                  "text": "1차 목표 " + fmt_px(g["t1"], 2) + " 이미 통과 — 지금은 진입 자리 아님"})
+                  "text": "1차 목표 " + fmt_px(g["t1"], dp) + " 이미 통과 — 지금은 진입 자리 아님"})
     elif g["arrived"]:
         if g["brk"] and not g["brkConfirmed"]:
             g.update({"stage": "confirm", "label": "종가 확인 대기",

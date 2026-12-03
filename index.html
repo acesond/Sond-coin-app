@@ -3816,15 +3816,18 @@ function entryGate(side, price, sym, cs1h){
   g.rrBest = vals.length ? Math.max.apply(null, vals) : NaN;
   g.rrOk = isNum(g.rrBest) && g.rrBest >= ENTRY_RR_MIN;
 
-  const px = fmtPx(g.entry);
+  /* 종목마다 소수 자릿수가 달라 fmtPx(현재 종목 기준) 대신 그 종목 dp로 찍습니다 —
+     다른 종목 칩·카드에도 같은 gate 값을 쓰기 때문입니다. */
+  const fx = n => fmtN(n, symOf(s).dp);
+  const px = fx(g.entry);
   const dist = g.absGap.toFixed(2) + '%';
   const above = g.gapPct > 0;
   if (voided){
     g.stage = 'void'; g.label = '무효';
-    g.text = (long ? '롱 손절선 ' : '숏 손절선 ') + fmtPx(g.stop) + (long ? ' 이탈 — 가설 무효' : ' 넘음 — 가설 무효');
+    g.text = (long ? '롱 손절선 ' : '숏 손절선 ') + fx(g.stop) + (long ? ' 이탈 — 가설 무효' : ' 넘음 — 가설 무효');
   } else if (expired){
     g.stage = 'expired'; g.label = '만료';
-    g.text = '1차 목표 ' + fmtPx(g.t1) + ' 이미 통과 — 지금은 진입 자리 아님';
+    g.text = '1차 목표 ' + fx(g.t1) + ' 이미 통과 — 지금은 진입 자리 아님';
   } else if (g.arrived){
     if (g.brk && !g.brkConfirmed){
       g.stage = 'confirm'; g.label = '종가 확인 대기';
@@ -3851,9 +3854,9 @@ function entryGate(side, price, sym, cs1h){
   const rrTxt = '손익비 현재가 기준 1차 ' + (isNum(g.rr1) && g.rr1 > 0 ? g.rr1.toFixed(2) : '—') + ':1 · 2차 '
     + (isNum(g.rr2) && g.rr2 > 0 ? g.rr2.toFixed(2) : '—') + ':1' + (g.rrOk ? '' : ' (3:1 미달)');
   const cfg = g.slot === 'br' ? '이탈·돌파' : '리테스트';
-  g.detail = sideKr + ' ' + cfg + ' 가설 진입가 ' + px + ' · 현재가 ' + fmtPx(price) + ' (' + dist + (above ? ' 위' : ' 아래') + ') — '
+  g.detail = sideKr + ' ' + cfg + ' 가설 진입가 ' + px + ' · 현재가 ' + fx(price) + ' (' + dist + (above ? ' 위' : ' 아래') + ') — '
     + g.text + '. ' + rrTxt + '.'
-    + (g.stage === 'hit' ? (isNum(g.stop) ? ' 손절 ' + fmtPx(g.stop) + ' 이전 · 목표 ' + fmtPx(g.t1) + ' 이전이라 계획이 살아 있습니다.' : '') : '');
+    + (g.stage === 'hit' ? (isNum(g.stop) ? ' 손절 ' + fx(g.stop) + ' 이전 · 목표 ' + fx(g.t1) + ' 이전이라 계획이 살아 있습니다.' : '') : '');
   return g;
 }
 
@@ -3941,9 +3944,10 @@ function buildAnalysis(c){
       trendRef = '1D ' + (d1 === 'down' ? '하락' : '상승') + ' 배열 — 역추세 ' + (side === 'long' ? '롱' : '숏') + ', 비중만 조절';
   }
   const sideKrT = side === 'short' ? '숏' : '롱';
+  const gatePx = isNum(gate.entry) ? fmtN(gate.entry, symOf(sym).dp) : '—';
   if (zoneHit) {
     vLabel = '타점 도달'; vCls = side === 'short' ? 'bad' : 'long';
-    vTitle = sideKrT + ' 타점 도달 — 근거 3/3 · 진입가 ' + fmtPx(gate.entry) + ' 도달 (' + (isNum(gapAbs) ? gapAbs.toFixed(2) : '0.00') + '% 차)'
+    vTitle = sideKrT + ' 타점 도달 — 근거 3/3 · 진입가 ' + gatePx + ' 도달 (' + (isNum(gapAbs) ? gapAbs.toFixed(2) : '0.00') + '% 차)'
       + (gate.confirmOk ? '' : ' · 1H 마감 확인 전');
   } else if (best >= 3) {
     /* 근거 3/3이어도 ‘완전히 들어갈 자리’가 아니면 타점 도달로 승격하지 않습니다 (이슈 #108) */
@@ -3957,19 +3961,19 @@ function buildAnalysis(c){
       vTitle = sideKrT + ' 만료 — ' + gate.text;
     } else if (gate.stage === 'confirm'){
       vLabel = sideKrT + ' 종가 대기';
-      vTitle = sideKrT + ' 종가 확인 대기 — 진입선 ' + fmtPx(gate.entry) + '에 닿았고, 1H 확정 종가가 선 밖에서 마감해야 타점 도달입니다';
+      vTitle = sideKrT + ' 종가 확인 대기 — 진입선 ' + gatePx + '에 닿았고, 1H 확정 종가가 선 밖에서 마감해야 타점 도달입니다';
     } else if (gate.stage === 'near'){
       vLabel = sideKrT + ' 근접';
-      vTitle = sideKrT + ' 근접 — 근거 3/3 · 진입가 ' + fmtPx(gate.entry) + '까지 ' + gTxt + ' (아직 타점 아님)';
+      vTitle = sideKrT + ' 근접 — 근거 3/3 · 진입가 ' + gatePx + '까지 ' + gTxt + ' (아직 타점 아님)';
     } else if (gate.stage === 'approach'){
       vLabel = sideKrT + ' 접근중';
-      vTitle = sideKrT + ' 접근중 — 근거 3/3 · 진입가 ' + fmtPx(gate.entry) + '까지 ' + gTxt + ' (아직 타점 아님)';
+      vTitle = sideKrT + ' 접근중 — 근거 3/3 · 진입가 ' + gatePx + '까지 ' + gTxt + ' (아직 타점 아님)';
     } else if (gate.stage === 'stretch'){
       vLabel = sideKrT + ' 대기';
       vTitle = sideKrT + ' 대기 — 근거 3/3이지만 가격이 진입가를 지나 손절선 쪽입니다 (' + gTxt + ')';
     } else {
       vLabel = sideKrT + ' 대기';
-      vTitle = sideKrT + ' 대기 — 근거 3/3 · 진입가 ' + fmtPx(gate.entry) + '까지 ' + gTxt + ' (아직 타점 아님)';
+      vTitle = sideKrT + ' 대기 — 근거 3/3 · 진입가 ' + gatePx + '까지 ' + gTxt + ' (아직 타점 아님)';
     }
   } else if (best === 2) {
     vLabel = side === 'short' ? '숏 대기' : '롱 대기';
@@ -5701,12 +5705,12 @@ function renderEvGate(a){
   const rrOne = isNum(g.rr1) && g.rr1 > 0 ? g.rr1.toFixed(2) + ':1' : '—';
   const rrTwo = isNum(g.rr2) && g.rr2 > 0 ? g.rr2.toFixed(2) + ':1' : '—';
   const planOk = g.stage !== 'void' && g.stage !== 'expired';
+  const distTxt = isNum(g.absGap) ? g.absGap.toFixed(2) + '%' : '—';
+  const sideWord = isNum(g.gapPct) && g.gapPct > 0 ? ' 위 ' : ' 아래 ';
   const rows = [
-    { ok:g.arrived, name:'진입가 도달', text: isNum(g.entry)
-        ? '진입가 ' + fmtPx(g.entry) + ' · 현재가 ' + fmtPx(a.price) + ' — ' + g.text.replace(/^진입가 [^ ]+ /, '')
-        : g.text },
-    { ok:planOk, name:'계획 유효', text: g.stage === 'void' ? g.text
-        : g.stage === 'expired' ? g.text
+    { ok:g.arrived, name:'진입가 도달', text: '진입가 ' + fmtPx(g.entry) + ' · 현재가 ' + fmtPx(a.price) + ' — '
+        + (g.arrived ? '도달 (' + distTxt + ' 차)' : distTxt + sideWord + '(도달 기준 ±0.35% 전)') },
+    { ok:planOk, name:'계획 유효', text: (g.stage === 'void' || g.stage === 'expired') ? g.text
         : '손절 ' + fmtPx(g.stop) + ' 이전 · 1차 목표 ' + fmtPx(g.t1) + ' 이전 — 가설이 살아 있음' },
     { ok:g.rrOk, name:'손익비', text: '현재가 기준 1차 ' + rrOne + ' · 2차 ' + rrTwo + ' → 최고 ' + rrTxt +
         (g.rrOk ? ' — 3:1 이상' : ' — 3:1 미달, 진입 보류') },

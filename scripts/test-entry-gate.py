@@ -49,6 +49,8 @@ globalThis.window = globalThis;
 if (!globalThis.console) globalThis.console = { warn(){}, log(){} };
 function isNum(v){ return typeof v === 'number' && isFinite(v); }
 function fmtPx(v){ return isNum(v) ? String(Math.round(v * 100) / 100) : '—'; }
+function fmtN(v, d){ return isNum(v) ? v.toFixed(d === undefined ? 2 : d) : '—'; }
+function symOf(id){ return { id:id, dp:2 }; }
 function candleShape(c){
   const bear = c.c < c.o, bull = c.c > c.o;
   return { bear:bear, bull:bull, longUpper:bear, longLower:bull, text: bear ? '음봉·윗꼬리' : bull ? '양봉·아래꼬리' : '도지' };
