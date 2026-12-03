@@ -260,7 +260,22 @@ C4_LONG_M1 = zigzag4h(71.0, [(20, 66.0), (20, 74.5), (15, 68.5), (18, 74.0), (6,
 #   — 수동 가설 주문으로 읽히지 않게 자동 1 로 남습니다.
 _SOL_SHORT_A1 = _hyp_kind("SOLUSDT", "short")
 _SOL_HYP_STOP = float(_SOL_SHORT_A1["stop"])
-_SOL_A1_LIMIT = round(float(_SOL_SHORT_A1["entry"]) * 0.972, 2)
+
+
+def _auto1_limit(entry):
+    """가설 숏 진입가에서 2.8% 아래 지정가 — 단, 어느 숏 가설(h1·br)의 진입가 2.5% 밴드에도
+    걸리지 않아야 '자동 1'로 읽힙니다. 걸리면 그 가설 아래로 다시 잡습니다(2026-12-03 추가)."""
+    lim = round(entry * 0.972, 2)
+    for _ in range(5):
+        near = [h for h in (_HYP["SOLUSDT"][s] for s in ("h1", "h2", "br"))
+                if h["kind"] == "short" and abs(lim - h["entry"]) / h["entry"] * 100 <= 2.5]
+        if not near:
+            break
+        lim = round(min(h["entry"] for h in near) * 0.972, 2)
+    return lim
+
+
+_SOL_A1_LIMIT = _auto1_limit(float(_SOL_SHORT_A1["entry"]))
 _SOL_A1_STOP = round(_SOL_HYP_STOP * 1.021, 2)
 _SOL_BELOW = round(_SOL_A1_LIMIT * 0.996, 2)     # 지정가 아래 (자동 1 은 가설 손절선을 무시)
 
