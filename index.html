@@ -1363,17 +1363,35 @@ table.tbl td:last-child{color:var(--dim)}
 .evt-tip b{color:#a9c2ea; font-weight:800; margin-right:3px}
 .evt-empty{font-size:11.5px; color:var(--dim2); text-align:center; padding:16px 8px; border:1px dashed var(--line2); border-radius:12px}
 
-/* ---------- #107 일정 대응 지침 — 잠금 해제 후 메인 화면 최상단 ---------- */
+/* ---------- #107·#110 일정 대응 지침 — 잠금 해제 후 메인 화면 최상단 ---------- */
 .macro-sec{margin:10px 0 0}
-.mcg-card{padding:11px 12px 10px; border-color:#3a4d6d; background:linear-gradient(180deg,#162135,#101825 62%)}
-.mcg-head{display:flex; align-items:flex-start; gap:8px}
-.mcg-badge{flex:none; margin-top:1px; font-size:9.5px; font-weight:900; letter-spacing:-.2px; padding:3px 8px; border-radius:8px; white-space:nowrap; color:#b3c2d6; background:rgba(147,162,182,.14); border:1px solid rgba(147,162,182,.26)}
+.mcg-card{padding:10px 12px; border-color:#3a4d6d; background:linear-gradient(180deg,#162135,#101825 62%)}
+/* 헤더 한 줄 = 접기/펴기 버튼 (#110) — 접힌 상태에서는 이 한 줄만 보입니다 */
+.mcg-head{display:flex; align-items:center; gap:8px; width:100%; margin:0; padding:0; border:0; border-radius:0; background:none; font-family:inherit; color:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent}
+.mcg-head:focus-visible{outline:2px solid #5b8cff; outline-offset:3px; border-radius:8px}
+.mcg-head .evt-car{flex:none; font-style:normal; font-size:10px; color:#8ea6c6; transition:transform .18s ease}
+.mcg-card:not(.collapsed) .mcg-head .evt-car{transform:rotate(180deg)}
+/* 불 — 확인할 일정 내용이 있을 때만 켜집니다 (#110). 없으면 꺼진 회색 점 */
+.mcg-lamp{flex:none; width:9px; height:9px; border-radius:50%; background:#2b3a52; box-shadow:inset 0 0 0 1px rgba(120,140,170,.35)}
+.mcg-lamp.pre{background:#5b8cff; box-shadow:0 0 0 3px rgba(91,140,255,.15), 0 0 9px 2px rgba(91,140,255,.72)}
+.mcg-lamp.done{background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.15), 0 0 9px 2px rgba(34,197,94,.6)}
+.mcg-lamp.warn{background:#ffb020; animation:mcgLamp 1.7s ease-in-out infinite}
+@keyframes mcgLamp{0%,100%{box-shadow:0 0 0 3px rgba(245,158,11,.14), 0 0 7px 1px rgba(245,158,11,.55)} 50%{box-shadow:0 0 0 5px rgba(245,158,11,.24), 0 0 15px 4px rgba(245,158,11,.92)}}
+@media (prefers-reduced-motion:reduce){ .mcg-lamp.warn{animation:none; box-shadow:0 0 0 3px rgba(245,158,11,.2), 0 0 9px 2px rgba(245,158,11,.75)} }
+.mcg-badge{flex:none; margin-top:0; font-size:9.5px; font-weight:900; letter-spacing:-.2px; padding:3px 8px; border-radius:8px; white-space:nowrap; color:#b3c2d6; background:rgba(147,162,182,.14); border:1px solid rgba(147,162,182,.26)}
 .mcg-badge.warn{color:#ffd79a; background:rgba(245,158,11,.15); border-color:rgba(245,158,11,.34)}
 .mcg-badge.up{color:#86e9ac; background:rgba(34,197,94,.14); border-color:rgba(34,197,94,.30)}
 .mcg-badge.down{color:#ffb3c0; background:rgba(244,63,94,.14); border-color:rgba(244,63,94,.30)}
-.mcg-main{flex:1 1 0; min-width:0}
-.mcg-ttl{font-size:13px; font-weight:800; line-height:1.35; letter-spacing:-.25px; color:#e3ecf9}
-.mcg-when{font-size:10.5px; color:var(--dim2); margin-top:2px; font-variant-numeric:tabular-nums}
+.mcg-badge-short{display:none}
+/* 접힌 한 줄 — 제목은 넘치면 말줄임, 상태는 짧은 문구로 */
+.mcg-card.collapsed .mcg-badge-full{display:none}
+.mcg-card.collapsed .mcg-badge-short{display:inline}
+.mcg-card.collapsed .mcg-when{display:none}
+.mcg-card.collapsed .mcg-ttl{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mcg-main{flex:1 1 0; min-width:0; display:block}
+.mcg-ttl{display:block; font-size:13px; font-weight:800; line-height:1.35; letter-spacing:-.25px; color:#e3ecf9}
+.mcg-when{display:block; font-size:10.5px; color:var(--dim2); margin-top:2px; font-variant-numeric:tabular-nums}
+.mcg-body{margin-top:9px; padding-top:9px; border-top:1px solid rgba(30,42,60,.9)}
 .mcg-stim{display:flex; gap:6px; align-items:flex-start; margin-top:8px; padding:6px 8px; border-radius:9px; background:linear-gradient(160deg,rgba(91,140,255,.13),rgba(91,140,255,.04)); border:1px solid rgba(91,140,255,.20)}
 .mcg-stim-k{flex:none; font-size:9.5px; font-weight:800; color:#cfe0ff; background:rgba(91,140,255,.18); border:1px solid rgba(91,140,255,.30); border-radius:5px; padding:1px 5px; margin-top:1px; white-space:nowrap}
 .mcg-stim-t{font-size:11px; line-height:1.45; color:#d7e4f7; font-weight:600; letter-spacing:-.1px}
@@ -1385,9 +1403,7 @@ table.tbl td:last-child{color:var(--dim)}
 .mcg-step-k{flex:none; font-size:9.5px; font-weight:800; letter-spacing:-.2px; padding:1px 6px; border-radius:5px; margin-top:1px; white-space:nowrap; color:#b3c2d6; background:rgba(147,162,182,.12); border:1px solid rgba(147,162,182,.22)}
 .mcg-step.on .mcg-step-k{color:#d5e4ff; background:rgba(91,140,255,.22); border-color:rgba(91,140,255,.38)}
 .mcg-step-t{flex:1 1 0; min-width:0; font-size:11.5px; line-height:1.5; color:#c3d2e6; letter-spacing:-.1px}
-.mcg-more{display:flex; align-items:center; justify-content:center; gap:5px; width:100%; margin-top:8px; padding:7px 10px; border:1px solid var(--line); border-radius:10px; background:rgba(91,140,255,.06); color:#a9c2ea; font-family:inherit; font-size:11px; font-weight:700; cursor:pointer}
-.mcg-more:hover{background:rgba(91,140,255,.13); border-color:#33507e; color:#d5e4ff}
-.mcg-all{margin-top:10px; padding-top:9px; border-top:1px dashed rgba(30,42,60,.95)}
+.mcg-all{margin-top:2px}
 .mcg-h{font-size:10.5px; font-weight:800; color:#9dc0ff; letter-spacing:-.2px; margin:10px 0 5px}
 .mcg-h:first-child{margin-top:0}
 .mcg-block{padding:8px 9px; border-radius:10px; background:rgba(10,17,28,.72); border:1px solid rgba(30,42,60,.9); margin-bottom:6px}
@@ -1620,21 +1636,25 @@ html.locked .lock{display:flex}
 
   <div class="page" id="page-live">
 
-  <!-- ===== #107 코인·거시 주요 일정 대응 지침 — 잠금 해제 후 메인 화면 최상단 ===== -->
+  <!-- ===== #107·#110 코인·거시 주요 일정 대응 지침 — 잠금 해제 후 메인 화면 최상단 =====
+       #110: 항상 기본 접힘(한 줄 헤더) → 헤더를 누르면 펼침/접힘 · 확인할 일정이 있으면 불 점등 -->
   <section id="macroSec" class="macro-sec" aria-labelledby="mcgTitleH2">
     <div class="sec-title"><h2 id="mcgTitleH2"><i></i>⚡ 일정 대응 지침</h2><span class="hint" id="mcgHint">KST · 확인 중</span></div>
-    <div class="card mcg-card" id="mcgCard">
-      <div class="mcg-head">
-        <span class="mcg-badge">일정 확인 중</span>
-        <div class="mcg-main">
-          <div class="mcg-ttl">코인·거시 주요 일정을 불러오는 중입니다.</div>
-          <div class="mcg-when">발표 전·직후 대응 지침을 함께 보여 줍니다.</div>
-        </div>
+    <div class="card mcg-card collapsed" id="mcgCard">
+      <button class="mcg-head" id="mcgToggle" type="button" aria-expanded="false" aria-controls="mcgBody" aria-label="일정 대응 지침 펼치기">
+        <span class="mcg-lamp" id="mcgLamp" aria-hidden="true"></span>
+        <span class="mcg-badge"><span class="mcg-badge-full">일정 확인 중</span><span class="mcg-badge-short">확인 중</span></span>
+        <span class="mcg-main">
+          <span class="mcg-ttl">코인·거시 주요 일정을 불러오는 중입니다.</span>
+          <span class="mcg-when">발표 전·직후 대응 지침을 함께 보여 줍니다.</span>
+        </span>
+        <i class="evt-car" aria-hidden="true">▾</i>
+      </button>
+      <div class="mcg-body" id="mcgBody" hidden>
+        <div class="mcg-now">지금 할 일 · <b>일정을 불러오는 중</b></div>
+        <div class="mcg-steps"></div>
+        <div class="mcg-all" id="mcgAll"></div>
       </div>
-      <div class="mcg-now">지금 할 일 · <b>일정을 불러오는 중</b></div>
-      <div class="mcg-steps"></div>
-      <button class="mcg-more" id="mcgMore" type="button" aria-expanded="false" aria-controls="mcgAll"><span id="mcgMoreT">전체 지침 · 일정 상태 보기</span><i class="evt-car">▾</i></button>
-      <div class="mcg-all" id="mcgAll" hidden></div>
     </div>
   </section>
 
@@ -6745,12 +6765,16 @@ async function loadEvents(){
   }catch(e){ /* 파일 직접 열기·오프라인에서는 내장 사본을 씁니다 */ }
 }
 
-/* ------------------------- #107 일정 대응 지침 (메인 최상단) -------------------------
+/* ------------------------- #107·#110 일정 대응 지침 (메인 최상단) -------------------------
    성훈님 요청(2026-12-03, 이슈 #107): "코인에 코인·거시 주요 일정 나오거나 발표되면
    어떻게 진행해야하는지도 제일 상단에 넣어줘"
-   — 잠금 해제 후 첫 화면(page-live) 맨 위에서
-     ① 다음 일정 · 발표 직전/직후/완료 상태 ② 발표 전·직전·직후·완료 단계별 행동 지침
-     ③ 결과(예상 상회·부합·하회)별 대응 기준을 한눈에 보여 줍니다.
+   성훈님 요청(2026-12-03, 이슈 #110): "제일 상단에 일정대응지침은 항상 접혀있고 누르면
+   펴지게 해줘 / 내용있으면 불만켜줘"
+   — 잠금 해제 후 첫 화면(page-live) 맨 위 카드는 **항상 한 줄로 접힌 채** 시작하고,
+     헤더를 누를 때만 펼쳐집니다(새로고침해도 접힘 — 펼침 상태를 저장하지 않습니다).
+     확인할 일정(예정·직전·직후·최근 발표)이 있으면 접힌 헤더의 불이 켜지고, 없으면 꺼집니다.
+   — 펼치면 ① 지금 단계 ② 지금 할 일 ③ 단계별(발표 전·직전·직후·완료) 지침
+     ④ 결과(상회·부합·하회)별 대응 표 ⑤ 다가오는 일정 목록을 보여 줍니다.
    표시 전용입니다 — 주문·매매기록·저장값을 읽지도 쓰지도 않습니다. */
 const MCG_SOON_MIN = 60;      /* 발표 60분 전부터 «발표 직전» */
 const MCG_POST_MIN = 60;      /* 발표 뒤 60분까지 «발표 직후» */
@@ -6839,7 +6863,14 @@ const MCG_TILES = [
   { key:'post', phase:['post','done'], label:'발표 직후', short:'첫 15분봉 전 추격 금지 · 방향 확인 뒤 분할' },
   { key:'result', phase:[], label:'결과별', short:'' }
 ];
-let mcgAllOpen = false;
+/* #110 — 펼침 상태. 화면을 새로고침하면 항상 접힌 채로 시작합니다.
+   (펼침 상태를 저장하지 않으므로 기기를 바꾸거나 새로 열어도 접힌 상태입니다.) */
+let mcgOpen = false;
+/* 헤더 버튼의 스크린리더 설명에 넣을 지금 상태 (renderMacroGuide 가 채웁니다) */
+let mcgHeadName = '';
+function mcgAriaLabel(){
+  return '일정 대응 지침' + (mcgHeadName ? ' — ' + mcgHeadName : '') + ' · ' + (mcgOpen ? '접기' : '펼치기');
+}
 
 function mcgMs(e){
   const t = e ? Date.parse(e.datetime_kst || (e.date + 'T00:00:00+09:00')) : NaN;
@@ -6924,6 +6955,35 @@ function mcgStateLabel(st, ev, nowMs){
   return '발표 예정 · ' + mcgDday(ev, nowMs);
 }
 function mcgTone(t){ return (t === 'up' || t === 'down' || t === 'warn') ? t : 'neutral'; }
+/* 접힌 헤더의 불 (#110) — 확인할 일정 내용이 있을 때만 켜집니다.
+   warn(발표 직전·직후) → 주황 불이 천천히 깜박임 / done(발표 완료) → 초록 / pre(예정) → 파랑 / 일정 없음 → 꺼진 회색 점 */
+function mcgLampOf(ph){
+  if (!ph || ph.key === 'none' || !ph.ev) return { cls:'', on:false };
+  if (ph.key === 'imminent' || ph.key === 'post') return { cls:'warn', on:true };
+  if (ph.key === 'done') return { cls:'done', on:true };
+  return { cls:'pre', on:true };
+}
+/* 접힌 한 줄에 들어가도록 줄인 상태 문구 — 펼치면 헤더에 긴 문구가 나옵니다 */
+function mcgStateShort(st, ev, nowMs){
+  if (!st) return '일정 없음';
+  if (st.key === 'imminent') return '직전 ' + mcgMinTxt(st.mins);
+  if (st.key === 'post') return '직후 ' + mcgMinTxt(st.mins);
+  if (st.key === 'done') return '완료 ' + mcgMinTxt(st.mins);
+  if (st.key === 'past') return '지난 발표';
+  if (st.key === 'unknown') return '예정 · 시각 미정';
+  return '예정 · ' + mcgDday(ev, nowMs);
+}
+/* 펼침/접힘 한 곳 — 헤더 클릭과 다시 그리기가 같은 규칙을 씁니다 */
+function mcgSetOpen(open){
+  mcgOpen = !!open;
+  const card = $('#mcgCard'), body = $('#mcgBody'), tg = $('#mcgToggle');
+  if (card && card.classList) card.classList.toggle('collapsed', !mcgOpen);
+  if (body) body.hidden = !mcgOpen;
+  if (tg){
+    tg.setAttribute('aria-expanded', mcgOpen ? 'true' : 'false');
+    tg.setAttribute('aria-label', mcgAriaLabel());
+  }
+}
 function mcgCat(ev){ const c = ev && ev.category; return (c && MCG_RESULT[c]) ? c : 'macro'; }
 function mcgRows(cat){ return MCG_RESULT[mcgCat({ category: cat })] || MCG_RESULT.macro; }
 function mcgRowShort(cat){ return MCG_RESULT_SHORT[mcgCat({ category: cat })] || MCG_RESULT_SHORT.macro; }
@@ -6940,17 +7000,30 @@ function renderMacroGuide(nowArg){
   const cat = mcgCat(ev);
   const hint = $('#mcgHint');
   if (hint) hint.textContent = 'KST · ' + (ph.key === 'none' ? '예정 일정 없음' : (MCG_LEVEL_LABEL[ph.key] || '일정') + ' 구간');
-  let head;
+  /* 접힌 한 줄 헤더 — 불 + 상태 배지 + 제목 (+ 펼쳤을 때만 시각 줄) + 화살표 */
+  const lamp = mcgLampOf(ph);
+  let badgeCls = 'mcg-badge', badgeFull = '일정 없음', badgeShort = '일정 없음', ttl = '', when = '';
   if (ev){
     const st = mcgStateOf(ev, nowMs);
-    head = '<span class="mcg-badge ' + mcgTone(st.tone) + '">' + mcgStateLabel(st, ev, nowMs) + '</span>' +
-      '<div class="mcg-main"><div class="mcg-ttl">' + ev.title + '</div>' +
-      '<div class="mcg-when">' + mcgWhen(ev) + ' KST · 중요도 ' + (ev.importance_kr || (ev.importance === 'high' ? '상' : '중')) +
-      ((ev.symbols && ev.symbols.length) ? ' · ' + ev.symbols.join('·') : '') + '</div></div>';
+    badgeCls += ' ' + mcgTone(st.tone);
+    badgeFull = mcgStateLabel(st, ev, nowMs);
+    badgeShort = mcgStateShort(st, ev, nowMs);
+    ttl = ev.title;
+    when = mcgWhen(ev) + ' KST · 중요도 ' + (ev.importance_kr || (ev.importance === 'high' ? '상' : '중')) +
+      ((ev.symbols && ev.symbols.length) ? ' · ' + ev.symbols.join('·') : '');
   } else {
-    head = '<span class="mcg-badge">일정 없음</span><div class="mcg-main"><div class="mcg-ttl">등록된 예정 일정이 없습니다.</div>' +
-      '<div class="mcg-when">새 일정이 등록되면 여기 맨 위에 바로 나옵니다.</div></div>';
+    ttl = '등록된 예정 일정이 없습니다.';
+    when = '새 일정이 등록되면 여기 맨 위에 바로 나옵니다.';
   }
+  mcgHeadName = badgeShort + ' ' + ttl;
+  const headHtml =
+    '<button class="mcg-head" id="mcgToggle" type="button" aria-expanded="' + (mcgOpen ? 'true' : 'false') + '" aria-controls="mcgBody" aria-label="' +
+      mcgAriaLabel() + '">' +
+      '<span class="mcg-lamp' + (lamp.cls ? ' ' + lamp.cls : '') + '" id="mcgLamp" aria-hidden="true"></span>' +
+      '<span class="' + badgeCls + '"><span class="mcg-badge-full">' + badgeFull + '</span><span class="mcg-badge-short">' + badgeShort + '</span></span>' +
+      '<span class="mcg-main"><span class="mcg-ttl">' + ttl + '</span><span class="mcg-when">' + when + '</span></span>' +
+      '<i class="evt-car" aria-hidden="true">▾</i>' +
+    '</button>';
   const tiles = MCG_TILES.map(t => {
     const on = t.phase.indexOf(ph.key) >= 0;
     const short = (t.key === 'result') ? mcgRowShort(cat) : t.short;
@@ -6975,27 +7048,25 @@ function renderMacroGuide(nowArg){
     '<div class="mcg-h">📅 일정 상태 — 최근 발표 1건 + 다가오는 ' + MCG_LIST_N + '건</div>' +
     (evRows || '<div class="evt-empty">표시할 일정이 없습니다.</div>') +
     '<div class="mcg-note">지침은 실전 대응 기준을 정리한 참고용입니다. 발표 시각·수치는 기관 원문(BLS·BEA·연준)에서 확인하세요. 일정 데이터 기준일 ' + EVT_UPDATED + '.</div>';
-  host.innerHTML =
-    '<div class="mcg-head">' + head + '</div>' +
-    ((ev && ev.stimulus_summary) ? '<div class="mcg-stim"><span class="mcg-stim-k">⚡ 시장 자극</span><span class="mcg-stim-t">' + ev.stimulus_summary + '</span></div>' : '') +
+  /* 접힘 = 헤더 한 줄만 / 펼침 = 지금 할 일 + 시장 자극 + 3타일 + 단계 지침 + 결과 표 + 일정 목록 (#110) */
+  const bodyHtml =
     '<div class="mcg-now">지금 할 일 · <b>' + (MCG_NOW[ph.key] || MCG_NOW.none) + '</b></div>' +
+    ((ev && ev.stimulus_summary) ? '<div class="mcg-stim"><span class="mcg-stim-k">⚡ 시장 자극</span><span class="mcg-stim-t">' + ev.stimulus_summary + '</span></div>' : '') +
     '<div class="mcg-steps">' + tiles + '</div>' +
-    '<button class="mcg-more" id="mcgMore" type="button" aria-expanded="' + (mcgAllOpen ? 'true' : 'false') + '" aria-controls="mcgAll"><span id="mcgMoreT">' +
-      (mcgAllOpen ? '지침 접기' : '전체 지침 · 일정 상태 보기') + '</span><i class="evt-car">▾</i></button>' +
-    '<div class="mcg-all" id="mcgAll"' + (mcgAllOpen ? '' : ' hidden') + '>' + allHtml + '</div>';
+    '<div class="mcg-all" id="mcgAll">' + allHtml + '</div>';
+  host.innerHTML = headHtml +
+    '<div class="mcg-body" id="mcgBody"' + (mcgOpen ? '' : ' hidden') + '>' + bodyHtml + '</div>';
+  if (host.classList) host.classList.toggle('collapsed', !mcgOpen);
 }
+/* 헤더 한 줄을 누를 때마다 펼침/접힘 — innerHTML 을 다시 그려도 리스너는 카드에 그대로 남습니다 */
 function bindMacroGuide(){
   const host = $('#mcgCard');
   if (!host || host.dataset.mcgBound) return;
   host.dataset.mcgBound = '1';
   host.addEventListener('click', ev => {
-    const b = ev.target && ev.target.closest ? ev.target.closest('#mcgMore') : null;
+    const b = ev.target && ev.target.closest ? ev.target.closest('#mcgToggle') : null;
     if (!b || !host.contains(b)) return;
-    mcgAllOpen = !mcgAllOpen;
-    const all = $('#mcgAll'), t = $('#mcgMoreT');
-    if (all) all.hidden = !mcgAllOpen;
-    if (t) t.textContent = mcgAllOpen ? '지침 접기' : '전체 지침 · 일정 상태 보기';
-    b.setAttribute('aria-expanded', mcgAllOpen ? 'true' : 'false');
+    mcgSetOpen(!mcgOpen);
   });
 }
 /* 1분마다 단계·남은 시간을 다시 계산합니다 (발표 직전·직후로 넘어가는 시점 반영) */
