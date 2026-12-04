@@ -2212,7 +2212,7 @@ const LEVELS = {
     { p:512.2, side:'long', role:'break', tag:'롱 2차 목표', label:'돌파 롱 2차 · 22:00 고점 512.18' },
     { p:510.2, side:'long', role:'break', tag:'롱 1차 목표', label:'돌파 롱 1차 · 23:00 고점 510.16' },
     { p:504.5, side:'long', role:'entry', tag:'돌파 감시선', label:'돌파 감시선 · 숏 손절 504.0 위 0.5 — 1H 종가 넘으면 00:00 고점 504.43 회복, 고점 낮춤 종료' },
-    { p:504, side:'short', role:'stop', tag:'숏 손절', label:'숏 손절 · 00:00 고점 504.43·01:00 고점 501.23 위 2.77(0.34×1H ATR 8.175) · 1H 종가면 고점 낮춤 종료' },
+    { p:504, side:'short', role:'stop', tag:'숏 손절', label:'숏 손절 · 01:00 고점 501.23 위 2.77(0.34×1H ATR 8.175)·00:00 고점 504.43은 그 위 · 1H 종가면 고점 낮춤 종료' },
     { p:502.3, side:'short', role:'entry', tag:'숏존 상단', label:'숏존 상단 · 01:00 고점 501.23 위 502.30 — 이 아래에서 숏 확인봉' },
     { p:499.5, side:'short', role:'entry', tag:'숏 진입', label:'숏 진입 · 23:00 고점 510.16→02:00 저점 490.07의 0.47 되짚음·01:00 고점 501.23 아래 · 1H 윗꼬리 음봉' },
     { p:488.5, side:'long', role:'entry', tag:'눌림 롱 진입', label:'가설 2 490 라운드 스윕 지지 롱 진입 · 1D 200봉 신저가 490.07 아래 488.5 · 1H 아래꼬리 양봉' },
@@ -2334,7 +2334,7 @@ const WATCH_DEF = {
   'ETHUSDT': { stopClose:1575, stopNote:'가설 1 숏 폐기선 — 이 위로 1H 종가면 00:00 고점·1H EMA20 회복', longClose:1580, longNote:'1,580 1H 종가 — 고점 낮춤 종료, 1,597.5 임박', shortZone:1561, pullLo:1528, pullHi:1561, pullLabel:'가설 2 저점 스윕 롱 1,528 지지 · 1,528~1,561', sup:1504, supNote:'이탈 경계 · 1H 종가 1,504 이하' },
   'SOLUSDT': { stopClose:65.36, stopNote:'가설 1 숏 폐기선 — 이 위로 1H 종가면 고점 낮춤 종료', longClose:65.45, longNote:'65.45 1H 종가 — 64.93 위, 수렴 위쪽 이탈', shortZone:64.7, pullLo:63.75, pullHi:64.7, pullLabel:'가설 2 1H 바닥 스윕 롱 63.75 지지 · 63.75~64.70', sup:62.15, supNote:'이탈 경계 · 1H 종가 62.15 이하' },
   'XRPUSDT': { stopClose:0.8065, stopNote:'가설 1 숏 폐기선 — 이 위로 1H 종가면 0.80 라운드 회복', longClose:0.8085, longNote:'0.8085 1H 종가 — 0.80 라운드 회복, 숏 폐기', shortZone:0.7995, pullLo:0.7755, pullHi:0.7995, pullLabel:'가설 2 1D 신저가 스윕 롱 0.7755 지지 · 0.7755~0.7995', sup:0.764, supNote:'이탈 경계 · 1H 종가 0.7640 이하' },
-  'BNBUSDT': { stopClose:504, stopNote:'가설 1 숏 폐기선 — 이 위로 1H 종가면 00:00 고점 504.43 회복', longClose:504.5, longNote:'504.5 1H 종가 — 고점 낮춤 종료, 510.2 임박', shortZone:499.5, pullLo:488.5, pullHi:499.5, pullLabel:'가설 2 490 라운드 스윕 롱 488.5 지지 · 488.5~499.5', sup:481, supNote:'이탈 경계 · 1H 종가 481.0 이하' },
+  'BNBUSDT': { stopClose:504, stopNote:'가설 1 숏 폐기선 — 이 위로 1H 종가면 1H 고점 낮춤 네 봉 종료, 504.5 돌파 감시', longClose:504.5, longNote:'504.5 1H 종가 — 고점 낮춤 종료, 510.2 임박', shortZone:499.5, pullLo:488.5, pullHi:499.5, pullLabel:'가설 2 490 라운드 스윕 롱 488.5 지지 · 488.5~499.5', sup:481, supNote:'이탈 경계 · 1H 종가 481.0 이하' },
   'DOGEUSDT': { stopClose:0.05555, stopNote:'가설 1 숏 폐기선 — 이 위로 1H 종가면 00:00 고점 0.05569 회복', longClose:0.0556, longNote:'0.05560 1H 종가 — 고점 낮춤 종료', shortZone:0.05505, pullLo:0.05405, pullHi:0.05505, pullLabel:'가설 2 12/04 저점 스윕 롱 0.05405 지지 · 0.05405~0.05505', sup:0.0524, supNote:'이탈 경계 · 1H 종가 0.05240 이하' },
 };
 
