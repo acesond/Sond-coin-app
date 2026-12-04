@@ -206,10 +206,10 @@ add("BTC 롱 지지 양봉 마감", an("BTCUSDT", long_go_price("BTCUSDT"), "lon
 add("BTC 롱 확인 무효(저가 이탈)", an("BTCUSDT", BZ["warnL"] * 1.002, "long", 3, "long",
                               HIT(BH2["entry"], 0.054), True),
     [c(BZ["long"] + 10, BZ["mid"] - 20, BZ["long"] - 20, BZ["long"] + 200)], "wait", "long")
-# 8) SOL 롱 — 현재가 기준 손익비 3:1 미달 → 대기(존 상단에서 2차 목표까지 3:1이 안 되는 자리)
-add("SOL 롱 손익비 미달", an("SOLUSDT", _Z("SOLUSDT")["mid"] * 0.999, "long", 3, "long",
-                        HIT(_H("SOLUSDT", "h2")["entry"], 1.36), True),
-    [bull_at_zone("SOLUSDT", _Z("SOLUSDT")["mid"] * 0.999)], "wait", "long")
+# 8) BNB 롱 — 현재가 기준 손익비 3:1 미달 → 대기(존 상단에서 2차 목표까지 3:1이 안 되는 자리)
+add("BNB 롱 손익비 미달", an("BNBUSDT", _Z("BNBUSDT")["mid"] * 0.999, "long", 3, "long",
+                        HIT(_H("BNBUSDT", "h2")["entry"], -0.185), True),
+    [bull_at_zone("BNBUSDT", _Z("BNBUSDT")["mid"] * 0.999)], "wait", "long")
 # 9) BTC 3/3이지만 진입가 근접(미도달) → 대기
 add("BTC 3/3 진입가 근접", an("BTCUSDT", BZ["short"] * 0.99, "short", 3, "mid",
                           gate("near", BH1["entry"], -1.0, "", "근접"), False),
