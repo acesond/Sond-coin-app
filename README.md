@@ -19,7 +19,7 @@
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
 - `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
 - `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
-- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-macro-guide.py` · `test-hyp-units.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지) 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지) 테스트(모두 가짜 서버·가짜 네트워크).
 
 ## ⚡ 일정 대응 지침 — 메인 화면 최상단 (2026-12-03 추가, 이슈 #107)
 
@@ -43,6 +43,17 @@
 - **값이 없는 기록** — 예전에 저장한 매매·직접 입력한 타점은 설명문(`why`)과 3중 점검 문구에 나온 `1D·4H·1H` 언급에서 채우고, 그 경우 배지 옆에 **`설명문 기준`** 이라고 밝힙니다. 아무 근거도 없으면 줄을 만들지 않습니다(`4H 자리 → 1H 확인`이 기본값).
 - **기준 순서** — 이 앱의 판정 순서 그대로입니다. **1D로 방향·큰 구조 → 4H로 자리(지지·저항·피보나치) → 1H 확정 종가·꼬리 모양으로 진입 확인**. 손절·폐기 판정도 같은 봉(1H 종가) 기준입니다.
 - 테스트는 `scripts/test-tf-badges.py` 35항목(가설 18개 값 점검·설명문 폴백·스냅샷 복원·화면 연결·CSS).
+
+## 진입 타이밍 박스 — 「필요 조건」·「직전 마감」 구분 (2026-12-04 추가, 이슈 #111)
+
+「직전 확정봉이랑 필요한 조건이 한 줄에 있어서 직전 봉 모양이 앞으로 필요한 조건인 것처럼 헷갈린다」는 지적으로, 판정 카드 상단 진입 타이밍 박스의 설명을 **두 줄로 나눠 라벨을 달았습니다**.
+
+- **필요 조건** (파란 라벨, `tm.need`) — **앞으로 와야 하는 것**만 적습니다. 예: `1H 아래꼬리 양봉(전환 캔들) 등 근거 1개 더 필요 · 12:00 마감 대기 (38분 남음)`, `1H 윗꼬리 음봉(전환 캔들)이 저항 존 55,250.00~56,200.00에서 밀려 마감해야 합니다 · 13:00 마감 대기 (38분 남음)`. 가격 도달·진입가 도달·손익비 회복·확인 무효처럼 그 분기에서 남은 조건을 그대로 씁니다.
+- **직전 마감** (회색 라벨, `tm.lastLine`) — **이미 확정된 1H 봉**의 모양·고가·종가와 그 충족 여부, 그리고 진행 중 봉입니다. 예: `10:00 봉 음봉·윗꼬리 (고가 0.8727 · 종가 0.8554 / 미충족) · 현재 11:00 봉 0.8548 진행 중`. 라벨 색은 `충족`이면 초록, `미충족`이면 빨강으로 갈립니다(`tm.lastOk`).
+- **같은 기준을 한 곳에** — 확인봉 판정을 `candleConfirm(last, shp, cf, z, side, tol)` 하나로 모아 `entryTiming()`의 `goNow`(지금 진입 가능) 조건과 박스의 충족·미충족 표시, ② 카드의 현황이 모두 같은 함수를 씁니다. 모양 이름도 `candleNeedShape(side)`(`1H 윗꼬리 음봉` / `1H 아래꼬리 양봉`)를 공유합니다.
+- **② 캔들·저항·지지 카드** — ‘필요한 모양 — 라인까지 올라와 1H 윗꼬리 음봉이어야 ② 성립’ 아래에 `직전 마감 10:00 봉 음봉·윗꼬리 — 아직 이 모양이 아님`(또는 `모양 충족(라인 도달이 남음)`)을 한 줄 더 붙여, 박스와 카드가 서로 다른 말을 하지 않게 했습니다.
+- **판정 불변** — 상태(`go/wait/hold`)·분기(`br/short/long`)·`✅ 지금 진입 가능` 문구는 그대로입니다. `detail` 필드도 두 줄을 합친 형태로 남겨 두어 알림·기존 호출부가 깨지지 않습니다.
+- 테스트는 `scripts/test-entry-timing-label.py` 33항목(구조·판정값·문구 분리·② 카드 공용 함수·판정 불변).
 
 ## 종목 칩 «후보 손익비» · 타점 순위 → 손익비 순 정렬 (2026-12-02 추가)
 

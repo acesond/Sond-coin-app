@@ -1130,6 +1130,16 @@ body.sheet-open{overflow:hidden}
 .vtiming .vt-rr{font-weight:700; padding-top:4px; border-top:1px dashed rgba(255,255,255,.14)}
 .vtiming .vt-rr.ok{color:#86efac}
 .vtiming .vt-rr.bad{color:#fca5a5}
+/* 이슈 #111 — ‘필요 조건’과 ‘직전 마감’ 두 줄을 라벨로 구분 */
+.vtiming .vt-line{display:block}
+.vtiming .vt-lbl{display:inline-block; min-width:52px; margin-right:6px; padding:1px 6px; border-radius:5px;
+  font-size:8.5px; font-weight:800; letter-spacing:.03em; text-align:center; vertical-align:1px}
+.vtiming .vt-line.vt-need{color:#dfe9ff}
+.vtiming .vt-need .vt-lbl{background:rgba(91,140,255,.20); border:1px solid rgba(91,140,255,.40); color:#a9c6ff}
+.vtiming .vt-last .vt-lbl{background:rgba(147,162,182,.16); border:1px solid rgba(147,162,182,.32); color:#c2cfe0}
+.vtiming .vt-line.vt-last{color:#c2cfe0}
+.vtiming .vt-line.vt-last.vt-ok .vt-lbl{background:rgba(34,197,94,.18); border-color:rgba(34,197,94,.42); color:#a7f3c4}
+.vtiming .vt-line.vt-last.vt-pend .vt-lbl{background:rgba(244,63,94,.16); border-color:rgba(244,63,94,.38); color:#ffb3c0}
 .v-main{min-width:0}
 .v-main h3{margin:0 0 3px; font-size:16.5px; letter-spacing:-.4px}
 .v-main p{margin:0; font-size:11.5px; color:var(--dim); line-height:1.5}
@@ -1215,6 +1225,7 @@ body.sheet-open{overflow:hidden}
 .evviz-badge.pend{color:#ffd79a; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.28)}
 .evviz-cap{font-size:10px; color:var(--dim); line-height:1.4; margin:0 0 3px; padding-left:22px; font-variant-numeric:tabular-nums}
 .evviz-need{font-size:9.5px; color:#c9a97b; line-height:1.35; margin:0 0 4px; padding-left:22px}
+.evviz-need-sub{display:block; margin-top:2px; color:#8fa0b8; font-weight:600}
 .evviz-card svg{display:block; width:100%; height:auto; margin-top:2px}
 .evviz-wait{font-size:10.5px; color:var(--dim2); padding:12px 6px; text-align:center; border:1px dashed var(--line); border-radius:10px}
 
@@ -4138,12 +4149,40 @@ function candleShape(c){
           (wickOk(upper) ? '·윗꼬리' : wickOk(lower) ? '·아래꼬리' : '')
   };
 }
+/* ------------------------- 이슈 #111 — ‘필요 조건’과 ‘직전 마감’ 문구 (판정 카드·② 카드 공용) -------------------------
+   직전 확정봉의 모양(예: 음봉·윗꼬리)이 ‘앞으로 와야 하는 조건’처럼 읽히지 않도록
+   · 필요 조건 = 앞으로 와야 하는 것(확인 캔들 모양·가격 도달·마감 시각)
+   · 직전 마감 = 이미 확정된 1H 봉의 모양·고가·종가와 그 충족 여부
+   로 나눠 만들고, ② 캔들·저항·지지 카드도 같은 함수를 써서 두 곳 문구가 어긋나지 않게 합니다. */
+function candleNeedShape(side){
+  return side === 'short' ? '1H 윗꼬리 음봉' : '1H 아래꼬리 양봉';
+}
+/* ② 캔들·저항·지지 카드의 ‘필요한 모양’ — 진입 타이밍 박스의 필요 조건과 같은 말을 씁니다 */
+function candleNeedLine(side){
+  return (side === 'short' ? '라인까지 올라와 ' : '라인까지 눌려 ') + candleNeedShape(side) + '이어야 ② 성립';
+}
+/* 1H 확인봉 판정 — entryTiming의 goNow 조건과 같은 기준을 한 곳에 모았습니다 (이슈 #111)
+   short: 저항 존(short~shortTop)에서 밀린 음봉 · 종가가 위쪽 절반인 윗꼬리
+   long : 지지 존(long~mid)에서 받은 양봉 · 종가가 아래쪽 절반인 아래꼬리 */
+function candleConfirm(last, shp, cf, z, side, tol){
+  if (!last || !shp || !z) return null;
+  const inZ = (v, lo, hi) => isNum(v) && isNum(lo) && isNum(hi) && v >= lo - tol && v <= hi + tol;
+  if (side === 'short')
+    return !!((shp.bear && isNum(z.stop) && last.c < z.stop && (inZ(last.c, z.short, z.shortTop) || inZ(last.o, z.short, z.shortTop))) ||
+              (shp.longUpper && cf != null && cf <= 0.5 && isNum(z.stop) && last.c < z.stop && inZ(last.h, z.short, z.shortTop)));
+  if (side === 'long')
+    return !!((shp.bull && isNum(z.warnL) && last.c > z.warnL && (inZ(last.c, z.long, z.mid) || inZ(last.o, z.long, z.mid))) ||
+              (shp.longLower && cf != null && cf >= 0.5 && isNum(z.warnL) && last.c > z.warnL && inZ(last.l, z.long, z.mid)));
+  return null;
+}
+
 function entryTiming(a, c1h){
   const nh = nextHourInfo();
   const base = { at: nh.at, mins: nh.mins };
   if (!a || !isNum(a.price) || a.price <= 0){
     return Object.assign(base, { state:'hold', cls:'hold', branch:'none', branchKr:'관망', short:'대기', compact:'⏸ 진입 대기',
-      label:'⏸ 진입 대기 — 타점 조건 미충족', detail:'시세·1H 캔들이 아직 없습니다.' });
+      label:'⏸ 진입 대기 — 타점 조건 미충족', need:'시세·1H 캔들이 들어와야 진입 타이밍을 봅니다.',
+      lastLine:'직전 확정 1H 봉 없음', lastOk:null, detail:'시세·1H 캔들이 아직 없습니다.' });
   }
   const dpx = symOf(a.sym).dp;
   const fx = n => fmtN(n, dpx);
@@ -4159,25 +4198,44 @@ function entryTiming(a, c1h){
   const best = isNum(a.nSide) ? a.nSide : Math.max(a.nS || 0, a.nL || 0);
   const tol = price * 0.004;                                        /* 존 판정 여유 ±0.4% */
   const inR = (v, lo, hi) => isNum(v) && v >= lo - tol && v <= hi + tol;
-  const lastTxt = last ? '직전 확정봉 ' + kst(last.t) + ' ' + ic.text + ' · 고가 ' + fx(last.h) + ' · 종가 ' + fx(last.c) : '직전 확정 1H 봉 없음';
-  const curTxt = cur ? ' · ' + kst(cur.t) + ' 봉이 ' + fx(cur.c) + '로 진행 중' : '';
+
+  /* ── 이슈 #111 — ‘필요 조건’(앞으로 필요한 것)과 ‘직전 마감’(이미 확정된 봉)을 한 줄에 섞지 않습니다 ── */
+  const curPart = cur ? '현재 ' + kst(cur.t) + ' 봉 ' + fx(cur.c) + ' 진행 중' : '';
+  const lastOkOf = br => {
+    if (!last || !z) return null;
+    if (br === 'br') return last.c >= z.brkup;
+    return candleConfirm(last, ic, cf, z, br, tol);
+  };
+  const lastLineOf = br => {
+    const ok = lastOkOf(br);
+    const body = last
+      ? kst(last.t) + ' 봉 ' + ic.text + ' (고가 ' + fx(last.h) + ' · 종가 ' + fx(last.c) + (ok == null ? '' : ' / ' + (ok ? '충족' : '미충족')) + ')'
+      : '직전 확정 1H 봉 없음';
+    return body + (curPart ? ' · ' + curPart : '');
+  };
+  const finish = (o, need, note) => {
+    const br = o.branch || 'none';
+    const ll = lastLineOf(br);
+    return Object.assign(base, o, { need: need || '', lastLine: ll, lastOk: lastOkOf(br),
+      detail: [need || '', ll, note || ''].filter(Boolean).join(' — ') });
+  };
 
   if (!z || !a.zone || a.zone.code === 'void' || best < 2){
-    return Object.assign(base, { state:'hold', cls:'hold', branch:'none', branchKr:'관망', short:'대기', compact:'⏸ 진입 대기',
-      label:'⏸ 진입 대기 — 타점 조건 미충족',
-      detail: (!z || (a.zone && a.zone.code === 'void'))
-        ? '가설 폐기 구간 — 새 가설이 서야 진입 타이밍을 봅니다.'
-        : '근거 ' + best + '/3 — 2개 이상 겹쳐야 진입 타이밍을 봅니다. ' + lastTxt + '.' });
+    return finish({ state:'hold', cls:'hold', branch:'none', branchKr:'관망', short:'대기', compact:'⏸ 진입 대기',
+      label:'⏸ 진입 대기 — 타점 조건 미충족' },
+      (!z || (a.zone && a.zone.code === 'void'))
+        ? '새 가설이 서야 진입 타이밍을 봅니다.'
+        : '근거 2개 이상이 겹쳐야 진입 타이밍을 봅니다 (지금 ' + best + '/3)');
   }
 
   const brk = price >= z.brkup;
   const branch = brk ? 'br' : (a.side === 'short' ? 'short' : 'long');
   const branchKr = branch === 'br' ? '돌파 롱' : branch === 'short' ? '숏 리테스트' : '눌림목 롱';
   const sideKr = a.side === 'short' ? '숏' : '롱';
-  const waitAt = (label, detail, compact) => Object.assign(base, { state:'wait', cls:'wait', branch, branchKr,
-    short:'마감 대기', compact:compact || ('⏳ ' + nh.at + ' 마감 대기'), label:label, detail:detail });
-  const goNow = (label, detail, compact) => Object.assign(base, { state:'go', cls:'go', branch, branchKr,
-    short:'지금 진입', compact:compact || '✅ 지금 진입 가능', label:label, detail:detail });
+  const waitAt = (label, need, note, compact) => finish({ state:'wait', cls:'wait', branch, branchKr,
+    short:'마감 대기', compact:compact || ('⏳ ' + nh.at + ' 마감 대기'), label:label }, need, note);
+  const goNow = (label, need, note, compact) => finish({ state:'go', cls:'go', branch, branchKr,
+    short:'지금 진입', compact:compact || '✅ 지금 진입 가능', label:label }, need, note);
   /* 참고 줄 — 메인 판정(타점 도달 3/3)은 그대로 두고 NEoWave·1D 역추세만 덧붙입니다 */
   base.refNote = [
     (a.nwRef ? '🌊 NEoWave 참고: ' + a.nwRef : ''),
@@ -4212,17 +4270,22 @@ function entryTiming(a, c1h){
     const goalTxt = g && isNum(g.entry) ? fx(g.entry) : (isNum(a.zoneEntry) ? fx(a.zoneEntry) : '진입 구간');
     const st = g ? g.stage : 'near';
     if (st === 'void')
-      return Object.assign(base, { state:'hold', cls:'hold', branch:'none', branchKr:sideKr + ' 무효', short:'진입 금지',
-        compact:'⛔ 가설 무효', label:'⛔ 가설 무효 — 손절선 이탈', detail: g.text + ' — 근거 3/3이어도 진입하지 않습니다. ' + lastTxt + '.' });
+      return finish({ state:'hold', cls:'hold', branch:'none', branchKr:sideKr + ' 무효', short:'진입 금지',
+        compact:'⛔ 가설 무효', label:'⛔ 가설 무효 — 손절선 이탈' },
+        '진입 없음 — 새 가설이 서야 다시 봅니다', g.text + ' — 근거 3/3이어도 진입하지 않습니다.');
     if (st === 'expired')
-      return Object.assign(base, { state:'hold', cls:'hold', branch:'none', branchKr:sideKr + ' 만료', short:'진입 금지',
-        compact:'⏱ 만료', label:'⏱ 만료 — 1차 목표 통과', detail: g.text + ' — 지금 들어가면 추격입니다. ' + lastTxt + '.' });
+      return finish({ state:'hold', cls:'hold', branch:'none', branchKr:sideKr + ' 만료', short:'진입 금지',
+        compact:'⏱ 만료', label:'⏱ 만료 — 1차 목표 통과' },
+        '진입 없음 — 1차 목표를 지나 추격 구간입니다', g.text + ' — 지금 들어가면 추격입니다.');
     if (st === 'confirm')
-      return waitAt('⏳ 1H 종가 확인 대기 — 진입선 ' + goalTxt + ' 도달', g.text + ' ' + lastTxt + curTxt + '.', '⏳ 종가 확인 대기');
-    return Object.assign(base, { state:'wait', cls:'wait', branch:'none', branchKr:sideKr + ' ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기'), short:'진입가 대기',
+      return waitAt('⏳ 1H 종가 확인 대기 — 진입선 ' + goalTxt + ' 도달',
+        '1H 종가가 진입선 ' + goalTxt + ' 밖에서 찍혀야 합니다 · ' + nh.at + ' 마감 대기 (' + nh.mins + '분 남음)',
+        g.text, '⏳ 종가 확인 대기');
+    return finish({ state:'wait', cls:'wait', branch:'none', branchKr:sideKr + ' ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기'), short:'진입가 대기',
       compact:'⏳ ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기') + ' · 진입가까지 ' + gap,
-      label:'⏳ ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기') + ' — 아직 타점 아님',
-      detail: sideKr + ' 진입가 ' + goalTxt + '까지 ' + gap + ' — 근거는 3/3이지만 완전히 들어갈 자리(진입가 ±0.35%)가 아니라 타점 도달이 아닙니다. ' + lastTxt + curTxt + '.' });
+      label:'⏳ ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기') + ' — 아직 타점 아님' },
+      sideKr + ' 진입가 ' + goalTxt + '까지 ' + gap + ' — 진입가 ±0.35% 도달이 남았습니다',
+      '근거는 3/3이지만 완전히 들어갈 자리가 아니라 타점 도달이 아닙니다.');
   }
 
   /* ── 근거 2/3 — 한 개 더 + 정각 마감 대기 ── */
@@ -4233,61 +4296,74 @@ function entryTiming(a, c1h){
     if (!reached){
       const goal = branch === 'short' ? z.short : z.long;
       return waitAt('⏳ ' + fx(goal) + ' 도달 후 1H 마감 확인',
-        sideKr + ' 자리 ' + fx(goal) + '까지 ' + fmtPct((goal - price) / price * 100) + ' — 도달하면 그 1H 봉의 마감을 확인합니다. ' + lastTxt + curTxt + '.',
-        '⏳ ' + fx(goal) + ' 도달 대기');
+        sideKr + ' 자리 ' + fx(goal) + '까지 ' + fmtPct((goal - price) / price * 100) + ' · 닿은 뒤 그 1H 봉 마감 확인이 남았습니다',
+        '도달하면 그 1H 봉의 마감을 확인합니다.', '⏳ ' + fx(goal) + ' 도달 대기');
     }
     return waitAt('⏳ 조건 1개 더 + ' + nh.at + ' 1H 마감 확인 대기',
-      sideKr + ' 근거 2/3 — 한 개(다이버전스·전환 캔들)가 더 필요하고, ' + nh.at + ' 마감까지 ' + nh.mins + '분 남았습니다. ' + lastTxt + curTxt + '.');
+      candleNeedShape(a.side === 'short' ? 'short' : 'long') + '(전환 캔들) 등 근거 1개 더 필요 · ' + nh.at + ' 마감 대기 (' + nh.mins + '분 남음)',
+      '근거 2/3 — 한 개(다이버전스·전환 캔들)가 더 필요합니다.');
   }
 
   /* ── 근거 3/3 — 지금 들어갈지, 정각 마감을 기다릴지 ── */
   if (branch === 'br'){
     if (last && last.c >= z.brkup)
       return goNow('✅ 지금 진입 가능 (1H 돌파 안착 확인 — 리테스트 진입)',
-        '직전 확정봉 ' + kst(last.t) + ' 종가 ' + fx(last.c) + '가 돌파선 ' + fx(z.brkup) + ' 위에서 마감 안착 — ' + fx(z.brkup) + ' 리테스트에서 진입하고, 종가 위 추격은 금지.');
+        '추가 조건 없음 — ' + fx(z.brkup) + ' 리테스트에서 진입, 종가 위 추격은 금지',
+        '직전 확정봉 종가 ' + fx(last.c) + '가 돌파선 ' + fx(z.brkup) + ' 위에서 마감 안착했습니다.');
     return waitAt('⏳ ' + nh.at + ' 1H 종가 안착 확인 후 진입',
-      '아직 ' + (cur ? kst(cur.t) + ' 봉이 ' + fx(cur.c) + '로 진행 중' : '확정 종가 없음') + ' — ' + fx(z.brkup) + ' 위에서 1H 종가가 찍혀야 안착입니다. ' + nh.at + '까지 ' + nh.mins + '분.');
+      '1H 종가가 돌파선 ' + fx(z.brkup) + ' 위에서 마감해야 안착 · ' + nh.at + ' 마감까지 ' + nh.mins + '분',
+      '아직 확정 종가가 없습니다.');
   }
 
   if (branch === 'short'){
+    const shortConf = candleConfirm(last, ic, cf, z, 'short', tol);
     if (price > z.stop)
-      return Object.assign(base, { state:'hold', cls:'hold', branch, branchKr, short:'대기', compact:'⏸ 진입 대기',
-        label:'⏸ 진입 대기 — 타점 조건 미충족', detail:'현재가 ' + fx(price) + '가 숏 손절선 ' + fx(z.stop) + ' 위 — 가설 폐기 구간입니다.' });
+      return finish({ state:'hold', cls:'hold', branch, branchKr, short:'대기', compact:'⏸ 진입 대기',
+        label:'⏸ 진입 대기 — 타점 조건 미충족' },
+        '현재가가 숏 손절선 ' + fx(z.stop) + ' 아래로 내려와야 다시 봅니다',
+        '현재가 ' + fx(price) + '가 숏 손절선 ' + fx(z.stop) + ' 위 — 가설 폐기 구간입니다.');
     if (price < z.short - tol)
       return waitAt('⏳ ' + fx(z.short) + ' 리테스트 도달 후 1H 마감 확인',
-        '숏 진입 존 ' + fx(z.short) + '~' + fx(z.shortTop) + '까지 ' + fmtPct((z.short - price) / price * 100) + ' — 반등이 와서 존에 닿은 뒤 1H 마감을 확인합니다. ' + lastTxt + '.');
-    const bearAtZone = !!(last && ic.bear && last.c < z.stop && (inR(last.c, z.short, z.shortTop) || inR(last.o, z.short, z.shortTop)));
-    const wickAtZone = !!(last && ic.longUpper && cf != null && cf <= 0.5 && last.c < z.stop && inR(last.h, z.short, z.shortTop));
-    if ((bearAtZone || wickAtZone) && last && price > last.h)
+        '숏 진입 존 ' + fx(z.short) + '~' + fx(z.shortTop) + '까지 ' + fmtPct((z.short - price) / price * 100) + ' 반등 리테스트 · 닿은 뒤 1H 마감 확인',
+        '반등이 와서 존에 닿은 뒤 1H 마감을 확인합니다.');
+    if (shortConf && last && price > last.h)
       return waitAt('⛔ 확인 무효 — 확인봉 고가 ' + fx(last.h) + ' 위로 올라갔습니다',
-        '직전 확정봉 ' + kst(last.t) + '의 고가 ' + fx(last.h) + '를 현재가 ' + fx(price) + '가 넘었습니다 — 그 음봉·윗꼬리는 더 이상 확인이 아닙니다. 다음 1H 봉이 다시 밀려 마감하는지 기다리세요 (' + nh.at + ' 마감까지 ' + nh.mins + '분).', '⛔ 확인 무효');
-    if ((bearAtZone || wickAtZone) && rrBlocked())
+        '다음 1H 봉이 저항에서 다시 밀려 마감해야 확인 재성립 · ' + nh.at + ' 마감까지 ' + nh.mins + '분',
+        '확인봉 고가 ' + fx(last.h) + '를 현재가 ' + fx(price) + '가 넘어 그 음봉·윗꼬리는 더 이상 확인이 아닙니다.', '⛔ 확인 무효');
+    if (shortConf && rrBlocked())
       return waitAt('📉 손익비 미달 — 현재가 기준 ' + rrTxt() + ' (최소 3:1)',
-        '확인 캔들은 있지만 지금 가격(' + fx(price) + ')으로 들어가면 손절까지 ' + fx(rr.risk) + ' · 1차까지 ' + fx(rr.rew1) + '뿐입니다. 진입가 ' + fx(rr.entry) + '까지 되돌려 주거나(그 자리 손익비 ' + rr.rrEntry + ':1) 건너뛰세요.', '📉 손익비 미달');
-    if (bearAtZone || wickAtZone)
+        '확인 캔들은 유지 · 현재가 기준 손익비 3:1 회복(진입가 ' + fx(rr.entry) + '까지 되돌림)이 남았습니다',
+        '손절까지 ' + fx(rr.risk) + ' · 1차까지 ' + fx(rr.rew1) + '뿐 — 진입가 ' + fx(rr.entry) + '에서는 ' + rr.rrEntry + ':1입니다.', '📉 손익비 미달');
+    if (shortConf)
       return goNow('✅ 지금 진입 가능 (직전 1H 저항 마감 확인)',
-        '직전 확정봉 ' + kst(last.t) + '이 ' + (ic.bear ? '음봉' : '긴 윗꼬리') + '(고가 ' + fx(last.h) + ' · 종가 ' + fx(last.c) + ')으로 ' + fx(z.short) + '~' + fx(z.shortTop) + ' 저항에서 밀렸고 현재가 ' + fx(price) + '가 손절선 ' + fx(z.stop) + ' 아래 — 지금 들어가도 됩니다.');
+        '추가 조건 없음 — 지금 들어가도 됩니다',
+        '저항 ' + fx(z.short) + '~' + fx(z.shortTop) + '에서 ' + (ic.bear ? '음봉' : '긴 윗꼬리') + '으로 밀렸고 현재가 ' + fx(price) + '가 손절선 ' + fx(z.stop) + ' 아래입니다.');
     return waitAt('⏳ ' + nh.at + ' 1H 마감 확인 후 진입 (음봉·윗꼬리 확인)',
-      lastTxt + ' — 저항 존 ' + fx(z.short) + '~' + fx(z.shortTop) + '에서 밀린 음봉·윗꼬리가 아직 없습니다. ' + nh.at + ' 마감까지 ' + nh.mins + '분, 그 봉이 음봉·윗꼬리로 끝나면 진입.');
+      candleNeedShape('short') + '(전환 캔들)이 저항 존 ' + fx(z.short) + '~' + fx(z.shortTop) + '에서 밀려 마감해야 합니다 · ' + nh.at + ' 마감 대기 (' + nh.mins + '분 남음)',
+      '그 봉이 음봉·윗꼬리로 끝나면 진입입니다.');
   }
 
   /* 눌림목 롱 */
   if (price > z.mid + tol)
     return waitAt('⏳ ' + fx(z.long) + ' 눌림 도달 후 1H 마감 확인',
-      '롱 지지 존 ' + fx(z.long) + '~' + fx(z.mid) + '까지 ' + fmtPct((z.long - price) / price * 100) + ' — 눌림이 와서 존에 닿은 뒤 1H 마감을 확인합니다. ' + lastTxt + '.');
-  const bullAtZone = !!(last && ic.bull && last.c > z.warnL && (inR(last.c, z.long, z.mid) || inR(last.o, z.long, z.mid)));
-  const lowWick = !!(last && ic.longLower && cf != null && cf >= 0.5 && last.c > z.warnL && inR(last.l, z.long, z.mid));
-  if ((bullAtZone || lowWick) && price > z.warnL && last && price < last.l)
+      '롱 지지 존 ' + fx(z.long) + '~' + fx(z.mid) + '까지 ' + fmtPct((z.long - price) / price * 100) + ' 눌림 · 닿은 뒤 1H 마감 확인',
+      '눌림이 와서 존에 닿은 뒤 1H 마감을 확인합니다.');
+  const longConf = candleConfirm(last, ic, cf, z, 'long', tol);
+  if (longConf && price > z.warnL && last && price < last.l)
     return waitAt('⛔ 확인 무효 — 확인봉 저가 ' + fx(last.l) + ' 아래로 내려갔습니다',
-      '직전 확정봉 ' + kst(last.t) + '의 저가 ' + fx(last.l) + '를 현재가 ' + fx(price) + '가 깼습니다 — 그 양봉·아래꼬리는 더 이상 확인이 아닙니다. 다음 1H 봉이 다시 받쳐 마감하는지 기다리세요 (' + nh.at + ' 마감까지 ' + nh.mins + '분).', '⛔ 확인 무효');
-  if ((bullAtZone || lowWick) && price > z.warnL && rrBlocked())
+      '다음 1H 봉이 지지에서 다시 받아 마감해야 확인 재성립 · ' + nh.at + ' 마감까지 ' + nh.mins + '분',
+      '확인봉 저가 ' + fx(last.l) + '를 현재가 ' + fx(price) + '가 깨 그 양봉·아래꼬리는 더 이상 확인이 아닙니다.', '⛔ 확인 무효');
+  if (longConf && price > z.warnL && rrBlocked())
     return waitAt('📉 손익비 미달 — 현재가 기준 ' + rrTxt() + ' (최소 3:1)',
-      '확인 캔들은 있지만 지금 가격(' + fx(price) + ')으로 들어가면 손절까지 ' + fx(rr.risk) + ' · 1차까지 ' + fx(rr.rew1) + '뿐입니다. 진입가 ' + fx(rr.entry) + '까지 되돌려 주거나(그 자리 손익비 ' + rr.rrEntry + ':1) 건너뛰세요.', '📉 손익비 미달');
-  if ((bullAtZone || lowWick) && price > z.warnL)
+      '확인 캔들은 유지 · 현재가 기준 손익비 3:1 회복(진입가 ' + fx(rr.entry) + '까지 되돌림)이 남았습니다',
+      '손절까지 ' + fx(rr.risk) + ' · 1차까지 ' + fx(rr.rew1) + '뿐 — 진입가 ' + fx(rr.entry) + '에서는 ' + rr.rrEntry + ':1입니다.', '📉 손익비 미달');
+  if (longConf && price > z.warnL)
     return goNow('✅ 지금 진입 가능 (직전 1H 지지 마감 확인)',
-      '직전 확정봉 ' + kst(last.t) + '이 ' + (ic.bull ? '양봉' : '긴 아래꼬리') + '(저가 ' + fx(last.l) + ' · 종가 ' + fx(last.c) + ')으로 ' + fx(z.long) + '~' + fx(z.mid) + ' 지지에서 받았고 현재가 ' + fx(price) + '가 손절선 ' + fx(z.warnL) + ' 위 — 지금 들어가도 됩니다.');
+      '추가 조건 없음 — 지금 들어가도 됩니다',
+      '지지 ' + fx(z.long) + '~' + fx(z.mid) + '에서 ' + (ic.bull ? '양봉' : '긴 아래꼬리') + '으로 받았고 현재가 ' + fx(price) + '가 손절선 ' + fx(z.warnL) + ' 위입니다.');
   return waitAt('⏳ ' + nh.at + ' 1H 마감 확인 후 진입 (양봉·아래꼬리 확인)',
-    lastTxt + ' — 지지 존 ' + fx(z.long) + '~' + fx(z.mid) + '에서 받은 양봉·아래꼬리가 아직 없습니다. ' + nh.at + ' 마감까지 ' + nh.mins + '분, 그 봉이 양봉·아래꼬리로 끝나면 진입.');
+    candleNeedShape('long') + '(전환 캔들)이 지지 존 ' + fx(z.long) + '~' + fx(z.mid) + '에서 받아 마감해야 합니다 · ' + nh.at + ' 마감 대기 (' + nh.mins + '분 남음)',
+    '그 봉이 양봉·아래꼬리로 끝나면 진입입니다.');
 }
 
 /* ------------------------- render: live / chips / legend ------------------------- */
@@ -5247,9 +5323,19 @@ function renderEvViz(a){
       : z0 && z0.state === 'in'
       ? '지금 존 안입니다 — 1H 확정봉(거부·지지)만 확인하면 ① 성립'
       : (isS ? '존까지 반등 리테스트가 와야 ①이 성립' : '존까지 눌림이 와야 ①이 성립'),
-    isS ? '라인까지 올라와 1H 윗꼬리 음봉이어야 ② 성립' : '라인까지 눌려 1H 아래꼬리 양봉이어야 ② 성립',
+    candleNeedLine(side),
     isS ? '고점은 더 높게 · RSI는 더 낮게(베어리시)' : '저점은 더 낮게 · RSI는 더 높게(불리시)'
   ];
+  /* ② 카드의 직전 확정봉 현황 — 진입 타이밍 박스와 같은 함수(candleConfirm)로 판정해 두 곳 문구가 어긋나지 않게 (이슈 #111) */
+  const cs1 = (a.tfs && a.tfs['1H'] && a.tfs['1H'].cs) || [];
+  const cf1 = cs1.filter(c => c && c.conf);
+  const l1 = cf1.length ? cf1[cf1.length - 1] : null;
+  const s1 = candleShape(l1);
+  const pos1 = (l1 && l1.h > l1.l) ? (l1.c - l1.l) / (l1.h - l1.l) : null;
+  const conf1 = candleConfirm(l1, s1, pos1, ZONE_DEF[a.sym], side, a.price * 0.004);
+  const lastNote = l1
+    ? '직전 마감 ' + kst(l1.t) + ' 봉 ' + s1.text + ' — ' + (conf1 ? '모양 충족(라인 도달이 남음)' : '아직 이 모양이 아님')
+    : '직전 확정 1H 봉 없음';
   el.innerHTML = panels.map((svg, i) => {
     const ok = !!(evs[i] && evs[i].ok);
     return '<div class="evviz-card ' + (ok ? 'ok' : 'pending') + '">' +
@@ -5259,7 +5345,7 @@ function renderEvViz(a){
         '<span class="evviz-badge ' + (ok ? 'ok' : 'pend') + '">' + (ok ? '충족 O' : '대기 △') + '</span>' +
       '</div>' +
       '<div class="evviz-cap">' + caps[i] + '</div>' +
-      (ok ? '' : '<div class="evviz-need">필요한 모양 — ' + needs[i] + '</div>') +
+      (ok ? '' : '<div class="evviz-need">필요한 모양 — ' + needs[i] + (i === 1 ? '<span class="evviz-need-sub">' + lastNote + '</span>' : '') + '</div>') +
       svg +
     '</div>';
   }).join('');
@@ -5699,17 +5785,21 @@ function renderEvHyp(a){
     '<span class="badge ' + hypKindCls(p) + '" style="margin-left:auto">근거 ' + n + '/3</span>';
 }
 
-/* 판정 카드 상단 진입 타이밍 박스 — ✅ 지금 진입 / ⏳ 정각 마감 대기 / ⏸ 대기 */
+/* 판정 카드 상단 진입 타이밍 박스 — ✅ 지금 진입 / ⏳ 정각 마감 대기 / ⏸ 대기
+   이슈 #111 — ‘필요 조건’(앞으로 와야 하는 것)과 ‘직전 마감’(이미 확정된 1H 봉)을 라벨을 달아 두 줄로 나눔 */
 function renderVTiming(tm){
   const vt = $('#vTiming');
   if (!vt) return;
   if (!tm){ vt.hidden = true; vt.innerHTML = ''; return; }
   vt.hidden = false;
   vt.className = 'vtiming ' + (tm.cls || 'hold');
+  const lastCls = tm.lastOk === true ? ' vt-ok' : tm.lastOk === false ? ' vt-pend' : '';
   vt.innerHTML = '<span class="vt-b">' +
     '<span class="vt-k">진입 타이밍 · ' + (tm.branchKr || '관망') + (tm.cls && tm.cls !== 'hold' && tm.at ? ' · 다음 1H 마감 ' + tm.at : '') + '</span>' +
     tm.label +
-    '<span class="vt-d">' + (tm.detail || '') + '</span>' +
+    (tm.need ? '<span class="vt-d vt-line vt-need"><span class="vt-lbl">필요 조건</span>' + tm.need + '</span>' : '') +
+    (tm.lastLine ? '<span class="vt-d vt-line vt-last' + lastCls + '"><span class="vt-lbl">직전 마감</span>' + tm.lastLine + '</span>' : '') +
+    (!tm.need && !tm.lastLine && tm.detail ? '<span class="vt-d">' + tm.detail + '</span>' : '') +
     (tm.refNote ? '<span class="vt-d vt-ref" style="color:var(--dim2)">' + tm.refNote + '</span>' : '') +
     (tm.rrNow ? '<span class="vt-d vt-rr ' + (tm.rrOk ? 'ok' : 'bad') + '">' + (tm.rrOk ? '✓ ' : '✗ ') + tm.rrNow + '</span>' : '') +
   '</span>';
