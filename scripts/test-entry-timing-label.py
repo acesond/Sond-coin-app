@@ -187,7 +187,7 @@ ok('4-1 숏 3/3 → ✅ 지금 진입 (직전 1H 저항 마감 확인)',
 ok('4-2 숏 lastOk=true · 직전 마감 충족', t3['lastOk'] is True and '/ 충족' in t3['lastLine'],
    t3['lastLine'])
 ok('4-3 숏 미충족 시 대응 — 무효화 53,900 위로 1H 종가면 가설 1 폐기 → 가설 2 지지 롱',
-   '무효화 52,740' in t3['fallback'] and '가설 1 폐기' in t3['fallback']
+   '무효화 52,790' in t3['fallback'] and '가설 1 폐기' in t3['fallback']
    and '가설 2' in t3['fallback'] and '지지 롱' in t3['fallback'], t3['fallback'])
 
 # 4) 숏인데 직전 봉이 양봉·아래꼬리 → 확인 캔들 없음 · 필요 조건은 윗꼬리 음봉
@@ -212,7 +212,7 @@ ok('6-3 확정봉 없음 → 직전 마감 줄이 그렇게 말한다',
 ok('6-4 판정 대상이 없으면 충족·미충족을 붙이지 않는다',
    '충족' not in t5['lastLine'] and t5['lastOk'] is None, t5['lastLine'])
 ok('6-5 관망에서도 무효화·지지·이탈선을 먼저 보라고 안내한다',
-   '진입 판정 전' in t5['fallback'] and '무효화 52,740' in t5['fallback']
+   '진입 판정 전' in t5['fallback'] and '무효화 52,790' in t5['fallback']
    and '이탈 49,400' in t5['fallback'], t5['fallback'])
 
 # 6) ② 카드와 같은 말 — 공용 함수 문구가 박스·카드에서 동일
