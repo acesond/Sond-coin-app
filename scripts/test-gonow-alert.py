@@ -206,10 +206,22 @@ add("BTC 롱 지지 양봉 마감", an("BTCUSDT", long_go_price("BTCUSDT"), "lon
 add("BTC 롱 확인 무효(저가 이탈)", an("BTCUSDT", BZ["warnL"] * 1.002, "long", 3, "long",
                               HIT(BH2["entry"], 0.054), True),
     [c(BZ["long"] + 10, BZ["mid"] - 20, BZ["long"] - 20, BZ["long"] + 200)], "wait", "long")
-# 8) BNB 롱 — 현재가 기준 손익비 3:1 미달 → 대기(존 상단에서 2차 목표까지 3:1이 안 되는 자리)
-add("BNB 롱 손익비 미달", an("BNBUSDT", _Z("BNBUSDT")["mid"] * 0.999, "long", 3, "long",
-                        HIT(_H("BNBUSDT", "h2")["entry"], -0.185), True),
-    [bull_at_zone("BNBUSDT", _Z("BNBUSDT")["mid"] * 0.999)], "wait", "long")
+# 8) 눌림 롱 — 현재가 기준 손익비 3:1 미달 → 대기
+#    가설이 점검마다 바뀌므로, 롱 존 상단에서 2차 목표 손익비가 3:1에 못 미치는 종목을 그때그때 고릅니다.
+def low_rr_long():
+    for sym in ("ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT", "BTCUSDT", "BNBUSDT"):
+        z, h = _Z(sym), _H(sym, "h2")
+        p = z["mid"] * 0.999
+        if (h["t2"] - p) / (p - h["stop"]) < 2.95:
+            return sym, p
+    return None
+
+
+_LR = low_rr_long()
+if _LR:
+    add("눌림 롱 손익비 미달(%s)" % _LR[0], an(_LR[0], _LR[1], "long", 3, "long",
+                                            HIT(_H(_LR[0], "h2")["entry"], -0.185), True),
+        [bull_at_zone(_LR[0], _LR[1])], "wait", "long")
 # 9) BTC 3/3이지만 진입가 근접(미도달) → 대기
 add("BTC 3/3 진입가 근접", an("BTCUSDT", BZ["short"] * 0.99, "short", 3, "mid",
                           gate("near", BH1["entry"], -1.0, "", "근접"), False),
