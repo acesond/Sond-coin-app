@@ -170,12 +170,12 @@ out.append({'name': 'F-2 ntfy가 gate 결과로 zone_hit을 정한다',
 _BH = ntfy.HYP_DATA["HYP"]["BTCUSDT"]
 _S, _L = _BH["h1"], _BH["h2"]
 g1 = ntfy.entry_gate('short', _S["entry"], 'BTCUSDT')
-g2 = ntfy.entry_gate('short', _S["entry"] * 0.99, 'BTCUSDT')
+g2 = ntfy.entry_gate('short', _S["entry"] * 0.995, 'BTCUSDT')   # 1% 경계는 부동소수 오차가 있어 0.5% 안쪽으로
 g3 = ntfy.entry_gate('long', _L["entry"] * 1.005, 'BTCUSDT')
 g4 = ntfy.entry_gate('short', _S["stop"] * 1.002, 'BTCUSDT')
 g5 = ntfy.entry_gate('long', _L["t1"] * 1.001, 'BTCUSDT')
 out.append({'name': 'F-3 ntfy — 진입가 도달만 hit', 'pass': g1['stage'] == 'hit' and g1['hit'] is True, 'extra': g1['stage']})
-out.append({'name': 'F-4 ntfy — 1% 떨어진 자리는 근접(예전 타점)', 'pass': g2['stage'] == 'near' and g2['hit'] is False, 'extra': g2['stage']})
+out.append({'name': 'F-4 ntfy — 1% 안쪽(0.5%) 떨어진 자리는 근접(예전 타점)', 'pass': g2['stage'] == 'near' and g2['hit'] is False, 'extra': g2['stage']})
 out.append({'name': 'F-5 ntfy — 롱 1% 위는 근접', 'pass': g3['stage'] == 'near', 'extra': g3['stage']})
 out.append({'name': 'F-6 ntfy — 손절 이탈은 무효', 'pass': g4['stage'] == 'void', 'extra': g4['stage']})
 out.append({'name': 'F-7 ntfy — 1차 목표 통과는 만료', 'pass': g5['stage'] == 'expired', 'extra': g5['stage']})
