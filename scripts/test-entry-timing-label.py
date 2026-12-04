@@ -139,9 +139,9 @@ def run(a, cs):
 
 
 # 1) 롱 근거 2/3 · 직전 봉은 음봉·윗꼬리 → 대기 (이슈 예시 그 자리)
-cs_two = [c(49015, 49050, 48980, 48985, t=T0 - 6 * H),          # 10:00 봉 — 음봉·윗꼬리(아래꼬리 없음)
-          c(48985, 49020, 48970, 49000, conf=False, t=T0 - 5 * H)]  # 11:00 진행 중
-t1 = run(an('BTCUSDT', 49000, 'long', 2), cs_two)
+cs_two = [c(47365, 47400, 47330, 47335, t=T0 - 6 * H),          # 10:00 봉 — 음봉·윗꼬리(아래꼬리 없음)
+          c(47335, 47370, 47320, 47350, conf=False, t=T0 - 5 * H)]  # 11:00 진행 중
+t1 = run(an('BTCUSDT', 47350, 'long', 2), cs_two)
 ok('2-1 롱 2/3 → 대기(마감 확인)', t1['state'] == 'wait' and t1['branch'] == 'long',
    '%s/%s' % (t1['state'], t1['branch']))
 ok('2-2 필요 조건 — 1H 아래꼬리 양봉(전환 캔들)·근거 1개 더·마감 대기',
@@ -150,50 +150,50 @@ ok('2-2 필요 조건 — 1H 아래꼬리 양봉(전환 캔들)·근거 1개 더
 ok('2-3 필요 조건에 직전 봉 현황이 섞이지 않는다',
    '직전' not in t1['need'] and '고가' not in t1['need'], t1['need'])
 ok('2-4 직전 마감 — 시각·모양·고가·종가·미충족',
-   '10:00 봉 음봉·윗꼬리' in t1['lastLine'] and '고가 49,050' in t1['lastLine']
-   and '종가 48,985' in t1['lastLine'] and '/ 미충족' in t1['lastLine'], t1['lastLine'])
+   '10:00 봉 음봉·윗꼬리' in t1['lastLine'] and '고가 47,400' in t1['lastLine']
+   and '종가 47,335' in t1['lastLine'] and '/ 미충족' in t1['lastLine'], t1['lastLine'])
 ok('2-5 직전 마감에 현재 진행봉이 이어진다',
-   '현재 11:00 봉 49,000' in t1['lastLine'], t1['lastLine'])
+   '현재 11:00 봉 47,350' in t1['lastLine'], t1['lastLine'])
 ok('2-6 직전 마감에 필요 조건이 섞이지 않는다',
    '필요' not in t1['lastLine'] and '마감 대기' not in t1['lastLine'], t1['lastLine'])
 ok('2-7 lastOk=false — 이 봉은 요구 모양이 아니다', t1['lastOk'] is False, str(t1['lastOk']))
 ok('2-8 detail(옛 필드)에는 두 줄이 모두 남는다',
    t1['need'] in t1['detail'] and t1['lastLine'] in t1['detail'])
 ok('2-9 미충족 시 대응 — 롱: 무효화선 아래로 1H 종가면 가설 2 폐기 → 가설 3 이탈 숏',
-   '진입 보류' in t1['fallback'] and '무효화 48,660' in t1['fallback']
+   '진입 보류' in t1['fallback'] and '무효화 46,950' in t1['fallback']
    and '가설 2 폐기' in t1['fallback'] and '가설 3' in t1['fallback'] and '이탈 숏' in t1['fallback'],
    t1['fallback'])
 ok('2-10 대응 줄에 기다리는 조건(마감 대기)이 섞이지 않는다',
    '마감 대기' not in t1['fallback'] and '전환 캔들' not in t1['fallback'], t1['fallback'])
 
 # 2) 롱 3/3 · 지지 존에서 받은 양봉·아래꼬리 → 지금 진입
-cs_long = [c(48988, 49072, 48940, 49048, t=T0 - 6 * H),
-           c(49050, 49065, 49025, 49056, conf=False, t=T0 - 5 * H)]
-t2 = run(an('BTCUSDT', 49000, 'long', 3), cs_long)
+cs_long = [c(47338, 47422, 47290, 47398, t=T0 - 6 * H),
+           c(47400, 47415, 47375, 47406, conf=False, t=T0 - 5 * H)]
+t2 = run(an('BTCUSDT', 47350, 'long', 3), cs_long)
 ok('3-1 롱 3/3 → ✅ 지금 진입 (직전 1H 지지 마감 확인)',
    t2['state'] == 'go' and t2['label'] == '✅ 지금 진입 가능 (직전 1H 지지 마감 확인)', t2['label'])
 ok('3-2 직전 마감 — 충족 표시', '/ 충족' in t2['lastLine'], t2['lastLine'])
 ok('3-3 lastOk=true', t2['lastOk'] is True, str(t2['lastOk']))
 ok('3-4 필요 조건 — 추가 조건 없음', '추가 조건 없음' in t2['need'], t2['need'])
 ok('3-5 지금 진입에서도 미충족 시 대응(폐기 기준)이 함께 보인다',
-   '가설 2 폐기' in t2['fallback'] and '무효화 48,660' in t2['fallback'], t2['fallback'])
+   '가설 2 폐기' in t2['fallback'] and '무효화 46,950' in t2['fallback'], t2['fallback'])
 
 # 3) 숏 3/3 · 저항 존에서 밀린 음봉·윗꼬리 → 지금 진입
-cs_short = [c(50250, 50310, 50180, 50210, t=T0 - 6 * H),
-            c(50215, 50255, 50190, 50230, conf=False, t=T0 - 5 * H)]
-t3 = run(an('BTCUSDT', 50210, 'short', 3), cs_short)
+cs_short = [c(48840, 48900, 48770, 48800, t=T0 - 6 * H),
+            c(48805, 48845, 48780, 48820, conf=False, t=T0 - 5 * H)]
+t3 = run(an('BTCUSDT', 48800, 'short', 3), cs_short)
 ok('4-1 숏 3/3 → ✅ 지금 진입 (직전 1H 저항 마감 확인)',
    t3['state'] == 'go' and t3['label'] == '✅ 지금 진입 가능 (직전 1H 저항 마감 확인)', t3['label'])
 ok('4-2 숏 lastOk=true · 직전 마감 충족', t3['lastOk'] is True and '/ 충족' in t3['lastLine'],
    t3['lastLine'])
 ok('4-3 숏 미충족 시 대응 — 무효화 50,560 위로 1H 종가면 가설 1 폐기 → 가설 2 지지 롱',
-   '무효화 50,560' in t3['fallback'] and '가설 1 폐기' in t3['fallback']
+   '무효화 49,240' in t3['fallback'] and '가설 1 폐기' in t3['fallback']
    and '가설 2' in t3['fallback'] and '지지 롱' in t3['fallback'], t3['fallback'])
 
 # 4) 숏인데 직전 봉이 양봉·아래꼬리 → 확인 캔들 없음 · 필요 조건은 윗꼬리 음봉
-cs_wrong = [c(50260, 50285, 50200, 50275, t=T0 - 6 * H),
-            c(50285, 50305, 50275, 50295, conf=False, t=T0 - 5 * H)]
-t4 = run(an('BTCUSDT', 50260, 'short', 3), cs_wrong)
+cs_wrong = [c(48850, 48875, 48790, 48865, t=T0 - 6 * H),
+            c(48875, 48895, 48865, 48885, conf=False, t=T0 - 5 * H)]
+t4 = run(an('BTCUSDT', 48850, 'short', 3), cs_wrong)
 ok('5-1 숏 확인봉 없음 → 마감 대기', t4['state'] == 'wait', t4['state'])
 ok('5-2 필요 조건은 1H 윗꼬리 음봉(전환 캔들)', '1H 윗꼬리 음봉(전환 캔들)' in t4['need'], t4['need'])
 ok('5-3 직전 마감은 양봉·아래꼬리 + 미충족',
@@ -202,18 +202,18 @@ ok('5-4 두 줄이 서로 다른 모양을 말한다(모순 없음)',
    '아래꼬리 양봉' not in t4['need'] and '윗꼬리 음봉' not in t4['lastLine'])
 
 # 5) 근거 1/3 · 확정봉 없음(진행봉만) → 관망
-cs_none = [c(50260, 50290, 50230, 50270, conf=False, t=T0 - 5 * H)]
-t5 = run(an('BTCUSDT', 50260, 'long', 1), cs_none)
+cs_none = [c(48850, 48880, 48820, 48860, conf=False, t=T0 - 5 * H)]
+t5 = run(an('BTCUSDT', 48850, 'long', 1), cs_none)
 ok('6-1 근거 1/3 → 관망', t5['state'] == 'hold' and t5['branch'] == 'none', t5['state'])
 ok('6-2 필요 조건 — 근거 2개 이상', '근거 2개 이상' in t5['need'], t5['need'])
 ok('6-3 확정봉 없음 → 직전 마감 줄이 그렇게 말한다',
-   '직전 확정 1H 봉 없음' in t5['lastLine'] and '현재 11:00 봉 50,270' in t5['lastLine'],
+   '직전 확정 1H 봉 없음' in t5['lastLine'] and '현재 11:00 봉 48,860' in t5['lastLine'],
    t5['lastLine'])
 ok('6-4 판정 대상이 없으면 충족·미충족을 붙이지 않는다',
    '충족' not in t5['lastLine'] and t5['lastOk'] is None, t5['lastLine'])
 ok('6-5 관망에서도 무효화·지지·이탈선을 먼저 보라고 안내한다',
-   '진입 판정 전' in t5['fallback'] and '무효화 50,560' in t5['fallback']
-   and '이탈 48,600' in t5['fallback'], t5['fallback'])
+   '진입 판정 전' in t5['fallback'] and '무효화 49,240' in t5['fallback']
+   and '이탈 46,900' in t5['fallback'], t5['fallback'])
 
 # 6) ② 카드와 같은 말 — 공용 함수 문구가 박스·카드에서 동일
 need_short = ctx.eval("__needLine('short')")
