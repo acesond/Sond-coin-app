@@ -37,6 +37,7 @@ def block(start, end, label):
 TIMING_MOD = block('function nextHourInfo(){', '/* ------------------------- render: live / chips / legend',
                    'nextHourInfo+candleShape+entryTiming')
 ZONE_MOD = block('const ZONE_DEF = {', '/* 감시선', 'ZONE_DEF')
+HYP_MOD = block('const HYP = {', '/* 구간 판정 기준', 'HYP')
 BOX_MOD = block('function renderVTiming(tm){', '/* 완전 진입 조건', 'renderVTiming')
 EVIZ_MOD = block('function renderEvViz(a){', '/* ------------------------- 🤖 자동 1', 'renderEvViz')
 
@@ -65,12 +66,16 @@ ok('1-7 ② 카드의 ‘필요한 모양’이 공용 함수를 쓴다(옛 하�
    'candleNeedLine(side)' in EVIZ_MOD and "isS ? '라인까지 올라와 1H 윗꼬리 음봉이어야 ② 성립'" not in HTML)
 ok('1-8 ② 카드에 직전 확정봉 현황 줄이 붙는다',
    'evviz-need-sub' in EVIZ_MOD and 'candleConfirm(l1, s1, pos1' in EVIZ_MOD)
+ok('1-9 미충족 시 대응 줄이 있다', '<span class="vt-lbl">미충족 시 대응</span>' in BOX_MOD)
+ok('1-10 미충족 시 대응 라벨·색 CSS', '.vt-line.vt-fallback' in HTML and '.vt-fallback .vt-lbl' in HTML)
+ok('1-11 대응 줄은 가설·존 값에서 동적 생성된다',
+   'function timingFallback(' in TIMING_MOD and 'fallback: timingFallback(' in TIMING_MOD)
 
 # ---------------------------------------------------------------- 판정 실행
 PRELUDE = r"""
 globalThis.window = globalThis;
 if (!globalThis.console) globalThis.console = { warn(){}, log(){} };
-const HYP = {};                       /* 손익비 게이트는 이 테스트의 관심 밖 — null 로 두고 문구만 본다 */
+/* HYP 는 실제 가설값을 씁니다 — ‘미충족 시 대응’이 가설 이름·무효화선을 그대로 쓰는지 보려면 필요 */
 const DP = { 'BTCUSDT': 2, 'XRPUSDT': 4 };
 function isNum(v){ return typeof v === 'number' && isFinite(v); }
 function symOf(id){ return { id:id, dp: (DP[id] === undefined ? 2 : DP[id]) }; }
@@ -100,6 +105,7 @@ globalThis.__timing = function(a, cs){
   const t = entryTiming(a, cs || []);
   return JSON.stringify({ state:t.state, branch:t.branch, label:t.label, need:t.need || '',
     lastLine:t.lastLine || '', lastOk: (t.lastOk === undefined ? null : t.lastOk),
+    fallback:t.fallback || '',
     detail:t.detail || '', at:t.at, mins:t.mins });
 };
 globalThis.__needLine = function(side){ return candleNeedLine(side); };
@@ -108,6 +114,7 @@ globalThis.__needLine = function(side){ return candleNeedLine(side); };
 ctx = quickjs.Context()
 ctx.eval(PRELUDE)
 ctx.eval(ZONE_MOD)
+ctx.eval(HYP_MOD)
 ctx.eval(TIMING_MOD)
 ctx.eval(DRIVER)
 
@@ -152,6 +159,12 @@ ok('2-6 직전 마감에 필요 조건이 섞이지 않는다',
 ok('2-7 lastOk=false — 이 봉은 요구 모양이 아니다', t1['lastOk'] is False, str(t1['lastOk']))
 ok('2-8 detail(옛 필드)에는 두 줄이 모두 남는다',
    t1['need'] in t1['detail'] and t1['lastLine'] in t1['detail'])
+ok('2-9 미충족 시 대응 — 롱: 무효화선 아래로 1H 종가면 가설 2 폐기 → 가설 3 이탈 숏',
+   '진입 보류' in t1['fallback'] and '무효화 51,730' in t1['fallback']
+   and '가설 2 폐기' in t1['fallback'] and '가설 3' in t1['fallback'] and '이탈 숏' in t1['fallback'],
+   t1['fallback'])
+ok('2-10 대응 줄에 기다리는 조건(마감 대기)이 섞이지 않는다',
+   '마감 대기' not in t1['fallback'] and '전환 캔들' not in t1['fallback'], t1['fallback'])
 
 # 2) 롱 3/3 · 지지 존에서 받은 양봉·아래꼬리 → 지금 진입
 cs_long = [c(52500, 52700, 52300, 52650, t=T0 - 6 * H),
@@ -162,6 +175,8 @@ ok('3-1 롱 3/3 → ✅ 지금 진입 (직전 1H 지지 마감 확인)',
 ok('3-2 직전 마감 — 충족 표시', '/ 충족' in t2['lastLine'], t2['lastLine'])
 ok('3-3 lastOk=true', t2['lastOk'] is True, str(t2['lastOk']))
 ok('3-4 필요 조건 — 추가 조건 없음', '추가 조건 없음' in t2['need'], t2['need'])
+ok('3-5 지금 진입에서도 미충족 시 대응(폐기 기준)이 함께 보인다',
+   '가설 2 폐기' in t2['fallback'] and '무효화 51,730' in t2['fallback'], t2['fallback'])
 
 # 3) 숏 3/3 · 저항 존에서 밀린 음봉·윗꼬리 → 지금 진입
 cs_short = [c(56100, 56500, 55900, 55950, t=T0 - 6 * H),
@@ -171,6 +186,9 @@ ok('4-1 숏 3/3 → ✅ 지금 진입 (직전 1H 저항 마감 확인)',
    t3['state'] == 'go' and t3['label'] == '✅ 지금 진입 가능 (직전 1H 저항 마감 확인)', t3['label'])
 ok('4-2 숏 lastOk=true · 직전 마감 충족', t3['lastOk'] is True and '/ 충족' in t3['lastLine'],
    t3['lastLine'])
+ok('4-3 숏 미충족 시 대응 — 무효화 56,650 위로 1H 종가면 가설 1 폐기 → 가설 2 눌림 롱',
+   '무효화 56,650' in t3['fallback'] and '가설 1 폐기' in t3['fallback']
+   and '가설 2' in t3['fallback'] and '눌림 롱' in t3['fallback'], t3['fallback'])
 
 # 4) 숏인데 직전 봉이 양봉·아래꼬리 → 확인 캔들 없음 · 필요 조건은 윗꼬리 음봉
 cs_wrong = [c(56000, 56200, 55800, 56150, t=T0 - 6 * H),
@@ -193,6 +211,9 @@ ok('6-3 확정봉 없음 → 직전 마감 줄이 그렇게 말한다',
    t5['lastLine'])
 ok('6-4 판정 대상이 없으면 충족·미충족을 붙이지 않는다',
    '충족' not in t5['lastLine'] and t5['lastOk'] is None, t5['lastLine'])
+ok('6-5 관망에서도 무효화·지지·이탈선을 먼저 보라고 안내한다',
+   '진입 판정 전' in t5['fallback'] and '무효화 56,650' in t5['fallback']
+   and '이탈 50,720' in t5['fallback'], t5['fallback'])
 
 # 6) ② 카드와 같은 말 — 공용 함수 문구가 박스·카드에서 동일
 need_short = ctx.eval("__needLine('short')")
