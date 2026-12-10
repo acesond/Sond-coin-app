@@ -29,13 +29,15 @@ PCT_MOD   = block('function assetNow(){', '/* 계산기 수수료 줄', '증거�
 CLOSE_MOD = block('function closePositionRecord(id, reason, opt){', '/* 2페이지 렌더 */', '청산 기록')
 
 # 계약(구조) 확인 — 가용 자산을 쓰는 자리가 실제로 이어져 있는지
-assert 'const asset = availAsset();' in RISK_MOD, '권장 증거금이 가용 자산을 쓰지 않습니다'
-assert 'function assetNow(){ const a = availAsset();' in PCT_MOD, '비중 슬라이더가 가용 자산을 쓰지 않습니다'
-assert 'const a = availAsset();' in HTML[HTML.find('function defaultMargin(){'):HTML.find('function defaultMargin(){') + 200], \
-    'defaultMargin 이 가용 자산을 쓰지 않습니다'
+assert 'const asset = availLiveUsd();' in RISK_MOD, '권장 증거금이 가용 자산(실시간)을 쓰지 않습니다'
+assert 'function assetNow(){ const a = availLiveUsd();' in PCT_MOD, '비중 슬라이더가 가용 자산(실시간)을 쓰지 않습니다'
+assert 'const a = availLiveUsd();' in HTML[HTML.find('function defaultMargin(){'):HTML.find('function defaultMargin(){') + 200], \
+    'defaultMargin 이 가용 자산(실시간)을 쓰지 않습니다'
+assert 'function availLiveUsd()' in HTML and 'return availAsset();' in HTML[HTML.find('function availLiveUsd()'):HTML.find('function availLiveUsd()') + 400], \
+    '스냅샷이 없을 때 기록 기준(availAsset)으로 돌아가지 않습니다'
 assert 'const tied' in HTML[HTML.find('function renderAssetCard(){'):HTML.find('function renderAssetCard(){') + 1200], \
     '자산현황 카드가 묶인 증거금을 계산하지 않습니다'
-assert 'const before = availAsset();' in HTML, '잔액 맞추기가 가용 자산 기준이 아닙니다'
+assert 'const before = availAsset();' in HTML, '잔액 맞추기가 기록 기준 가용 자산 기준이 아닙니다'
 
 PRELUDE = r"""
 globalThis.window = globalThis;

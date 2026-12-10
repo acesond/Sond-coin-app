@@ -19,7 +19,7 @@
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
 - `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
 - `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
-- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지) 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-live-avail.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지) 테스트(모두 가짜 서버·가짜 네트워크).
 
 ## ⚡ 일정 대응 지침 — 메인 화면 최상단 (2026-12-03 추가, 이슈 #107)
 
@@ -190,6 +190,19 @@
 - **실패하면 기존 계산으로** — 호출 실패·`snapshot: null`(스케줄러가 아직 안 올림)·`totals.totalUsdt` 없음이면 카드가 지금까지의 기록 계산 그대로 돌아가고, 「⚪ 바이낸스 실시간 · 대기」 줄에 이유가 나옵니다. 받은 값이 30분보다 오래되면 노란 **「오래됨」** 배지로 바뀝니다.
 - **캐시** — 마지막 성공 스냅샷은 `localStorage 'maeyo.binance.live.v1'` 에 남겨 앱을 다시 열어도 바로 보여 줍니다(시각·신선도 함께 표시). 「지금 확인」 단추로 즉시 다시 받을 수 있습니다.
 - **읽기 전용** — 이 경로는 GET 한 번뿐이고 시트에 아무것도 쓰지 않습니다(POST 없음). 테스트는 `scripts/test-binance-live.py` 87항목 + 헤드리스 크로미움 화면 확인 14항목.
+
+### 가용 자산·증거금을 실시간 장부 하나로 (2026-12-10 추가)
+
+「코인앱 가용자산이랑 증거금 달라 수정해줘 · 실시간 반영으로 바꿔 가용자산을」 요청으로, 카드의 큰 숫자(거래소 가용)와 증거금(매매기록의 투입 증거금)이 서로 다른 장부를 섞던 것을 **한 장부**로 맞췄습니다.
+
+- **왜 달랐나** — 큰 숫자는 바이낸스 `futures.available` 이었는데, 그 아래 증거금은 기록의 `margin` 합계였고, 계산기의 가용 자산(권장 증거금·비중 슬라이더·기본 증거금)은 또 `availAsset()`(초기 + 실현 − 출금 − 기록 증거금)이라 세 숫자가 각각 다른 기준이었습니다.
+- **지금 기준** (`availLiveUsd()` · `tiedLiveUsd()` · `totalLiveUsd()`)
+  - **증거금** = 선물 지갑 증거금잔고(지갑 + 미실현) − 거래소 가용 → 거래소가 실제로 묶고 있는 금액
+  - **가용 자산** = 선물 지갑 증거금잔고 − 증거금 → `가용 + 증거금 = 지갑 잔고`, `총 자산 − 현물·자금 = 가용 + 증거금`
+  - **실시간 반영** — 스냅샷을 받은 뒤 이 앱에서 한 일을 그 위에 더합니다: 진입은 증거금 ↑·가용 ↓, 청산(부분 청산 포함)은 그 증거금 복귀 + 실현 순손익, 그리고 **지금 미실현 손익**만큼 가용이 가격을 따라 움직입니다(앱 진행 기록 수와 거래소 포지션 수가 같을 때만).
+  - 스냅샷이 없으면 지금까지처럼 **기록 기준**(총 자산 − 묶인 증거금)으로 돌아갑니다.
+- **화면** — 큰 숫자 = **가용 자산 [실시간]**, 그 아래 `총 자산 − 증거금 = 가용` 한 줄, 「기록 기준」 값은 따로 병기. 증거금이 0이면 「증거금 0 — 전액 가용」.
+- **초기 금액·매매기록·잔액 보정·출금·시트 동기화는 그대로** — 화면 표시와 계산기 기준만 바뀝니다. 테스트는 `scripts/test-live-avail.py` 49항목.
 
 ## 자동 알림 (ntfy)
 

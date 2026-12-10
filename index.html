@@ -7283,7 +7283,7 @@ function riskTierFor(side){
   return { key: base.key, pct: base.pct, cap: base.cap, label: base.label, hint: h, n: n, check: !!a };
 }
 function riskMarginFor(p){
-  const asset = availAsset();          /* 가용 = 총 자산 − 진행 중 증거금 (이슈 #36) */
+  const asset = availLiveUsd();        /* 가용 = 거래소 실시간 가용(스냅샷 뒤 진입·청산·미실현 반영) — 없으면 기록 기준 */
   const width = stopWidthPct(p);
   const lev = clamp(parseInt(p.lev, 10) || 5, 1, 50);
   const tier = riskTierFor(p.side === 'long' ? 'long' : 'short');
@@ -7307,16 +7307,18 @@ function renderMarginNote(rm, manual){
   const pctTxt = Math.round(t.pct * 100) + '%';
   const fmEl = $('#fMargin');
   const curPct = pctOfMargin(fmEl ? parseFloat(fmEl.value) : NaN);
+  /* 계산기 기준이 «거래소 실시간 가용»인지 «기록 기준»인지 문구에 드러냅니다 */
+  const avKr = (typeof bnLiveOk === 'function' && bnLiveOk()) ? '가용 자산(실시간)' : '가용 자산';
   let txt;
   if (!isNum(rm.margin)){
     txt = isNum(rm.asset) && rm.asset > 0
-      ? '진입가·손절가를 넣으면 가용 자산 <b>' + Math.round(rm.asset) + '</b> USDT · <b>' + pctTxt + '</b> 리스크(' + t.label + ') 기준 증거금을 계산합니다.'
+      ? '진입가·손절가를 넣으면 ' + avKr + ' <b>' + Math.round(rm.asset) + '</b> USDT · <b>' + pctTxt + '</b> 리스크(' + t.label + ') 기준 증거금을 계산합니다.'
       : '자산현황을 먼저 입력하면 증거금을 계산합니다.';
   } else if (manual){
-    txt = '직접 고른 증거금 사용 중' + (isNum(curPct) ? ' (가용 자산 대비 <b>' + (Math.round(curPct * 10) / 10) + '%</b>)' : '') +
-          ' — 가용 자산 <b>' + Math.round(rm.asset) + '</b> USDT · <b>' + pctTxt + '</b> 리스크(' + t.label + ') 기준 권장 <b>' + rm.margin + '</b> USDT';
+    txt = '직접 고른 증거금 사용 중' + (isNum(curPct) ? ' (' + avKr + ' 대비 <b>' + (Math.round(curPct * 10) / 10) + '%</b>)' : '') +
+          ' — ' + avKr + ' <b>' + Math.round(rm.asset) + '</b> USDT · <b>' + pctTxt + '</b> 리스크(' + t.label + ') 기준 권장 <b>' + rm.margin + '</b> USDT';
   } else {
-    txt = '가용 자산 <b>' + Math.round(rm.asset) + '</b> USDT 대비 <b>' + pctTxt + '</b> 리스크(<b>' +
+    txt = avKr + ' <b>' + Math.round(rm.asset) + '</b> USDT 대비 <b>' + pctTxt + '</b> 리스크(<b>' +
           escHtml(t.label) + '</b> · 손절 시 <b>' + (rm.risk > 0 ? '-' : '') + rm.risk.toFixed(1) + '</b> USDT) 기준 자동 입력' +
           (rm.capped ? ' · 상한 ' + Math.round(t.cap * 100) + '% 적용' : '');
   }
@@ -7338,9 +7340,9 @@ function refreshAutoMargin(){
 }
 /* ---------- 증거금 비중(%) 슬라이더 ----------
    슬라이더 → 증거금 = 가용 자산 × % / 100 (수동 고정)
-   · 가용 자산 = 총 자산 − 진행 중 포지션 증거금(이슈 #36) — 이미 들어간 포지션의 증거금은 빼고 계산합니다.
+   · 가용 자산 = 거래소 실시간 가용(스냅샷 뒤 진입·청산·미실현 반영) — 스냅샷이 없으면 총 자산 − 묶인 증거금(이슈 #36).
    증거금 직접 입력·[🔄 자동](2% 리스크) → 슬라이더 위치와 % 배지를 가용 자산 대비 비율로 역산해 같이 움직입니다. */
-function assetNow(){ const a = availAsset(); return isNum(a) && a > 0 ? a : NaN; }
+function assetNow(){ const a = availLiveUsd(); return isNum(a) && a > 0 ? a : NaN; }
 function pctOfMargin(margin){
   const a = assetNow();
   return isNum(a) && isNum(margin) && margin > 0 ? margin / a * 100 : NaN;
@@ -10296,10 +10298,14 @@ function bnLiveAvail(){
   if (!bnLiveOk()) return NaN;
   return (isNum(bnLive.avail) && bnLive.avail >= 0) ? bnLive.avail : bnLive.total;
 }
-/* 화면에 쓸 가용 자산 — 바이낸스 값이 있으면 그것, 없으면 기존 기록 계산 */
-function bnDisplayAvail(){
-  const v = bnLiveAvail();
-  return isNum(v) ? Math.round(Math.max(0, v) * 100) / 100 : availAsset();
+/* 화면에 쓸 가용 자산 — 바이낸스 값이 있으면 그것(실시간 반영), 없으면 기존 기록 계산 */
+function bnDisplayAvail(){ return availLiveUsd(); }
+/* 선물 지갑 «증거금잔고» = 지갑 잔액 + 미실현 손익 (바이낸스 totalMarginBalance 와 같은 뜻) */
+function bnMarginBalance(){
+  if (!bnLiveOk()) return NaN;
+  const w = isNum(bnLive.wallet) ? bnLive.wallet : NaN;
+  const u = isNum(bnLive.unreal) ? bnLive.unreal : 0;
+  return isNum(w) ? w + u : NaN;
 }
 function bnLoadLive(){
   bnLoadTried = true;
@@ -10337,6 +10343,10 @@ function bnApplySnapshot(snap){
   bnErr = '';
   try { store(BN_LIVE_KEY, bnLive); } catch (e) {}
   bnRenderLive();
+  /* 새 스냅샷이 오면 가용자산·증거금·원화를 바로 다시 그립니다(실시간 반영) */
+  if (typeof renderAssetCard === 'function') renderAssetCard();
+  if (typeof updateFxDisplays === 'function') updateFxDisplays();
+  if (typeof refreshAutoMargin === 'function') refreshAutoMargin();
   return true;
 }
 function bnMarkError(msg){ bnErr = String(msg || '').slice(0, 120); bnRenderLive(); }
@@ -10352,18 +10362,21 @@ function bnInnerHtml(){
   const t = bnLive, stale = bnStale(), u = t.unreal;
   const uCls = isNum(u) ? (u > 0 ? 'up' : u < 0 ? 'down' : '') : '';
   const g = v => isNum(v) ? v.toFixed(2) : '—';
+  /* 가용·증거금은 카드 큰 숫자와 같은 «실시간» 장부 값입니다 — 스냅샷 뒤 이 앱의 진입·청산·미실현까지 반영 */
+  const lvA = availLiveUsd(), lvM = tiedLiveUsd();
   return '<div class="bn-h"><b>🟢 바이낸스 실시간</b>' +
       (stale ? '<span class="bn-stale-t">오래됨</span>' : '<span class="bn-live-dot">LIVE</span>') +
       '<span class="bn-t">' + escHtml(bnFetchedTxt()) + '</span></div>' +
-    '<div class="bn-main"><span class="bn-l">총 자산</span><b class="num">' + g(t.total) + '</b><span class="bn-u">USDT</span>' +
-      '<span class="bn-krw">' + krwAmt(t.total) + '</span></div>' +
+    '<div class="bn-main"><span class="bn-l">총 자산</span><b class="num">' + g(totalLiveUsd()) + '</b><span class="bn-u">USDT</span>' +
+      '<span class="bn-krw">' + krwAmt(totalLiveUsd()) + '</span></div>' +
     '<div class="bn-grid">' +
       '<span><i>선물 지갑</i><b>' + g(t.wallet) + '</b></span>' +
-      '<span><i>가용</i><b>' + g(t.avail) + '</b></span>' +
+      '<span><i>가용</i><b>' + g(isNum(lvA) ? lvA : t.avail) + '</b></span>' +
+      '<span><i>증거금</i><b>' + g(isNum(lvM) ? lvM : NaN) + '</b></span>' +
       '<span><i>미실현</i><b class="' + uCls + '">' + (isNum(u) ? usd2(u) : '—') + '</b></span>' +
-      '<span><i>현물</i><b>' + g(t.spotValue) + '</b></span>' +
     '</div>' +
     '<div class="bn-f">' +
+      (isNum(t.spotValue) ? '현물 ' + t.spotValue.toFixed(2) + ' · ' : '') +
       (t.positions > 0 ? '포지션 ' + t.positions + '건 · ' : '') +
       (t.orders > 0 ? '미체결 ' + t.orders + '건 · ' : '') +
       (isNum(t.realized) ? ((t.days > 0 ? '최근 ' + t.days + '일 실현 ' : '누적 실현 ') + usd2(t.realized) + ' USDT') : '') +
@@ -10644,9 +10657,98 @@ function availAsset(){
   if (!isNum(cur)) return NaN;
   return Math.round(Math.max(0, cur - tiedMarginUsd()) * 100) / 100;
 }
+/* ---------- 실시간 가용 자산 · 증거금 (가용자산·증거금을 한 기준으로) ----------
+   「가용자산이랑 증거금이 달라」 — 화면 큰 숫자는 바이낸스 실시간 «가용»인데 증거금은 매매기록의
+   투입 증거금이라 서로 다른 장부를 섞어 보여 주고 있었고, 그 가용자산으로 잡는 증거금(2% 리스크·
+   비중 슬라이더·기본 증거금)은 또 «기록 기준»(초기 + 실현 − 출금 − 묶인 증거금)이라 화면 숫자와
+   어긋났습니다. 이제 가용자산·증거금·총 자산을 «한 장부»로 계산합니다.
+   · 스냅샷이 있으면 기준은 거래소입니다
+       증거금 = 선물 지갑 증거금잔고(지갑 + 미실현) − 거래소 가용   ← 거래소가 실제로 묶고 있는 금액
+       가용   = 선물 지갑 증거금잔고 − 증거금                      ← ⇒ 가용 + 증거금 = 지갑 잔고
+       총 자산 = 선물 지갑 증거금잔고 + 현물 + 자금                 ← ⇒ 총 자산 − 현물·자금 = 가용 + 증거금
+   · 여기에 «스냅샷을 받은 뒤 이 앱에서 생긴 변화»를 더해 지금 값을 만듭니다(실시간 반영).
+       – 스냅샷 뒤 새로 연 포지션: 증거금 ↑ · 가용 ↓
+       – 스냅샷 뒤 청산(부분 청산 포함): 그 증거금은 가용으로 복귀, 실현 순손익도 가용에 반영
+       – 실시간 미실현 손익 변화: 가용이 가격을 따라 움직입니다(교차증거금과 같은 뜻).
+         앱의 진행 기록 수와 거래소 포지션 수가 다르면(장부가 어긋난 상태) 미실현은 건드리지 않습니다.
+   · 스냅샷이 없으면 지금까지처럼 「기록 기준」(총 자산 − 묶인 증거금)입니다.
+   · 초기 금액·매매기록·잔액 보정·출금·시트 동기화는 이 계산으로 바뀌지 않습니다(화면 표시만). */
+function bnLedgerSince(at){
+  const out = { margin: 0, pnl: 0 };
+  const since = isNum(at) && at > 0 ? at : 0;
+  (Array.isArray(tradeLog) ? tradeLog : []).forEach(e => {
+    if (!e) return;
+    const m = marginOf(e);
+    const openAt = isNum(e.at) ? e.at : 0;
+    if (e.status === 'open'){
+      if (openAt > since && isNum(m)) out.margin += m;      /* 스냅샷 뒤 새로 연 포지션 */
+      return;
+    }
+    const closedAt = isNum(e.exitAt) ? e.exitAt : (isNum(e.marginAt) ? e.marginAt : 0);
+    if (!(closedAt > since)) return;                        /* 스냅샷 전에 이미 끝난 기록 */
+    const p = netPnlUsd(e, e.roe);
+    if (openAt > since){ if (isNum(p)) out.pnl += p; }      /* 열고 닫은 기록 — 증거금은 들어왔다 나감 */
+    else { if (isNum(m)) out.margin -= m; if (isNum(p)) out.pnl += p; }
+  });
+  out.margin = Math.round(out.margin * 100) / 100;
+  out.pnl = Math.round(out.pnl * 100) / 100;
+  return out;
+}
+/* 진행 기록의 «지금» 미실현 손익 — 한 종목이라도 현재가를 모르면 NaN(그럴 땐 미실현 보정을 건너뜀) */
+function bnOpenPnlLive(){
+  let sum = 0, bad = false;
+  (Array.isArray(tradeLog) ? tradeLog : []).forEach(e => {
+    if (!e || e.status !== 'open') return;
+    const px = livePriceOf(e.sym);
+    if (!isNum(px)){ bad = true; return; }
+    const v = pnlUsd(e, roeOf(e.entry, px, e.side, e.lev || 5));
+    const f = hasFeeRecord(e) ? feeUsdOf(e) : NaN;
+    sum += isNum(v) ? (isNum(f) ? Math.round((v - f) * 100) / 100 : v) : 0;
+  });
+  return bad ? NaN : Math.round(sum * 100) / 100;
+}
+/* 스냅샷 뒤 가격이 움직인 만큼의 미실현 변화 — 앱·거래소 포지션 수가 같을 때만 */
+function bnUnrealDrift(){
+  if (typeof bnLiveOk !== 'function' || !bnLiveOk() || !isNum(bnLive.unreal)) return 0;
+  const nRec = openCount();
+  const nBn = isNum(bnLive.positions) ? bnLive.positions : 0;
+  if (nRec === 0 || nRec !== nBn) return 0;
+  const live = bnOpenPnlLive();
+  return isNum(live) ? Math.round((live - bnLive.unreal) * 100) / 100 : 0;
+}
+/* 증거금 (실시간) — 거래소 사용 증거금 + 스냅샷 뒤 진입·청산 변동. 스냅샷이 없으면 기록 기준. */
+function tiedLiveUsd(){
+  if (typeof bnLiveOk !== 'function' || !bnLiveOk()) return tiedMarginUsd();
+  const mb = (typeof bnMarginBalance === 'function') ? bnMarginBalance() : NaN, baseAvail = bnLiveAvail();
+  if (!isNum(mb) || !isNum(baseAvail)) return tiedMarginUsd();
+  const L = bnLedgerSince(bnLive.fetchedAt);
+  const used = Math.max(0, mb - baseAvail);               /* 거래소가 지금 묶고 있는 증거금 */
+  return Math.round(Math.max(0, used + L.margin) * 100) / 100;
+}
+/* 가용 자산 (실시간) — 선물 지갑 증거금잔고 − 증거금 (스냅샷 뒤 변동·미실현 포함) */
+function availLiveUsd(){
+  if (typeof bnLiveOk !== 'function' || !bnLiveOk()) return availAsset();
+  const mb = (typeof bnMarginBalance === 'function') ? bnMarginBalance() : NaN;
+  if (!isNum(mb)){
+    const v = bnLiveAvail();                                /* 지갑 값이 없으면 거래소 가용 그대로 */
+    return isNum(v) ? Math.round(Math.max(0, v) * 100) / 100 : availAsset();
+  }
+  const L = bnLedgerSince(bnLive.fetchedAt);
+  const usable = mb + L.pnl + bnUnrealDrift();              /* 지금 선물 계정의 증거금잔고 */
+  return Math.round(Math.max(0, usable - tiedLiveUsd()) * 100) / 100;
+}
+/* 총 자산 (실시간) — 선물 지갑(가용+증거금) + 현물 + 자금 */
+function totalLiveUsd(){
+  if (typeof bnLiveOk !== 'function' || !bnLiveOk()) return currentAsset();
+  const a = availLiveUsd(), t = tiedLiveUsd();
+  if (!isNum(a) || !isNum(t)) return currentAsset();
+  const spot = isNum(bnLive.spotValue) ? bnLive.spotValue : 0;
+  const fund = isNum(bnLive.fundValue) ? bnLive.fundValue : 0;
+  return Math.round((a + t + spot + fund) * 100) / 100;
+}
 /* 기본 증거금도 가용 자산 기준 — 가용이 0이면 0(빈 칸)이고, 자산 데이터가 깨졌을 때만 옛 기본값을 씁니다. */
 function defaultMargin(){
-  const a = availAsset();
+  const a = availLiveUsd();
   if (isNum(a)) return Math.round(Math.max(0, a) * 100) / 100;
   return ASSET_DEFAULT;
 }
@@ -10678,7 +10780,7 @@ function fixCurrentAsset(inp){
   const raw = (inp && inp.value !== undefined) ? inp.value : inp;
   const target = parseFloat(raw);
   if (!isNum(target) || target < 0){ toast('가용 자산 확인', '0 이상의 USDT 금액을 입력하세요.'); return; }
-  const before = availAsset();          /* 화면에 보이는 숫자(가용 자산)를 기준으로 차액을 냅니다 */
+  const before = availAsset();          /* 보정은 «기록 기준» 가용을 움직입니다 — 화면의 실시간 값은 거래소가 정합니다 */
   const delta = Math.round((target - before) * 100) / 100;
   if (!isNum(delta) || Math.abs(delta) < 0.005){
     toast('이미 맞습니다', '가용 자산 ' + before.toFixed(2) + ' USDT와 같은 금액입니다.');
@@ -10691,9 +10793,10 @@ function fixCurrentAsset(inp){
   saveAssetState();
   renderJournal();
   refreshAutoMargin();
-  toast('잔액 맞춤', '가용 ' + before.toFixed(2) + ' → ' + target.toFixed(2) + ' USDT · 보정 ' + usd2(delta) +
+  toast('잔액 맞춤', '기록 기준 가용 ' + before.toFixed(2) + ' → ' + target.toFixed(2) + ' USDT · 보정 ' + usd2(delta) +
+    ' · 화면의 실시간 가용은 거래소 값 그대로' +
     ' · 초기 금액 ' + baseAsset().toFixed(2) + ' U는 그대로' +
-    (tiedMarginUsd() > 0 ? ' · 묶인 증거금 ' + tiedMarginUsd().toFixed(2) + ' U도 그대로' : ''));
+    (tiedMarginUsd() > 0 ? ' · 기록 묶인 증거금 ' + tiedMarginUsd().toFixed(2) + ' U도 그대로' : ''));
 }
 function delCorrection(id){
   const list = Array.isArray(assetState.corr) ? assetState.corr : [];
@@ -10732,6 +10835,9 @@ function delWithdrawal(id){
 function renderAssetCard(){
   const el = $('#jAsset');
   if (!el) return;
+  /* 자산현황 칸에 입력 중이면 다시 그리지 않습니다 — 스냅샷이 갱신되며 입력값을 지우지 않도록 */
+  const ae = (typeof document !== 'undefined' && document) ? document.activeElement : null;
+  if (ae && ae.tagName === 'INPUT' && ae.closest && ae.closest('#jAsset')) return;
   const wd = totalWithdrawals(), real = realizedPnlUsd();
   const adj = totalCorrections(), base = baseAsset();
   /* «초기 금액에 맞춘 실현 손익» (#101) — 초기 금액 + 실현 손익 − 출금 = 잔액이 그대로 맞아떨어지게,
@@ -10741,13 +10847,18 @@ function renderAssetCard(){
   const tied = tiedMarginUsd(), avail = availAsset(), nOpen = openCount();
   const autoMg = tradeLog.filter(e => e && e.marginAuto).length;
   const availTxt = isNum(avail) ? avail : cur;
-  /* 바이낸스 실시간 스냅샷(?action=binance) — 있으면 이 값이 화면의 기준이 됩니다 */
+  /* 바이낸스 스냅샷(?action=binance) — 있으면 «실시간» 장부가 화면 기준입니다.
+     가용·증거금·총 자산을 같은 장부로 계산해 화면에서 그대로 맞아떨어집니다:
+       총 자산 − 현물·자금 = 선물 지갑 = 가용 + 증거금
+     스냅샷을 받은 뒤 이 앱에서 진입·청산한 기록과 실시간 미실현 변동까지 더한 «지금» 값입니다. */
   const bk = (typeof bnLiveOk === 'function') ? bnLiveOk() : false;
-  const bTotal = bk ? bnLive.total : NaN;
-  const bAvail = bk ? bnLiveAvail() : NaN;
+  const lAvail = bk ? availLiveUsd() : NaN;
+  const lTied = bk ? tiedLiveUsd() : NaN;
+  const lTotal = bk ? totalLiveUsd() : NaN;
   const bUnreal = (bk && isNum(bnLive.unreal)) ? bnLive.unreal : NaN;
-  const shownAvail = bk ? Math.round(Math.max(0, isNum(bAvail) ? bAvail : bTotal) * 100) / 100 : availTxt;
-  const bDiff = bk ? Math.round((bTotal - cur) * 100) / 100 : NaN;
+  const shownAvail = isNum(lAvail) ? lAvail : availTxt;
+  const bDiff = bk && isNum(lTotal) ? Math.round((lTotal - cur) * 100) / 100 : NaN;
+  const lSpot = bk ? (isNum(bnLive.spotValue) ? bnLive.spotValue : 0) + (isNum(bnLive.fundValue) ? bnLive.fundValue : 0) : 0;
   const cls = v => !isNum(v) ? '' : v > 0 ? 'up' : v < 0 ? 'down' : '';
   const ws = assetState.withdrawals.slice().sort((a, b) => b.at - a.at);
   const cs = (Array.isArray(assetState.corr) ? assetState.corr : []).slice().sort((a, b) => b.at - a.at);
@@ -10770,10 +10881,18 @@ function renderAssetCard(){
       ? '<div class="ass-eq-sub">실현 손익 = 매매 손익 <b class="' + cls(real) + '">' + usd2(real) + '</b> ' +
         (adj > 0 ? '+ ' : '− ') + '잔액 맞추기 <b>' + Math.abs(adj).toFixed(2) + '</b> · 초기 금액에 맞춘 값</div>'
       : '') +
-    '<div class="ass-main"><span class="ass-l">' + (bk ? '바이낸스 가용 자산' : tied > 0 ? '가용 자산' : '현재 자산') + '</span><span class="ass-v num">' + shownAvail.toFixed(2) + '</span><span class="ass-u">USDT</span>' +
+    '<div class="ass-main"><span class="ass-l">' + (tied > 0 || bk ? '가용 자산' : '현재 자산') + '</span><span class="ass-v num">' + shownAvail.toFixed(2) + '</span><span class="ass-u">USDT</span>' +
+      (bk ? '<span class="ass-eq-tag">실시간</span>' : '') +
       (bk && isNum(bUnreal) ? '<span class="ass-open ' + cls(bUnreal) + '">미실현 ' + usd2(bUnreal) + '</span>' : hasOpen ? '<span class="ass-open ' + cls(op) + '">미실현 참고 ' + usd2(op) + '</span>' : '') + '</div>' +
     (bk
-      ? '<div class="ass-diff">총 자산 <b>' + bTotal.toFixed(2) + '</b> · 가용 <b>' + shownAvail.toFixed(2) + '</b> · 기록 기준 <b>' + cur.toFixed(2) + '</b>' +
+      ? '<div class="ass-split">' +
+        '<span class="ass-si"><span>총 자산</span><b>' + (isNum(lTotal) ? lTotal.toFixed(2) : '—') + '</b></span>' +
+        (isNum(lTied) && lTied > 0
+          ? '<span class="ass-op">−</span><span class="ass-si"><span>증거금</span><b class="tied">' + lTied.toFixed(2) + '</b><small>' + (nOpen > 0 ? '진행 ' + nOpen + '건' : '거래소') + '</small></span>' +
+            '<span class="ass-op">=</span><span class="ass-si avail"><span>가용</span><b>' + shownAvail.toFixed(2) + '</b></span>'
+          : '<span class="ass-none">증거금 0 — 전액 가용</span>') +
+      '</div>' +
+      '<div class="ass-diff">현물·자금 <b>' + lSpot.toFixed(2) + '</b> · 기록 기준 <b>' + cur.toFixed(2) + '</b>' +
         (tied > 0 ? ' (기록 묶임 ' + tied.toFixed(2) + ')' : '') +
         ' · 차이 <b class="' + cls(bDiff) + '">' + usd2(bDiff) + '</b></div>'
       : '<div class="ass-split">' +
@@ -10815,7 +10934,7 @@ function renderAssetCard(){
       ws.map(w => '<div class="ass-wd-i"><span class="ass-wd-t">' + kst(w.at, true) + ' · <span>' + escHtml(w.memo || '메모 없음') + '</span></span>' +
         '<span class="ass-wd-n">-' + (+w.usd).toFixed(2) + '</span>' +
         '<button class="j-mini warn" data-wdel="' + w.id + '" type="button">삭제</button></div>').join('') + '</div>' : '') +
-    '<div class="ass-note">현재 자산이 바이낸스 앱과 다르면 <b>가용 잔액 맞추기</b>에 실제 가용(사용 가능) 잔액을 넣고 [맞추기]를 누르세요 — 차액을 <b>잔액 맞추기</b>로 남기고 가용 잔액만 맞춥니다(매매 기록·출금은 그대로). <b>실현 손익</b>은 <b>매매 손익 + 잔액 맞추기</b>로, <b>초기 금액 + 실현 손익 − 출금 = 잔액</b>이 그대로 맞아떨어지게 보여 줍니다. 잔액을 맞춘 뒤에 지난 기록의 증거금이 자동으로 복구되거나 수수료·손익이 고쳐지면 그 차이는 <b>과거 기록 다시 계산</b> 보정으로 흡수되어 맞춘 잔액·실현 손익이 흔들리지 않습니다 — 잔액을 움직이는 건 <b>새 거래 청산과 새 출금</b>뿐입니다. <b>총 자산</b>은 초기 금액 + 실현 손익 − 출금이고, 진행 중 포지션에 투입한 <b>증거금</b>은 총 자산에는 그대로 있는 대신 <b>가용 자산에서만</b> 빠집니다 — 익절·손절·수동 청산(부분 청산은 남은 비중만큼 유지)하면 다시 가용으로 돌아오고 실현 손익도 함께 반영됩니다. <b>순수 매매 수익률</b>은 <b>실현 순손익 ÷ 초기 시드</b>로 계산하며 <b>출금·보정은 들어가지 않습니다</b> — 출금은 잔액(총 자산)에서만 빠지고 성과를 나타내지 않습니다. 증거금 비중(%)·권장 증거금도 가용 자산 기준입니다. <b>초기 금액</b>은 위 칸에 넣고 <b>[저장]</b>을 눌렀을 때만 바뀌며, 잔액 맞추기·과거 기록 재계산·매매기록 추가·수정·삭제·시트 동기화·새로고침·다른 기기 접속으로는 바뀌지 않습니다(🔒). 초기 금액·보정·출금 내역은 ' + (syncEnabled() ? '구글 시트와 함께 저장됩니다.' : '이 기기에만 저장됩니다.') + ' 실현 손익은 기록마다 입력한 <b>투입 증거금 × 실현 ROE</b>에서 <b>왕복 수수료</b>를 뺀 순손익으로 계산하며, 진행 중 포지션의 미실현 손익은 현재가 기준 참고값(예상 수수료 차감)입니다.</div>';
+    '<div class="ass-note"><b>가용 자산·증거금은 바이낸스 실시간 장부</b>입니다 — 스냅샷의 지갑·가용·미실현에 <b>그 뒤 이 앱에서 한 진입·부분 청산·청산과 지금 미실현</b>을 더해, <b>총 자산 − 증거금 = 가용 자산</b>이 화면에서 그대로 맞아떨어집니다(스냅샷이 없으면 기록 기준). 아래 「기록 기준」은 초기 금액 + 실현 손익 − 출금으로 따로 보여 줍니다. 현재 자산이 바이낸스 앱과 다르면 <b>가용 잔액 맞추기</b>에 실제 가용(사용 가능) 잔액을 넣고 [맞추기]를 누르세요 — 차액을 <b>잔액 맞추기</b>로 남겨 «기록 기준» 가용만 맞춥니다(매매 기록·출금은 그대로). <b>실현 손익</b>은 <b>매매 손익 + 잔액 맞추기</b>로, <b>초기 금액 + 실현 손익 − 출금 = 잔액</b>이 그대로 맞아떨어지게 보여 줍니다. 잔액을 맞춘 뒤에 지난 기록의 증거금이 자동으로 복구되거나 수수료·손익이 고쳐지면 그 차이는 <b>과거 기록 다시 계산</b> 보정으로 흡수되어 맞춘 잔액·실현 손익이 흔들리지 않습니다 — 잔액을 움직이는 건 <b>새 거래 청산과 새 출금</b>뿐입니다. <b>총 자산</b>은 초기 금액 + 실현 손익 − 출금이고, 진행 중 포지션에 투입한 <b>증거금</b>은 총 자산에는 그대로 있는 대신 <b>가용 자산에서만</b> 빠집니다 — 익절·손절·수동 청산(부분 청산은 남은 비중만큼 유지)하면 다시 가용으로 돌아오고 실현 손익도 함께 반영됩니다. <b>순수 매매 수익률</b>은 <b>실현 순손익 ÷ 초기 시드</b>로 계산하며 <b>출금·보정은 들어가지 않습니다</b> — 출금은 잔액(총 자산)에서만 빠지고 성과를 나타내지 않습니다. 증거금 비중(%)·권장 증거금도 가용 자산(실시간) 기준입니다. <b>초기 금액</b>은 위 칸에 넣고 <b>[저장]</b>을 눌렀을 때만 바뀌며, 잔액 맞추기·과거 기록 재계산·매매기록 추가·수정·삭제·시트 동기화·새로고침·다른 기기 접속으로는 바뀌지 않습니다(🔒). 초기 금액·보정·출금 내역은 ' + (syncEnabled() ? '구글 시트와 함께 저장됩니다.' : '이 기기에만 저장됩니다.') + ' 실현 손익은 기록마다 입력한 <b>투입 증거금 × 실현 ROE</b>에서 <b>왕복 수수료</b>를 뺀 순손익으로 계산하며, 진행 중 포지션의 미실현 손익은 현재가 기준 참고값(예상 수수료 차감)입니다.</div>';
   const initEl = $('#assInit'), saveEl = $('#assSave'), wdEl = $('#assWd'), wmEl = $('#assWdMemo'), addEl = $('#assWdAdd');
   const fixEl = $('#assFix'), fixGo = $('#assFixGo'), bnNowEl = $('#bnNow');
   if (bnNowEl) bnNowEl.addEventListener('click', () => { if (typeof bnRefresh === 'function') bnRefresh(); });

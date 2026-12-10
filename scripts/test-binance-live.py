@@ -144,7 +144,7 @@ globalThis.__run = async function(){
   renderAssetCard();
   h = card();
   ok('2-6 큰 숫자 = 바이낸스 가용 980.66', h.indexOf('<span class="ass-v num">980.66</span>') >= 0, '');
-  ok('2-7 라벨 «바이낸스 가용 자산»', h.indexOf('바이낸스 가용 자산') >= 0, '');
+  ok('2-7 라벨 «가용 자산» + «실시간» 배지', h.indexOf('가용 자산') >= 0 && h.indexOf('ass-eq-tag">실시간</span>') >= 0, '');
   ok('2-8 총 자산 980.68 표시', h.indexOf('980.68') >= 0, '');
   ok('2-9 선물 지갑·가용 칸', h.indexOf('선물 지갑') >= 0 && h.indexOf('<i>가용</i>') >= 0, '');
   ok('2-10 미실현 +0.00', h.indexOf('+0.00') >= 0, '');
@@ -180,7 +180,9 @@ globalThis.__run = async function(){
   renderAssetCard();
   h = card();
   ok('5-3 음수 미실현 표시', h.indexOf('미실현 -12.50') >= 0, '');
-  ok('5-4 큰 숫자 990.00', h.indexOf('<span class="ass-v num">990.00</span>') >= 0, '');
+  /* 스냅샷의 가용(990)이 증거금잔고(지갑 1000 + 미실현 -12.5 = 987.5)보다 클 수는 없습니다 —
+     실제 바이낸스에서는 available ≤ totalMarginBalance 이므로 화면은 증거금잔고를 상한으로 씨웁니다. */
+  ok('5-4 큰 숫자 987.50(증거금잔고 상한)', h.indexOf('<span class="ass-v num">987.50</span>') >= 0, '');
 
   /* ---------- 6) 가용이 없으면 총 자산으로 대신 ---------- */
   bnApplySnapshot(snap({ total: 500, noFutures: true }));
