@@ -51,8 +51,11 @@ assert 'const endIdx = xviewEndIdx(cs, state.viewEndT);' in DRAW, 'drawChart 가
 assert 'const win = xwindow(cs.length, visBars, endIdx);' in DRAW, '창 계산이 xwindow 로 모이지 않았습니다'
 assert 'const lastIdx = atLatest ? cs.length - 1 : end - 1;' in DRAW, \
     '최신가(cs.length-1)와 창 끝(end-1)이 분리되지 않았습니다'
-assert 'const FUT = (proj && state.showLines && atLatest) ? 28 : 0;' in DRAW, \
-    '과거를 볼 때 미래 예상 칸(FUT)이 남아 있습니다'
+# FUT 는 가설선뿐 아니라 «자동1선» 예상 경로에도 필요합니다(2026-12-14) — 과거를 볼 때는 둘 다 0.
+assert 'atLatest) ? 28 : 0;' in DRAW and 'state.showLines' in DRAW and 'state.auto1On && a1Proj' in DRAW, \
+    '과거를 볼 때 미래 예상 칸(FUT)이 남아 있습니다'  # 가설선·자동1선 둘 다 atLatest 에서만 FUT 를 씁니다
+assert 'const FUT = (((proj && state.showLines) || (state.auto1On && a1Proj)) && atLatest) ? 28 : 0;' in DRAW, \
+    'FUT 조건이 가설선·자동1선을 함께 보지 않습니다'
 assert 'const last = cs[lastIdx];' in DRAW, '현재가 배지가 창 끝 봉을 씁니다'
 assert 'const priceY = Y(cs[lastIdx].c);' in DRAW, '가설선 이름표 회피가 최신가를 쓰지 않습니다'
 assert 'if (proj && state.showLines && atLatest){' in DRAW, '과거를 볼 때 예상경로가 그려집니다'

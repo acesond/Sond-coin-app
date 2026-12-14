@@ -16,6 +16,8 @@
       언제나 «필요 조건»과 «직전 1H 마감» 두 줄을 함께 돌려준다.
    5) auto1GateRows() — 4개 게이트(3중 근거·진입가 ±0.35%·손익비 3:1·1H 확인봉)의 통과/미달.
    6) 카드 내용 — 1차·2차 목표에 진입가 대비 변동률(pctE1·pctE2)과 «4H 파동 → 1H 확인봉» 기준을 적는다.
+   7) 큰 차트 «자동1선» 예상 경로 — 진입→1차→2차 점선(화살촉·경유점)과 FUT,
+      auto1PathPts()·auto1PathColor() 의 순서·건너뛰기·색(롱=청록 · 숏=분홍).
 
    네트워크·거래소 호출 없음(가짜 판정값).
 """
@@ -36,6 +38,7 @@ def block(start, end, label):
 
 A1_MOD = block('/* 큰 차트에 겹칠 4개 수평선', '/* 🤖 자동 1 전용 4H 차트 그리기', '자동 1 선·타이밍·게이트')
 CHART_MOD = block('function drawA1Chart(v){', '/* 자동 1 진입 게이트 표', 'drawA1Chart')
+DRAW = block('function drawChart(){', '/* ------------------------- data flow', 'drawChart')
 CARD_HTML = block('<div class="card" id="auto1Card"', '<div class="card tight" id="tfList">', 'auto1Card')
 EV_HTML = block('<div class="card" id="evA1Card"', '<section id="scnSec">', 'evA1Card')
 RENDER_MOD = block('function renderAuto1Verdict(a){', '/* 자동 1 판정 → 타점 계획(#planSec)으로 내려가기', 'renderAuto1Verdict')
@@ -74,7 +77,7 @@ ok('2-4 칩을 누르면 toggleChartOverlay(\'auto1\')', "toggleChartOverlay('au
 ok('2-5 auto1 은 가설선과 별개 오버레이(overlayToggle 3종에 섞지 않음)',
    "const CHART_OVERLAYS = ['channel', 'monowave', 'lines'];" in HTML)
 ok('2-6 큰 차트가 자동 1 선을 계산해 범위에 넣고 그린다',
-   "const a1Lines = (state.auto1On && chart.a1v) ? auto1ChartLevels(chart.a1v) : [];" in HTML
+   "const a1Lines = a1v ? auto1ChartLevels(a1v) : [];" in HTML
    and 'if (state.auto1On && a1Lines.length){' in HTML)
 ok('2-7 힌트에 자동 1 선 색 설명이 붙는다', "파랑 = 자동 1 진입 · 빨강 = 손절 · 초록 = 1·2차" in HTML)
 ok('2-8 hover 마다 다시 계산하지 않게 판정을 chart.a1v 에 보관', 'chart.a1v = v;' in HTML)
@@ -90,6 +93,26 @@ ok('3-6 진입 게이트는 auto1GateRows 하나로 그린다', 'const rows = au
 ok('3-7 게이트 4개 이름', all(x in A1_MOD for x in ["name:'3중 근거'", "name:'진입가 ±0.35%'", "name:'손익비 3:1'", "name:'1H 확인봉'"]))
 ok('3-8 차트에 진입 방식 배지를 붙인다',
    'const m = entryMethodOf(v.h, { side:v.side, entry:h.entry, stop:h.stop }, price);' in CHART_MOD)
+
+# ---------------------------------------------------------------- 6) 큰 차트 자동 1 예상 경로
+A1PATH = DRAW[DRAW.find('자동 1 예상 경로 — «자동1선»'):] if '자동 1 예상 경로 — «자동1선»' in DRAW else ''
+ok('6-1 «자동1선» 이 켜지고 후보가 유효할 때만 경로를 그린다',
+   'if (state.auto1On && a1Proj && atLatest){' in DRAW
+   and 'const a1Proj = (a1v && a1v.ok && a1v.h) ? a1v : null;' in DRAW, 'a1Proj 조건')
+ok('6-2 가설선이 꺼져 있어도 자동 1 경로가 미래 칸(FUT)을 확보한다',
+   'const FUT = (((proj && state.showLines) || (state.auto1On && a1Proj)) && atLatest) ? 28 : 0;' in DRAW)
+ok('6-3 경로 점은 auto1PathPts·auto1PathColor 로 만든다(테스트와 같은 함수)',
+   'auto1PathPts(a1Proj.h, cs[lastIdx].c)' in DRAW and 'auto1PathColor(a1Proj)' in DRAW)
+ok('6-4 대시 간격 [4, 3] — 가설 경로 [5, 4] 와 구별', 'ctx.setLineDash([4, 3])' in A1PATH)
+ok('6-5 끝에 화살촉, 경유점에 속 빈 점',
+   'Math.atan2(a2[1] - b2[1], a2[0] - b2[0])' in A1PATH and 'arc(q[0], q[1], 2.2' in A1PATH
+   and "ctx.fillStyle = '#0b1320'; ctx.fill(); ctx.strokeStyle = acol;" in A1PATH)
+ok('6-6 가로 위치가 가설 경로(0.30·0.64·0.95)와 겹치지 않는다', '{ now:0, entry:0.22, t1:0.56, t2:0.90 }' in A1PATH)
+ok('6-7 목표가가 화면 밖일 때 거래량 칸으로 새지 않게 클립',
+   'ctx.rect(padL, yP, areaW, hPrice); ctx.clip();' in A1PATH)
+ok('6-8 화면 밖 목표도 가격 칸 안에 붙여 화살촉이 보인다',
+   'const Yc = p => clamp(Y(p), yP + 3, yP + hPrice - 3);' in A1PATH and 'Yc(q.p)]' in A1PATH)
+ok('6-9 힌트에 경로 색 설명이 붙는다', '점선 = 자동1 예상 경로' in HTML)
 
 # ---------------------------------------------------------------- 순수 함수 실행
 PRELUDE = r"""
@@ -185,6 +208,26 @@ globalThis.__run = function(){
   rows = auto1GateRows(V({ reason:'void', n:0, inZone:false, checks:[{ok:false},{ok:false},{ok:false}], rrOk:false, confOk:false }));
   ok('5-9 무효 상태에서도 4줄을 그대로 준다(전부 ✗)', rows.length === 4 && !rows.some(r => r.ok), rows.map(r => r.ok).join(','));
   ok('5-10 판정 전이면 빈 배열', auto1GateRows(null).length === 0);
+
+  /* ---- 7) auto1PathPts · auto1PathColor (큰 차트 자동 1 예상 경로) ---- */
+  let pp = auto1PathPts({ entry:103.82, stop:99, t1:110, t2:120 }, 103.5);
+  ok('7-1 경유점 순서: 현재가 → 진입 → 1차 → 2차',
+     pp.map(x => x.role).join(',') === 'now,entry,t1,t2' && pp[0].p === 103.5 && pp[3].p === 120,
+     pp.map(x => x.role + ' ' + x.p).join(' / '));
+  ok('7-2 현재가가 없으면 진입부터 시작',
+     auto1PathPts({ entry:100, t1:110, t2:120 }, null).map(x => x.role).join(',') === 'entry,t1,t2');
+  ok('7-3 없는 단계는 건너뛴다(2차 목표 없음)',
+     auto1PathPts({ entry:100, t1:110, t2:null }, 99).map(x => x.role).join(',') === 'now,entry,t1');
+  ok('7-4 0·NaN 가격은 경유점에서 빠진다',
+     auto1PathPts({ entry:0, t1:NaN, t2:120 }, 119).map(x => x.role).join(',') === 'now,t2');
+  ok('7-5 점이 2개 미만이면 선을 긋지 않는다(그리는 쪽 조건과 같음)',
+     auto1PathPts({}, 100).length === 1 && auto1PathPts(null, 100).length === 0
+     && auto1PathPts({ entry:100 }, 99.5).length === 2);
+  ok('7-6 롱=청록 · 숏=분홍',
+     auto1PathColor({ side:'long' }) === 'rgba(34,211,238,.95)'
+     && auto1PathColor({ side:'short' }) === 'rgba(244,114,182,.95)'
+     && auto1PathColor(null) === 'rgba(34,211,238,.95)',
+     auto1PathColor({ side:'short' }));
 
   return out;
 };

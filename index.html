@@ -4972,7 +4972,7 @@ function updateChartHint(){
   if (state.showMonowave) on.push('청록 = 모노웨이브');
   if (state.showLines) on.push('점선 = 가설선');
   if (state.showLines && extraChartLevels().length) on.push('보라 = 평단 · 금 = 물타기 · 하늘 = 예약');
-  if (state.auto1On) on.push('파랑 = 자동 1 진입 · 빨강 = 손절 · 초록 = 1·2차');
+  if (state.auto1On) on.push('파랑 = 자동 1 진입 · 빨강 = 손절 · 초록 = 1·2차 · 청록(숏 분홍) 점선 = 자동1 예상 경로');
   if (state.fibOn) on.push(state.fibMode === 'window' ? '보라·금 점선 = 화면 고저점 피보나치' : '보라·금 점선 = 피보나치');
   /* 진행 중 포지션이 있으면 차트에 1·2차 목표선 + ⏳ 도달 예상 배지가 붙습니다 (이슈 #69 재오픈) */
   if (chartPos()) on.push('⏳ 목표 도달 예상 = 1H·4H ATR(14) 추정');
@@ -6787,6 +6787,23 @@ function auto1ChartLevels(v){
     { role:'t1',    p:h.t1,    tag:'자동1 1차', col:'#22c55e', dash:[5, 4], w:1 },
     { role:'t2',    p:h.t2,    tag:'자동1 2차', col:'#86efac', dash:[5, 4], w:1 }
   ].filter(l => isNum(l.p) && l.p > 0);
+}
+/* 🤖 큰 차트 «자동1선» 예상 경로의 경유점 — 현재가 → 진입 → 1차 → 2차.
+   값이 없는 단계(2차 목표 없음 등)는 건너뛰고, 남은 점이 2개 이상일 때만 선을 긋습니다.
+   그리는 코드(drawChart)와 테스트가 같은 함수를 보므로 순서·개수가 어긋나지 않습니다. */
+function auto1PathPts(h, lastC){
+  if (!h) return [];
+  const out = [];
+  if (isNum(lastC)) out.push({ role:'now', p:lastC });
+  ['entry', 't1', 't2'].forEach(role => {
+    const p = h[role];
+    if (isNum(p) && p > 0) out.push({ role:role, p:p });
+  });
+  return out;
+}
+/* 자동 1 예상 경로 색 — 롱=청록, 숏=분홍 (진입·손절·목표 «수평선»과 구별되는 경로 색) */
+function auto1PathColor(v){
+  return (v && v.side === 'short') ? 'rgba(244,114,182,.95)' : 'rgba(34,211,238,.95)';
 }
 /* 자동 1 기준 1H 마감 타이밍 — renderVTiming() 이 그리는 박스와 같은 모양(need·lastLine·lastOk)으로 돌려줍니다.
    판정값(v.inZone · v.confOk · v.rrOk · v.reason)만 쓰고 새로 계산하지 않으므로 판정 카드와 어긋나지 않습니다. */
@@ -9233,7 +9250,11 @@ function drawChart(){
   const bound = state.showLines ? hypBound() : null;
   const proj = projFor(bound);
   const atLatest = xatLatest(endIdx, cs.length);
-  const FUT = (proj && state.showLines && atLatest) ? 28 : 0;   /* 과거를 볼 때는 미래 예상 칸을 비웁니다 */
+  /* 🤖 «자동1선» — 자동 1 예상 경로(진입→1차→2차 점선)도 미래 칸을 쓰므로,
+     가설선이 꺼져 있어도 자동 1 후보가 유효하면 같은 FUT 를 확보해 캔들이 오른쪽으로 뭉개지지 않게 합니다. */
+  const a1v = (state.auto1On && chart.a1v) ? chart.a1v : null;
+  const a1Proj = (a1v && a1v.ok && a1v.h) ? a1v : null;
+  const FUT = (((proj && state.showLines) || (state.auto1On && a1Proj)) && atLatest) ? 28 : 0;   /* 과거를 볼 때는 미래 예상 칸을 비웁니다 */
   const visBars = clamp(Math.round(state.zoom || 90), Math.min(XZOOM_MIN_BARS, cs.length), xzoomMaxBars(cs.length, areaW, FUT));
   const win = xwindow(cs.length, visBars, endIdx);
   const start = win.start, end = win.end, vis = win.vis;
@@ -9276,7 +9297,7 @@ function drawChart(){
   });
   /* 🤖 «자동1선» — 자동 1 판정의 진입·손절·1차·2차를 세로 범위에 넣습니다.
      포지션 목표와 같은 규칙(캔들 범위의 절반 넘게 먼 선은 범위를 늘리지 않고 화면 밖 표시)을 씁니다. */
-  const a1Lines = (state.auto1On && chart.a1v) ? auto1ChartLevels(chart.a1v) : [];
+  const a1Lines = a1v ? auto1ChartLevels(a1v) : [];
   a1Lines.forEach(l => {
     if (l.p > csMax + etaAllow || l.p < csMin - etaAllow) return;
     if (l.p < min) min = l.p;
@@ -9730,6 +9751,42 @@ function drawChart(){
       ctx.fillStyle = '#0b1320'; ctx.fill(); ctx.strokeStyle = pcol; ctx.lineWidth = 1.2; ctx.stroke();
     });
     /* 경로 위 글자는 찍지 않습니다 — 4개 선이 이미 진입·손절·1차·2차 이름과 가격을 달고 있습니다 */
+  }
+
+  /* 🤖 자동 1 예상 경로 — «자동1선» 칩을 켜면 현재가 → 진입 → 1차 → 2차로 이어지는 점선 화살표.
+     가설 예상 경로와 함께 켜도 읽히게 색(롱=청록 · 숏=분홍)과 대시 간격([4,3] vs 가설선 [5,4])을 다르게 씁니다. */
+  if (state.auto1On && a1Proj && atLatest){
+    const seq = auto1PathPts(a1Proj.h, cs[lastIdx].c);
+    if (seq.length >= 2){
+      const acol = auto1PathColor(a1Proj);
+      const x0 = X(end-1), xr = padL + areaW - 3;
+      const APF = { now:0, entry:0.22, t1:0.56, t2:0.90 };   /* 가설 경로(0.30·0.64·0.95)와 겹치지 않는 가로 위치 */
+      /* 목표가가 화면 밖이어도 화살촉이 보이게 세로로는 가격 칸 안에 붙입니다(방향은 그대로) */
+      const Yc = p => clamp(Y(p), yP + 3, yP + hPrice - 3);
+      const pts = seq.map(q => [x0 + (xr - x0) * (APF[q.role] == null ? 0.90 : APF[q.role]), Yc(q.p)]);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, yP, areaW, hPrice); ctx.clip();   /* 목표가가 화면 밖이어도 거래량 칸으로 새지 않게 */
+      ctx.strokeStyle = acol; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      pts.slice(1).forEach(q => ctx.lineTo(q[0], q[1]));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      /* 끝 화살촉 — 마지막 점(2차 목표 또는 있는 마지막 목표) 방향 */
+      const a2 = pts[pts.length - 1], b2 = pts[pts.length - 2];
+      const ang = Math.atan2(a2[1] - b2[1], a2[0] - b2[0]);
+      ctx.fillStyle = acol;
+      ctx.beginPath();
+      ctx.moveTo(a2[0], a2[1]);
+      ctx.lineTo(a2[0] - 5.5 * Math.cos(ang - 0.44), a2[1] - 5.5 * Math.sin(ang - 0.44));
+      ctx.lineTo(a2[0] - 5.5 * Math.cos(ang + 0.44), a2[1] - 5.5 * Math.sin(ang + 0.44));
+      ctx.closePath(); ctx.fill();
+      /* 경유점 — 진입·1차·2차 자리(속 빈 점) */
+      pts.slice(1).forEach(q => {
+        ctx.beginPath(); ctx.arc(q[0], q[1], 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#0b1320'; ctx.fill(); ctx.strokeStyle = acol; ctx.lineWidth = 1.2; ctx.stroke();
+      });
+      ctx.restore();
+    }
   }
 
   /* ────────── 포지션 1·2차 목표선 + 도달 예상 배지 (이슈 #69 재오픈 · 2026-11-30) ──────────
