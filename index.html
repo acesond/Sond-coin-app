@@ -1178,6 +1178,26 @@ body.sheet-open{overflow:hidden}
 #evA1Card.a1-hit .evviz-card.ok::before{background:rgba(91,140,255,.9)}
 #evA1Card.a1-hit .evviz-card.ok .evviz-step{background:rgba(91,140,255,.16); color:#cfe0ff; border-color:rgba(91,140,255,.42)}
 #evA1Card.a1-hit .evviz-badge.ok{color:#cfe0ff; background:rgba(91,140,255,.15); border:1px solid rgba(91,140,255,.42)}
+/* 🤖 자동 1 전용 4H 차트 — 카드 안에서 캔들·모노웨이브·진입·손절·1차·2차·현재가를 한눈에 (2026-12-14)
+   카드 전체가 role="button" 이라 차트를 누르면 타점 계획으로 넘어가 버립니다 — 차트 영역은 cursor:default 이고
+   스크립트에서 click·pointerdown 을 stopPropagation 합니다. */
+.a1-chart-wrap{margin-top:9px; border:1px solid rgba(91,140,255,.20); border-radius:11px; overflow:hidden;
+  background:linear-gradient(180deg,rgba(15,24,38,.92),rgba(9,15,26,.92)); cursor:default; -webkit-tap-highlight-color:transparent}
+.a1-chart-wrap canvas{display:block; width:100%; height:152px; cursor:default}
+.a1-chart-legend{display:flex; flex-wrap:wrap; align-items:center; gap:2px 5px; padding:6px 8px 7px; border-top:1px solid rgba(91,140,255,.13);
+  font-size:9px; color:var(--dim2); line-height:1.45; letter-spacing:-.2px}
+.a1-chart-legend .lg{display:inline-flex; align-items:center; gap:3px; white-space:nowrap}
+.a1-chart-legend .lg i{display:inline-block; width:11px; height:0; border-top:2px solid currentColor; flex:none}
+.a1-chart-legend .lg i.dash{border-top-style:dashed}
+.a1-chart-legend .lg i.dot{width:6px; height:6px; border-top:0; border-radius:50%; background:currentColor}
+.a1-chart-legend b{color:#c8d6e8; font-weight:700}
+#a1Method .em-line{margin-top:8px}
+#a1Timing{margin-top:8px}
+/* 목표 셀의 진입가 대비 변동률 — 손익비 줄과 같은 숫자 기준(레버리지 미반영) */
+.a1-pct{display:inline-block; margin-left:4px; font-size:9px; font-weight:800; color:#86efac; letter-spacing:-.1px; font-variant-numeric:tabular-nums}
+.a1-pct.dim{color:var(--dim2)}
+.a1-basis{margin-top:7px; font-size:10px; color:var(--dim2); line-height:1.5}
+.a1-basis b{color:#c8d6e8; font-weight:700}
 .tf-row{display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid rgba(30,42,60,.65)}
 .tf-row:first-child{border-top:0}
 .tf-name{width:38px; flex:none; font-size:12px; font-weight:800; color:#c3d2e6}
@@ -1762,6 +1782,7 @@ html.locked .lock{display:flex}
           <button class="toggle" id="channelToggle" type="button" aria-pressed="false"><span class="sw"></span>NEoWave 채널</button>
           <button class="toggle" id="mwToggle" type="button" aria-pressed="false"><span class="sw"></span>모노웨이브 <b id="mwCount">—</b></button>
           <button class="toggle" id="lineToggle" type="button" aria-pressed="false"><span class="sw"></span>가설선</button>
+          <button class="toggle" id="a1Toggle" type="button" aria-pressed="false" title="자동 1 판정의 진입·손절·1차·2차 선을 큰 차트에 겹쳐 봅니다"><span class="sw"></span>자동1선</button>
           <button class="toggle" id="fibToggle" type="button" aria-pressed="false" title="스윙 3봉 확정 기준 피보나치"><span class="sw"></span>피보나치</button>
           <button class="toggle" id="fibWinToggle" type="button" aria-pressed="false" title="지금 화면에 보이는 봉 구간의 실제 최고·최저 기준 피보나치 (이슈 #98)"><span class="sw"></span>화면 피보나치</button>
           <button class="toggle" id="hlToggle" type="button" aria-pressed="true"><span class="sw"></span>고저점</button>
@@ -1799,6 +1820,12 @@ html.locked .lock{display:flex}
         </div>
       </div>
       <div class="v-easy" id="a1Easy">자동 1은 4H 캔들에서 다시 계산하는 참고 후보입니다. 자리·라인·다이버전스가 모두 겹치고 진입가에 실제로 닿았을 때(±0.35%) 타점입니다.</div>
+      <div id="a1Method"></div>
+      <div class="a1-chart-wrap" id="a1ChartWrap" role="img" aria-label="자동 1 전용 4H 차트 — 최근 캔들·직전 모노웨이브·진입·손절·1차·2차 목표·현재가">
+        <canvas id="a1Chart" aria-hidden="true"></canvas>
+        <div class="a1-chart-legend" id="a1ChartLegend"><span>4H 차트 준비 중…</span></div>
+      </div>
+      <div class="vtiming hold" id="a1Timing" hidden></div>
       <div id="a1Nums" style="margin-top:9px"></div>
       <div class="ev" id="a1Checks" style="margin-top:9px"></div>
       <div class="ev-sum" id="a1Sum"></div>
@@ -1874,6 +1901,7 @@ html.locked .lock{display:flex}
       <div class="evhyp" id="evA1Hyp"></div>
       <div class="evviz" id="evA1Viz"></div>
       <div class="ev" id="evA1List"></div>
+      <div class="ev" id="evA1Gate"></div>
       <div class="ev-sum" id="evA1Sum"></div>
       <button type="button" class="btn ghost" id="evA1Go" style="width:100%; margin-top:9px">⤓ 자동 1 값으로 타점 계획 채우기</button>
     </div>
@@ -2424,6 +2452,8 @@ const state = {
   hlOn: true,
   showMonowave: false,
   channelOn: false,
+  /* 🤖 자동 1 선 — 큰 차트에 자동 1의 진입·손절·1차·2차를 겹쳐 보는 오버레이 (기본 off · 저장값은 init 에서 복원) */
+  auto1On: false,
   marginAuto: true,          /* 계산기 증거금을 자산 기준으로 자동 입력 (수동 수정 시 false) */
   feeMode: 'taker',          /* 바이낸스 선물 수수료 — taker(시장가 0.10% 왕복) / maker(지정가 0.04% 왕복) */
   mw: null,
@@ -4942,6 +4972,7 @@ function updateChartHint(){
   if (state.showMonowave) on.push('청록 = 모노웨이브');
   if (state.showLines) on.push('점선 = 가설선');
   if (state.showLines && extraChartLevels().length) on.push('보라 = 평단 · 금 = 물타기 · 하늘 = 예약');
+  if (state.auto1On) on.push('파랑 = 자동 1 진입 · 빨강 = 손절 · 초록 = 1·2차');
   if (state.fibOn) on.push(state.fibMode === 'window' ? '보라·금 점선 = 화면 고저점 피보나치' : '보라·금 점선 = 피보나치');
   /* 진행 중 포지션이 있으면 차트에 1·2차 목표선 + ⏳ 도달 예상 배지가 붙습니다 (이슈 #69 재오픈) */
   if (chartPos()) on.push('⏳ 목표 도달 예상 = 1H·4H ATR(14) 추정');
@@ -5620,6 +5651,7 @@ function renderEvA1(v){
     if (hyp) hyp.innerHTML = '<span>자동 1 기준</span><b>계산 중</b><span class="dim">4H 모노웨이브 · 1H 타이밍</span>';
     viz.innerHTML = '<div class="evviz-wait" style="min-height:96px;display:flex;align-items:center;justify-content:center">' + why + ' — 4H 봉이 쌓이면 자동 1 3중 점검 도표를 그립니다.</div>';
     if (list) list.innerHTML = '';
+    renderEvA1Gate(null);              /* 🤖 자동 1 진입 게이트 — v 가 없으면 비웁니다 */
     if (sum) sum.innerHTML = '<span style="color:var(--dim2)">4H 캔들 60개·모노웨이브 3개 이상이 되면 자동 1의 자리·라인·다이버전스를 그림으로 보여 줍니다.</span>';
     if (hint) hint.textContent = '4H 자동 후보 · 참고용';
     return;
@@ -5665,6 +5697,7 @@ function renderEvA1(v){
     '<div class="ev-item"><span class="ev-ico ' + (e.ok ? 'y' : 'n') + '">' + (e.ok ? '✓' : '✗') + '</span>' +
     '<span><b>' + steps[i] + ' ' + e.name + '</b> — ' + e.text + '</span></div>').join('');
   const rrCol = v.rrOk ? '#86efac' : '#fca5a5';
+  renderEvA1Gate(v);                   /* #evGate 와 같은 «완전 진입 조건» 4개 표 — 판정과 같은 v */
   const gate = v.reason === 'void' ? '파동 무효선(되돌림 100%)을 넘었습니다 — 다음 4H 파동이 완성되면 새 자동 1이 계산됩니다.'
     : v.reason === 'stop' ? '손절선을 지나 이 후보는 무효입니다.'
     : v.reason === 'past' ? '1차 목표를 지나 만료된 자리 — 추격하지 않습니다.'
@@ -5945,8 +5978,8 @@ function renderEvHyp(a){
 
 /* 판정 카드 상단 진입 타이밍 박스 — ✅ 지금 진입 / ⏳ 정각 마감 대기 / ⏸ 대기
    이슈 #111 — ‘필요 조건’(앞으로 와야 하는 것)과 ‘직전 마감’(이미 확정된 1H 봉)을 라벨을 달아 두 줄로 나눔 */
-function renderVTiming(tm){
-  const vt = $('#vTiming');
+function renderVTiming(tm, host){
+  const vt = host || $('#vTiming');
   if (!vt) return;
   if (!tm){ vt.hidden = true; vt.innerHTML = ''; return; }
   vt.hidden = false;
@@ -6736,12 +6769,348 @@ function auto1Verdict(c, a){
     gapPct, absGap, inZone, beyondStop, pastT1, rrE1, rrE2, pctE1, pctE2, rrN1, rrN2, rrOk, weak, rText, m1, ref1d, ref4,
     lineRef, extRef, ownRef, div1, divOk, confOk, last1 };
 }
+/* ------------------------- 🤖 자동 1 전용 4H 차트 · 진입 방식 · 1H 타이밍 · 진입 게이트 (2026-12-14) -------------------------
+   요청(성훈님): «자동 1 판정»을 멀티 타임프레임 판정(#chartSec + #verdictCard + #evSec)과 같은 수준으로.
+   · #a1Chart      — 4H 최근 캔들 · 직전 모노웨이브(m1) 강조선 · 진입·손절·1차·2차 수평선(진입선에는 진입 방식 배지)
+                     · 현재가 라벨 · 진입→1차→2차 점선 예상 경로
+   · #a1Method     — entryMethodOf() 배지(눌림목·회복 돌파·저항 숏 등) + 한 줄
+   · #a1Timing     — #vTiming 과 같은 «필요 조건 · 직전 1H 마감» 두 줄 박스 (자동 1 기준)
+   · #evA1Gate     — #evGate 처럼 4개 게이트(3중 근거 · 진입가 ±0.35% · 손익비 3:1 · 1H 확인봉) 통과/미달
+   큰 차트(#chart)에는 «자동1선」 토글로 같은 4개 선을 겹쳐 봅니다. */
+/* 큰 차트에 겹칠 4개 수평선 — 가격이 없는 선은 빼고 돌려줍니다(테스트가 직접 호출) */
+function auto1ChartLevels(v){
+  if (!v || !v.ok || !v.h) return [];
+  const h = v.h;
+  return [
+    { role:'entry', p:h.entry, tag:'자동1 진입', col:'#5b8cff', dash:[7, 3], w:1.3 },
+    { role:'stop',  p:h.stop,  tag:'자동1 손절', col:'#f43f5e', dash:[2, 3], w:1 },
+    { role:'t1',    p:h.t1,    tag:'자동1 1차', col:'#22c55e', dash:[5, 4], w:1 },
+    { role:'t2',    p:h.t2,    tag:'자동1 2차', col:'#86efac', dash:[5, 4], w:1 }
+  ].filter(l => isNum(l.p) && l.p > 0);
+}
+/* 자동 1 기준 1H 마감 타이밍 — renderVTiming() 이 그리는 박스와 같은 모양(need·lastLine·lastOk)으로 돌려줍니다.
+   판정값(v.inZone · v.confOk · v.rrOk · v.reason)만 쓰고 새로 계산하지 않으므로 판정 카드와 어긋나지 않습니다. */
+function auto1Timing(v){
+  const nh = nextHourInfo();
+  const base = { at: nh.at, mins: nh.mins, branchKr:'자동 1' };
+  if (!v || !v.ok){
+    return Object.assign(base, { state:'hold', cls:'hold',
+      label:'⏸ 자동 1 대기 — 4H 캔들이 더 필요합니다',
+      need:'4H 캔들 60개와 모노웨이브 3개가 모이면 자동 1 자리와 1H 확인봉을 판정합니다.',
+      lastLine:'직전 확정 1H 봉 없음', lastOk:null });
+  }
+  const sideKr = v.sideKr;
+  const dpn = symOf(v.sym).dp;
+  const fx = n => fmtN(n, dpn);
+  const last = v.last1 || null;
+  const shp = last ? candleShape(last) : null;
+  const lastLine = last
+    ? kst(last.t) + ' 봉 ' + (shp ? shp.text : '—') + ' (고가 ' + fx(last.h) + ' · 종가 ' + fx(last.c) + ' / ' + (v.confOk ? '충족' : '미충족') + ')'
+    : '직전 확정 1H 봉 없음';
+  const lastOk = last ? !!v.confOk : null;
+  const needShape = v.side === 'long'
+    ? '양봉이거나 아래꼬리가 긴 봉(음봉·윗꼬리 봉은 제외)'
+    : '음봉이거나 윗꼬리가 긴 봉(양봉·아래꼬리 봉은 제외)';
+  const absGap = isNum(v.absGap) ? v.absGap.toFixed(2) : '—';
+  const rrTxt = isNum(v.rrN2) && v.rrN2 > 0 ? v.rrN2.toFixed(1) : '—';
+  const dead = v.reason === 'void' || v.reason === 'stop' || v.reason === 'past';
+  let o;
+  if (dead){
+    o = { state:'hold', cls:'hold', branchKr:'자동 1 ' + sideKr,
+      label:'⏸ ' + (v.reason === 'past' ? '1차 목표 통과 — 만료된 자리' : '이 후보는 무효 — 1H 확인봉을 보지 않습니다'),
+      need: v.reason === 'void' ? '파동 무효선(되돌림 100%)을 넘었습니다 — 다음 4H 파동이 완성되면 새 자동 1의 1H 확인봉을 봅니다.'
+        : v.reason === 'stop' ? '손절선을 지나 이 후보는 소멸했습니다 — 다음 자동 1 후보에서 1H 확인봉을 봅니다.'
+        : '1차 목표를 지나 만료된 자리입니다 — 추격하지 않고 다음 4H 파동을 기다립니다.' };
+  } else if (!v.inZone){
+    o = { state:'hold', cls:'hold', branchKr:'자동 1 ' + sideKr + ' · 자리 대기',
+      label:'⏸ 진입가 대기 — 현재가가 진입가 ±0.35% 밖',
+      need:'현재가가 진입가 ' + fmtPx(v.h.entry) + ' ±0.35% 안에 들어와야 1H 확인봉(' + needShape + ')을 판정합니다 — 지금 ' + absGap + '% 차.' };
+  } else if (!v.rrOk){
+    o = { state:'hold', cls:'hold', branchKr:'자동 1 ' + sideKr + ' · 손익비 미달',
+      label:'⏸ 손익비 3:1 미달 — 진입 보류',
+      need:'현재가 기준 2차 손익비 ' + rrTxt + ':1 — 진입가까지 되돌려 3:1이 되기를 기다립니다.' };
+  } else if (v.confOk){
+    o = { state:'go', cls:'go', branchKr:'자동 1 ' + sideKr + ' · 지금',
+      label:'✅ 지금 진입 조건 충족 — 4H 자리 + 1H 확인봉',
+      need:'진입가 ±0.35% 안이고 3:1도 넘겼습니다 — 직전 1H 확정봉이 ' + (v.side === 'long' ? '양봉·아래꼬리' : '음봉·윗꼬리') + '로 방향을 맞춰 확인봉입니다.' };
+  } else {
+    o = { state:'wait', cls:'wait', branchKr:'자동 1 ' + sideKr + ' · 마감 대기',
+      label:'⏳ ' + nh.at + ' 1H 마감 대기 — 확인봉 방향이 아직',
+      need:'진입가 ±0.35% 안이지만 직전 1H 봉이 확인봉이 아닙니다 — 다음 1H가 ' + needShape + '으로 마감해야 합니다.' };
+  }
+  const rrNow = '현재가 기준 2차 ' + rrTxt + ':1 — ' + (v.rrOk ? '3:1 충족' : '3:1 미달');
+  return Object.assign(base, o, { lastLine:lastLine, lastOk:lastOk,
+    fallback: '',
+    rrNow:rrNow, rrOk:!!v.rrOk });
+}
+/* 자동 1 진입 게이트 4개 — #evGate 와 같은 «모두 ✓ 여야 타점 도달» 표. 순수 함수(테스트가 직접 호출) */
+function auto1GateRows(v){
+  if (!v || !v.ok || !v.h) return [];
+  const h = v.h;
+  const dpn = symOf(v.sym).dp;
+  const fx = n => fmtN(n, dpn);
+  const absGap = isNum(v.absGap) ? v.absGap.toFixed(2) : '—';
+  const miss = (v.checks || []).filter(c => !c.ok).map(c => c.name);
+  const rr = x => (isNum(x) && x > 0) ? x.toFixed(2) + ':1' : '—';
+  const best = Math.max(isNum(v.rrN1) ? v.rrN1 : -9, isNum(v.rrN2) ? v.rrN2 : -9);
+  const last = v.last1 || null;
+  const shp = last ? candleShape(last) : null;
+  const sideWord = isNum(v.gapPct) && v.gapPct > 0 ? ' 위 ' : ' 아래 ';
+  const confOk = !!(v.divOk || v.confOk);
+  const confTxt = last
+    ? '직전 확정봉 ' + kst(last.t) + ' ' + (shp ? shp.text : '—') + ' — '
+      + (v.divOk ? '1H 다이버전스 확인' : v.confOk ? '확인봉 방향 일치' : '방향 확인 전')
+    : '직전 확정 1H 봉 없음';
+  return [
+    { ok:v.n >= 3, name:'3중 근거',
+      text:'자리·라인·다이버전스 ' + v.n + '/3' + (miss.length ? ' — ' + miss.join('·') + ' 필요' : ' — 모두 겹침') },
+    { ok:!!(v.checks && v.checks[0] && v.checks[0].ok), name:'진입가 ±0.35%',
+      text:'진입가 ' + fx(h.entry) + ' · 현재가 ' + fx(v.price) + ' — '
+        + (v.inZone ? '도달 (' + absGap + '% 차)' : absGap + '%' + sideWord + '(도달 기준 ±0.35% 전)') },
+    { ok:!!v.rrOk, name:'손익비 3:1',
+      text:'현재가 기준 1차 ' + rr(v.rrN1) + ' · 2차 ' + rr(v.rrN2) + ' → 최고 ' + rr(best >= 0 ? best : NaN)
+        + (v.rrOk ? ' — 3:1 이상' : ' — 3:1 미달, 진입 보류') },
+    { ok:confOk, name:'1H 확인봉', text:confTxt }
+  ];
+}
+/* 🤖 자동 1 전용 4H 차트 그리기 — #a1Chart 캔버스. 카드가 role=button 이라 차트 클릭은 init 에서 막습니다 */
+function drawA1Chart(v){
+  const cv = $('#a1Chart');
+  if (!cv) return;
+  const legend = $('#a1ChartLegend'), wrap = $('#a1ChartWrap');
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const W = Math.max(200, cv.clientWidth || 320);
+  const H = Math.max(110, cv.clientHeight || 152);
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const all = (state.mtf && state.mtf['4H']) || [];
+  const ready = !!(v && v.ok && v.h);
+  ctx.font = '10.5px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (!ready || all.length < 12){
+    ctx.fillStyle = '#657488';
+    ctx.fillText(ready ? '4H 봉을 불러오는 중…' : '자동 1 차트 — 4H 캔들이 쌓이면 그립니다', W / 2, H / 2);
+    if (legend) legend.innerHTML = '<span>4H 캔들이 쌓이면 진입·손절·목표선을 그립니다</span>';
+    if (wrap) wrap.setAttribute('aria-label', '자동 1 전용 4H 차트 — 아직 4H 캔들이 부족합니다');
+    return;
+  }
+  const h = v.h, m1 = v.m1, price = v.price, isS = v.side === 'short';
+  const dpn = symOf(v.sym).dp;
+  const fx = n => fmtN(n, dpn);
+  const sideCol = isS ? 'rgba(244,63,94,.95)' : 'rgba(34,197,94,.95)';
+  /* 보이는 봉 — 폭에 맞춰 18~40개. 직전 모노웨이브(m1) 시작이 잘리지 않게 왼쪽을 늘립니다 */
+  const want = clamp(Math.round(W / 9.5), 18, 40);
+  let start = Math.max(0, all.length - want);
+  if (m1 && isNum(m1.startIdx)) start = Math.min(start, Math.max(0, m1.startIdx - 2));
+  const cs = all.slice(start);
+  const lastIdx = cs.length - 1;
+  const padL = 4, padR = dpn >= 7 ? 76 : 60, padT = 8, padB = 11;
+  const areaW = Math.max(40, W - padL - padR), hP = Math.max(40, H - padT - padB);
+  const lv = auto1ChartLevels(v);
+  let min = Infinity, max = -Infinity;
+  cs.forEach(c => { if (c.l < min) min = c.l; if (c.h > max) max = c.h; });
+  const span0 = (max - min) || Math.abs(max || 1) * 0.004;
+  /* 진입·손절·1차·2차 네 선은 모두 세로 범위에 넣습니다 — 목표선이 화면 밖으로 사라지면 읽을 수 없습니다.
+     그래도 한 선이 캔들 범위의 3배보다 멀면(오래된 가설 같은 값) 그 선만 빼고 «화면 밖» 표시로 남깁니다. */
+  const farLv = [];
+  lv.forEach(l => {
+    if (l.p < min - span0 * 2 || l.p > max + span0 * 2){ farLv.push(l); return; }
+    if (l.p < min) min = l.p;
+    if (l.p > max) max = l.p;
+  });
+  if (isNum(price) && price > min - span0 * 2 && price < max + span0 * 2){
+    min = Math.min(min, price); max = Math.max(max, price);
+  }
+  const padY = (max - min) * 0.09 || Math.abs(max || 1) * 0.002;
+  min -= padY; max += padY;
+  const Y = p => padT + (max - p) / (max - min) * hP;
+  /* 오른쪽에 «예상 경로» 칸을 비워 둡니다 — 마지막 캔들 오른쪽에서 진입→1차→2차로 이어지게 */
+  const fut = Math.max(3, Math.round(cs.length * 0.30));
+  const step = areaW / (cs.length + fut);
+  const X = i => padL + (i + 0.5) * step;
+  const xNow = X(lastIdx), xEnd = padL + areaW - 2;
+  const bw = clamp(step * 0.6, 1.1, 9);
+  /* 가로 격자 3줄 */
+  ctx.strokeStyle = 'rgba(30,42,60,.55)'; ctx.lineWidth = 1; ctx.setLineDash([]);
+  [0.25, 0.5, 0.75].forEach(f => {
+    const y = padT + hP * f;
+    ctx.beginPath(); ctx.moveTo(padL, y + .5); ctx.lineTo(padL + areaW, y + .5); ctx.stroke();
+  });
+  /* 4H 캔들 */
+  ctx.save();
+  ctx.beginPath(); ctx.rect(padL, padT, areaW, hP); ctx.clip();
+  cs.forEach((c, i) => {
+    const col2 = c.c >= c.o ? '#22c55e' : '#f43f5e';
+    const x = X(i);
+    ctx.strokeStyle = col2; ctx.lineWidth = Math.min(1.4, Math.max(1, step * 0.1));
+    ctx.beginPath(); ctx.moveTo(x, Y(c.h)); ctx.lineTo(x, Y(c.l)); ctx.stroke();
+    const yo = Y(c.o), yc = Y(c.c);
+    ctx.fillStyle = col2;
+    ctx.fillRect(x - bw / 2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo)));
+  });
+  /* 직전 모노웨이브(m1) 강조 — 시작→끝 굵은 청록 선 + 양 끝 점 + 이름표 */
+  if (m1 && isNum(m1.startIdx) && isNum(m1.endIdx) && isNum(m1.startPrice) && isNum(m1.endPrice)){
+    const si = clamp(m1.startIdx - start, 0, lastIdx), ei = clamp(m1.endIdx - start, 0, lastIdx);
+    const x1 = X(si), y1 = Y(m1.startPrice), x2 = X(ei), y2 = Y(m1.endPrice);
+    ctx.strokeStyle = 'rgba(34,211,238,.95)'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    [[x1, y1], [x2, y2]].forEach(q => {
+      ctx.beginPath(); ctx.arc(q[0], q[1], 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#0a1220'; ctx.fill();
+      ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.4; ctx.stroke();
+    });
+    const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2;
+    ctx.font = 'bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    const lab = String(m1.id) + (isNum(m1.len) ? ' · ' + fx(m1.len) : '');
+    const tw = ctx.measureText(lab).width;
+    ctx.fillStyle = 'rgba(7,11,18,.86)';
+    roundRect(ctx, midX - tw / 2 - 3, midY - 6, tw + 6, 12, 3); ctx.fill();
+    ctx.fillStyle = '#67e8f9'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(lab, midX, midY);
+  }
+  ctx.restore();
+  /* 수평선 4개 — 진입·손절·1차·2차 */
+  const rows = lv.map(l => Object.assign({}, l, { y: Y(l.p) })).filter(l => l.y >= padT - 1 && l.y <= padT + hP + 1);
+  rows.forEach(l => {
+    ctx.strokeStyle = l.col; ctx.lineWidth = l.w; ctx.setLineDash(l.dash);
+    ctx.beginPath(); ctx.moveTo(padL, l.y + .5); ctx.lineTo(padL + areaW, l.y + .5); ctx.stroke();
+  });
+  ctx.setLineDash([]);
+  /* 현재가 — 흰 점선 + 오른쪽 라벨 */
+  const yNow = isNum(price) ? Y(price) : null;
+  if (yNow != null && yNow >= padT - 1 && yNow <= padT + hP + 1){
+    ctx.strokeStyle = 'rgba(233,239,248,.55)'; ctx.setLineDash([2.6, 2.6]); ctx.lineWidth = .9;
+    ctx.beginPath(); ctx.moveTo(padL, yNow + .5); ctx.lineTo(padL + areaW, yNow + .5); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  /* «지금 | 예상» 칸 나누는 선 — 오른쪽은 미래(예상 경로) 자리입니다 */
+  const xDiv = xNow + step * 0.5;
+  ctx.strokeStyle = 'rgba(147,162,182,.28)'; ctx.setLineDash([2, 3]); ctx.lineWidth = .8;
+  ctx.beginPath(); ctx.moveTo(xDiv, padT); ctx.lineTo(xDiv, padT + hP); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = '7.5px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#66758a';
+  ctx.fillText('지금', xDiv - 10, padT + 6);
+  ctx.fillText('예상', xDiv + 11, padT + 6);
+  /* 진입 → 1차 → 2차 점선 예상 경로 — 마지막 봉 오른쪽에서 목표로 이어집니다 */
+  const byRole = r => rows.find(l => l.role === r);
+  const rEntry = byRole('entry'), rT1 = byRole('t1'), rT2 = byRole('t2');
+  const pts = [];
+  if (isNum(price)) pts.push([xNow, clamp(Y(price), padT + 1, padT + hP - 1)]);
+  if (rEntry) pts.push([xNow + (xEnd - xNow) * 0.34, rEntry.y]);
+  if (rT1) pts.push([xNow + (xEnd - xNow) * 0.67, rT1.y]);
+  if (rT2) pts.push([xEnd, rT2.y]);
+  if (pts.length >= 2){
+    ctx.strokeStyle = sideCol; ctx.lineWidth = 1.4; ctx.setLineDash([4.5, 3.4]); ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    pts.slice(1).forEach(q => ctx.lineTo(q[0], q[1]));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    pts.slice(1).forEach(q => {
+      ctx.beginPath(); ctx.arc(q[0], q[1], 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#0b1320'; ctx.fill(); ctx.strokeStyle = sideCol; ctx.lineWidth = 1.1; ctx.stroke();
+    });
+  }
+  /* 왼쪽 이름표 — 진입선에는 진입 방식 배지(entryMethodOf)를 붙입니다 */
+  const m = entryMethodOf(v.h, { side:v.side, entry:h.entry, stop:h.stop }, price);
+  let prevY = -1e9;
+  rows.forEach(l => {
+    const y = Math.max(l.y, prevY + 9.8);
+    prevY = y;
+    if (y - l.y > 15) return;
+    const ex = l.role === 'entry' && m ? m : null;
+    const exCol = ex ? (ex.cls === 'long' ? '#86efac' : ex.cls === 'short' ? '#ffb3c0' : ex.cls === 'warn' ? '#ffd79a' : '#c2cfe0') : null;
+    ctx.font = 'bold 8px -apple-system, sans-serif';
+    const tw = ctx.measureText(l.tag).width;
+    const exTw = ex ? ctx.measureText(ex.badge).width + 8 : 0;
+    const boxW = tw + 6 + (exTw ? exTw + 4 : 0);
+    ctx.fillStyle = 'rgba(9,14,22,.92)';
+    roundRect(ctx, padL + 1, y - 5.6, boxW, 11.2, 3); ctx.fill();
+    ctx.strokeStyle = l.col; ctx.lineWidth = .7; ctx.setLineDash([]);
+    roundRect(ctx, padL + 1, y - 5.6, boxW, 11.2, 3); ctx.stroke();
+    ctx.fillStyle = l.col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(l.tag, padL + 4, y);
+    if (ex){
+      const bx = padL + 4 + tw + 3;
+      ctx.fillStyle = 'rgba(91,140,255,.16)';
+      roundRect(ctx, bx, y - 4.6, exTw, 9.2, 2.5); ctx.fill();
+      ctx.fillStyle = exCol; ctx.font = 'bold 7.5px -apple-system, sans-serif';
+      ctx.fillText(ex.badge, bx + 4, y);
+    }
+  });
+  /* 오른쪽 가격 라벨 — 현재가 + 4개 선. 겹치면 아래로 10.5px 씩 밀어 붙입니다 */
+  const tags = rows.map(l => ({ y:l.y, txt:fx(l.p), col:l.col, now:false }));
+  if (yNow != null) tags.push({ y:yNow, txt:fx(price), col:'#eef4fd', now:true });
+  tags.sort((a, b) => a.y - b.y);
+  let prevT = -1e9;
+  tags.forEach(t => {
+    const y = clamp(Math.max(t.y, prevT + 10.5), padT + 5, padT + hP - 5);
+    prevT = y;
+    ctx.font = (t.now ? 'bold ' : '') + '8.6px ui-monospace, SFMono-Regular, Menlo, monospace';
+    if (t.now){
+      const tw = ctx.measureText(t.txt).width;
+      ctx.fillStyle = '#eef4fd';
+      roundRect(ctx, padL + areaW + 2, y - 6, Math.min(padR - 3, tw + 8), 12, 3); ctx.fill();
+      ctx.fillStyle = '#0a1220'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(t.txt, padL + areaW + 5, y);
+    } else {
+      ctx.fillStyle = t.col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(t.txt, padL + areaW + 5, y);
+    }
+  });
+  /* 캔들에서 너무 멀어 범위에 넣지 않은 선 — 위·아래 가장자리에 작게 */
+  if (farLv.length){
+    ctx.font = '8px -apple-system, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    farLv.slice(0, 2).forEach((l, k) => {
+      const up = l.p > max;
+      ctx.fillStyle = l.col;
+      ctx.fillText((up ? '▲ ' : '▼ ') + l.tag + ' ' + fx(l.p), padL + 2, (up ? padT + 6 + k * 10 : padT + hP - 6 - k * 10));
+    });
+  }
+  /* 범례 한 줄 (카드 아래 HTML) — 390px 폭에서 한 줄에 들어가게 짧게 */
+  if (legend){
+    const lg = (col, cls, txt) => '<span class="lg" style="color:' + col + '"><i class="' + cls + '"></i>' + txt + '</span>';
+    legend.innerHTML = '<span class="lg" style="color:#8fa3bd"><i class="dot"></i>4H</span>'
+      + (m1 ? lg('#22d3ee', '', escHtml(String(m1.id))) : '')
+      + lg('#5b8cff', 'dash', '진입' + (m ? '·' + escHtml(String(m.badge).replace(/\s+/g, '')) : ''))
+      + lg('#f43f5e', 'dash', '손절')
+      + lg('#22c55e', 'dash', '1차')
+      + lg('#86efac', 'dash', '2차')
+      + lg('#eef4fd', 'dash', '현재')
+      + lg('#8fa3bd', 'dash', '예상');
+  }
+  if (wrap) wrap.setAttribute('aria-label', '자동 1 전용 4H 차트 — ' + v.sideKr + ' 진입 ' + fx(h.entry) + ', 손절 ' + fx(h.stop)
+    + ', 1차 ' + fx(h.t1) + ', 2차 ' + fx(h.t2) + ', 현재가 ' + fx(price));
+}
+/* 자동 1 진입 게이트 표 — #evGate 와 같은 줄 모양. v 가 없으면 비웁니다 */
+function renderEvA1Gate(v){
+  const el = $('#evA1Gate');
+  if (!el) return;
+  const rows = auto1GateRows(v);
+  if (!rows.length){ el.innerHTML = ''; return; }
+  const dead = v.reason === 'void' || v.reason === 'stop' || v.reason === 'past';
+  const head = '<div style="font-size:10.5px;color:var(--dim2);margin:9px 0 4px">완전 진입 조건 — 아래 4개가 모두 ✓여야 «자동 1 타점 도달»입니다 · 지금 단계: <b>' + escHtml(v.label) + '</b></div>';
+  const pass = rows.filter(r => r.ok).length;
+  el.innerHTML = head + rows.map(r =>
+    '<div class="ev-item"><span class="ev-ico ' + (r.ok ? 'y' : 'n') + '">' + (r.ok ? '✓' : '·') + '</span>' +
+    '<span><b>' + r.name + '</b> — ' + r.text + '</span></div>').join('') +
+    (dead ? '<div style="font-size:10px;color:var(--dim2);margin-top:4px">이 후보는 ' + (v.reason === 'past' ? '만료' : '무효') + ' 상태라 4개를 세지 않습니다 — 다음 4H 파동에서 다시 봅니다.</div>'
+          : '<div style="font-size:10px;color:var(--dim2);margin-top:4px">' + pass + '/4 통과' +
+            (pass === 4 ? ' — 자동 1 타점 도달(참고용). 손익비·비중 먼저 확인.' : ' — ✓가 채워져야 자동 1 타점 도달입니다.') + '</div>');
+}
 /* 자동 1 판정 카드 그리기 — renderAnalysis()가 매 갱신 호출합니다 */
 function renderAuto1Verdict(a){
   const badge = $('#a1Badge'), title = $('#a1Title'), sub = $('#a1Sub'), easy = $('#a1Easy');
   const nums = $('#a1Nums'), checksHost = $('#a1Checks'), sum = $('#a1Sum'), age = $('#a1Age');
   if (!badge || !title) return;
   const v = auto1Verdict(state, a);
+  chart.a1v = v;                     /* 🤖 «자동1선» 오버레이·차트가 같은 판정을 다시 계산하지 않게 보관 */
+  if (state.auto1On) drawChart();    /* 토글을 켜 둔 채 판정이 새로 나오면 큰 차트의 자동1선도 같이 갱신 */
+  drawA1Chart(v);                    /* #auto1Card 전용 4H 차트 — 판정과 같은 v 로 그립니다 */
   renderEvA1(v);                     /* #evSec «🤖 자동 1 진입근거 · 3중 점검» 도표 — 같은 v로 그려 카드와 항상 일치 */
   const a1CardEl = $('#auto1Card');
   if (a1CardEl) a1CardEl.classList.toggle('a1-hit', !!(v.ok && v.reason === 'hit'));   /* 타점 도달 → 카드 테두리·배경 파란색 */
@@ -6751,6 +7120,9 @@ function renderAuto1Verdict(a){
     title.textContent = '4H 캔들이 부족해 자동 1 판정을 계산 중입니다';
     sub.textContent = (v.why ? v.why + ' — ' : '') + '4H 캔들이 쌓이면 직전 모노웨이브 되돌림 자리로 자동 1을 판정합니다.';
     easy.innerHTML = '<b>참고 카드</b> · 4H 캔들 60개 이상, 모노웨이브 3개 이상이 되면 계산이 시작됩니다.';
+    const mEl0 = $('#a1Method');
+    if (mEl0) mEl0.innerHTML = '';
+    renderVTiming(null, $('#a1Timing'));
     if (nums) nums.innerHTML = '';
     if (checksHost) checksHost.innerHTML = '';
     if (sum) sum.innerHTML = '';
@@ -6769,17 +7141,28 @@ function renderAuto1Verdict(a){
     ' · ' + v.rText + ' 진입 <b style="color:#dbe6f5">' + fmtPx(h.entry) + '</b> · 현재가 ' + fmtPx(v.price) +
     ' <span style="color:' + ((isNum(v.gapPct) && v.gapPct >= 0) ? 'var(--up)' : 'var(--down)') + '">' + fmtPct(v.gapPct) + '</span>';
   easy.innerHTML = v.easy;
+  /* 진입 방식 — 이 자동 1 타점이 눌림목인지 회복 돌파인지 저항 숏인지 (멀티 타임프레임 판정과 같은 배지) */
+  const a1mEl = $('#a1Method');
+  if (a1mEl) a1mEl.innerHTML = emLineHtml(entryMethodOf(v.h, { side:v.side, entry:h.entry, stop:h.stop }, v.price));
+  /* 1H 마감 타이밍 — #vTiming 과 같은 «필요 조건 · 직전 1H 마감» 두 줄 */
+  renderVTiming(auto1Timing(v), $('#a1Timing'));
   const nm = ['①', '②', '③'];
   if (checksHost) checksHost.innerHTML = v.checks.map((e, i) =>
     '<div class="ev-item"><span class="ev-ico ' + (e.ok ? 'y' : 'n') + '">' + (e.ok ? '✓' : '✗') + '</span>' +
     '<span><b>' + nm[i] + ' ' + e.name + '</b> — ' + e.text + '</span></div>').join('');
   const cell = (k, val, eta) => '<div class="scn-cell"><label>' + k + '</label><b>' + val + '</b>' + (eta || '') + '</div>';
+  const pctTag = x => (isNum(x) && x > 0)
+    ? ' <span class="a1-pct">' + fmtPct(x) + '</span>'
+    : ' <span class="a1-pct dim">—</span>';
   const rrCls = v.rrOk ? '#86efac' : '#fca5a5';
   /* 도달 예상 시간 — 자동 1 카드의 진입·1차·2차에도 같은 값»(이슈 #45) */
   const eCtx = reachEtaCtx(state.mtf['1H'], state.mtf['4H']);
   const ePrice = currentPrice();
   if (nums) nums.innerHTML = '<div class="scn-grid">' + cell('진입', fmtPx(h.entry), etaCellHtml(h.entry, null, eCtx, ePrice)) + cell('손절 · 무효화', fmtPx(h.stop)) +
-    cell('1차 목표', fmtPx(h.t1), etaCellHtml(h.t1, v.side, eCtx, ePrice)) + cell('2차 목표', fmtPx(h.t2), etaCellHtml(h.t2, v.side, eCtx, ePrice)) + '</div>' +
+    cell('1차 목표', fmtPx(h.t1) + pctTag(v.pctE1), etaCellHtml(h.t1, v.side, eCtx, ePrice)) + cell('2차 목표', fmtPx(h.t2) + pctTag(v.pctE2), etaCellHtml(h.t2, v.side, eCtx, ePrice)) + '</div>' +
+    '<div class="a1-basis">확인봉 기준 — <b>4H 파동 ' + escHtml(String(m1 ? m1.id : 'm1')) + ' → 1H 확인봉</b>' +
+      ' · 목표 %는 진입가 대비 가격 변동률(레버리지 미반영)입니다.' +
+      (v.pctE2 > 0 && v.pctE1 > 0 ? ' 2차 목표까지 <b>' + fmtPct(v.pctE1) + ' → ' + fmtPct(v.pctE2) + '</b>' : '') + '</div>' +
     '<div style="margin-top:7px; font-size:10.5px; color:var(--dim); line-height:1.55; font-variant-numeric:tabular-nums">' +
       '진입가 기준 1차 <b>' + (isNum(v.rrE1) ? v.rrE1.toFixed(1) : '—') + ':1</b> / 2차 <b>' + (isNum(v.rrE2) ? v.rrE2.toFixed(1) : '—') + ':1</b>' +
       ' · 현재가 기준 1차 <b style="color:' + (isNum(v.rrN1) && v.rrN1 >= 3 ? '#86efac' : '#fca5a5') + '">' + (isNum(v.rrN1) && v.rrN1 > 0 ? v.rrN1.toFixed(1) : '—') + ':1</b>' +
@@ -7937,6 +8320,7 @@ function boundLabelHtml(b){
 const CHANNEL_ON_KEY = 'maeyo.channel.on.v1';
 const MW_ON_KEY = 'maeyo.mw.on.v1';
 const LINES_ON_KEY = 'maeyo.lines.on.v1';
+const A1_ON_KEY = 'maeyo.auto1line.on.v1';   /* 🤖 자동 1 선 — 가설선과 별개 오버레이(직접 켜고 끔) */
 const CHART_OVERLAYS = ['channel', 'monowave', 'lines'];   /* 그리는 순서(뒤 → 앞) */
 /* 저장값 → 표시 상태. 저장이 없거나 true 가 아니면 off (기본값 off) */
 function overlaySettingsFrom(saved){
@@ -8015,7 +8399,7 @@ function neowaveChannel(cs, start, end){
 }
 /* 토글 칩 표시를 현재 상태에 맞춥니다 */
 function applyChartOverlayUi(){
-  [['channel', '#channelToggle', 'channelOn'], ['monowave', '#mwToggle', 'showMonowave'], ['lines', '#lineToggle', 'showLines']]
+  [['channel', '#channelToggle', 'channelOn'], ['monowave', '#mwToggle', 'showMonowave'], ['lines', '#lineToggle', 'showLines'], ['auto1', '#a1Toggle', 'auto1On']]
     .forEach(row => {
       const el = $(row[1]); if (!el) return;
       const on = !!state[row[2]];
@@ -8028,6 +8412,16 @@ function chartOverlayState(){
 }
 /* 칩 클릭 — 즉시 다시 그립니다(재로딩 없음). 켠 상태는 저장해 종목·타임프레임 변경에도 유지 */
 function toggleChartOverlay(name){
+  /* 🤖 자동 1 선 — «자동1선» 칩(기본 off). 켜면 그 순간의 자동 1 판정을 한 번 계산해 차트에 겹칩니다 */
+  if (name === 'auto1'){
+    state.auto1On = !state.auto1On;
+    store(A1_ON_KEY, !!state.auto1On);
+    if (state.auto1On) chart.a1v = auto1Verdict(state, state.ana);   /* hover 마다 다시 계산하지 않게 한 번만 */
+    applyChartOverlayUi();
+    updateChartHint();
+    drawChart();
+    return;
+  }
   const next = overlayToggle(chartOverlayState(), name);
   if (name === 'channel'){ state.channelOn = next.channel; store(CHANNEL_ON_KEY, next.channel); }
   else if (name === 'monowave'){ state.showMonowave = next.monowave; store(MW_ON_KEY, next.monowave); }
@@ -8411,6 +8805,11 @@ function chartInit(){
   chart.canvas = $('#chart');
   chart.ctx = chart.canvas.getContext('2d');
   if (window.ResizeObserver) new ResizeObserver(() => drawChart()).observe(chart.canvas.parentElement);
+  /* 🤖 자동 1 전용 차트 — 카드 폭이 바뀌면(기기 회전·창 크기) 마지막 판정으로 다시 그립니다 */
+  const a1wrapEl = $('#a1ChartWrap');
+  if (window.ResizeObserver && a1wrapEl){
+    new ResizeObserver(() => { if (chart.a1v) drawA1Chart(chart.a1v); }).observe(a1wrapEl);
+  }
   window.addEventListener('resize', () => drawChart());
 
   const canvas = chart.canvas;
@@ -8869,6 +9268,14 @@ function drawChart(){
     if (r.target < min) min = r.target;
     if (r.target > max) max = r.target;
   });
+  /* 🤖 «자동1선» — 자동 1 판정의 진입·손절·1차·2차를 세로 범위에 넣습니다.
+     포지션 목표와 같은 규칙(캔들 범위의 절반 넘게 먼 선은 범위를 늘리지 않고 화면 밖 표시)을 씁니다. */
+  const a1Lines = (state.auto1On && chart.a1v) ? auto1ChartLevels(chart.a1v) : [];
+  a1Lines.forEach(l => {
+    if (l.p > csMax + etaAllow || l.p < csMin - etaAllow) return;
+    if (l.p < min) min = l.p;
+    if (l.p > max) max = l.p;
+  });
   const padY = (max - min) * 0.10 || max * 0.002;
   min -= padY; max += padY;
   /* 세로 배율 — 유효한 수동 범위(state.yscale)가 있으면 그 범위로, 없으면 자동 (이슈 #56) */
@@ -9223,6 +9630,73 @@ function drawChart(){
       roundRect(ctx, padL + areaW - tw - 9, y - 5.5, tw + 7, 11, 3); ctx.fill();
       ctx.fillStyle = l.col; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
       ctx.fillText(lab, padL + areaW - 6, y);
+    });
+  }
+
+  /* 🤖 자동 1 선 — «자동1선» 칩을 켰을 때만. 가설선과 같은 방식(오른쪽 축 가격표·왼쪽 이름표)으로 그립니다 */
+  if (state.auto1On && a1Lines.length){
+    const a1Off = { top:[], bot:[] };
+    const a1vis = a1Lines.filter(l => {
+      if (l.p > max){ if (a1Off.top.length < 2) a1Off.top.push(l); return false; }
+      if (l.p < min){ if (a1Off.bot.length < 2) a1Off.bot.push(l); return false; }
+      return true;
+    });
+    a1vis.forEach(l => {
+      const y = Y(l.p);
+      ctx.strokeStyle = l.col; ctx.setLineDash(l.dash); ctx.lineWidth = l.w;
+      ctx.beginPath(); ctx.moveTo(padL, y + .5); ctx.lineTo(padL + areaW, y + .5); ctx.stroke();
+      ctx.setLineDash([]);
+      const t = fmtN(l.p, d);
+      ctx.font = '9px ui-monospace, sans-serif';
+      const tw = ctx.measureText(t).width;
+      const priceY0 = Y(cs[lastIdx].c);
+      const busy = v => Math.abs(v - priceY0) < 9.5 || levelTagYs.some(u => Math.abs(u - v) < 12);
+      const inb = v => v > yP + 6 && v < yP + hPrice - 6 && !busy(v);
+      let ty = y;
+      if (busy(y)){
+        const away = y >= priceY0 ? 1 : -1;
+        ty = [y + 12.5 * away, y - 12.5 * away].find(inb);
+        if (ty == null){
+          ctx.fillStyle = l.col;
+          ctx.fillRect(padL + areaW + 1.5, y - 2, 4, 4);
+          return;
+        }
+      }
+      levelTagYs.push(ty);
+      ctx.fillStyle = 'rgba(9,14,22,.97)';
+      roundRect(ctx, padL + areaW + 2, ty - 5.5, tw + 7, 11, 3); ctx.fill();
+      ctx.fillStyle = l.col;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(t, padL + areaW + 5.5, ty);
+    });
+    /* 왼쪽 이름표 — 가설선 이름표와 겹치면 아래로 살짝 밉니다 */
+    let prevA1 = -1e9;
+    a1vis.forEach(l => {
+      const y0 = Y(l.p);
+      const y = Math.max(y0, prevA1 + 9.5);
+      prevA1 = y;
+      if (y - y0 > 11 || y < yP + 6 || y > yP + hPrice - 5) return;
+      ctx.font = 'bold 8px -apple-system, sans-serif';
+      const tw = ctx.measureText(l.tag).width;
+      ctx.fillStyle = 'rgba(9,14,22,.90)';
+      roundRect(ctx, padL + 1, y - 5.5, tw + 6, 11, 3); ctx.fill();
+      ctx.strokeStyle = l.col; ctx.lineWidth = .7; ctx.setLineDash([]);
+      roundRect(ctx, padL + 1, y - 5.5, tw + 6, 11, 3); ctx.stroke();
+      ctx.fillStyle = l.col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(l.tag, padL + 4, y);
+      textYs.push(y);
+    });
+    /* 화면 밖 선 */
+    ctx.font = '8.5px -apple-system, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    a1Off.top.forEach((l, k) => {
+      ctx.fillStyle = l.col;
+      ctx.fillText('▲ ' + l.tag + ' ' + fmtN(l.p, d), padL + areaW - 4, yP + 8 + k * 11);
+      textYs.push(yP + 8 + k * 11);
+    });
+    a1Off.bot.forEach((l, k) => {
+      ctx.fillStyle = l.col;
+      ctx.fillText('▼ ' + l.tag + ' ' + fmtN(l.p, d), padL + areaW - 4, yP + hPrice - 8 - k * 11);
+      textYs.push(yP + hPrice - 8 - k * 11);
     });
   }
 
@@ -14607,6 +15081,17 @@ function bindMisc(){
   /* 세로 배율 `자동` — 가로 봉 개수(state.zoom)와는 별개입니다 (이슈 #56) */
   if ($('#yAutoBtn')) $('#yAutoBtn').addEventListener('click', yzoomClear);
   $('#lineToggle').addEventListener('click', () => toggleChartOverlay('lines'));
+  /* 🤖 자동 1 선 — 가설선·모노웨이브와 별개 칩. 큰 차트에 자동 1의 진입·손절·1차·2차를 겹칩니다 */
+  const a1tg = $('#a1Toggle');
+  if (a1tg) a1tg.addEventListener('click', () => toggleChartOverlay('auto1'));
+  /* 자동 1 카드 전체가 role=button(누르면 타점 계획으로 이동) — 차트 영역만은 눌러도 넘어가지 않게 막습니다.
+     차트는 읽기용이라 카드를 눌러 이동하려는 사용자와 «차트를 보려는» 사용자를 구분합니다. */
+  const a1wrap = $('#a1ChartWrap');
+  if (a1wrap && !a1wrap.dataset.a1Stop){
+    a1wrap.dataset.a1Stop = '1';
+    ['click', 'pointerdown', 'touchstart'].forEach(ev =>
+      a1wrap.addEventListener(ev, e => e.stopPropagation(), { passive:ev !== 'click' }));
+  }
   $('#channelToggle').addEventListener('click', () => toggleChartOverlay('channel'));
   /* 피보나치 칩 2종 — 스윙 기준 / 화면 고저점 기준 (이슈 #98).
      둘은 같은 오버레이의 «기준 선택»이라 동시에 켜지지 않습니다: 다른 칩을 누르면 피보나치는 켜진 채 기준만 바뀌고,
@@ -14765,6 +15250,7 @@ function init(){
   state.channelOn = savedOverlays.channel;
   state.showMonowave = savedOverlays.monowave;
   state.showLines = savedOverlays.lines;
+  state.auto1On = store(A1_ON_KEY) === true;      /* 🤖 자동 1 선 — 기본 off, 켠 적이 있을 때만 */
   applyChartOverlayUi();
   /* 표시할 봉 — 저장값 복원(없으면 모두 표시 + 1시간). 판정 봉(MTF)은 건드리지 않습니다 */
   const savedBarSel = barSelFrom(store(BAR_SEL_KEY));

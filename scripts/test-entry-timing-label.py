@@ -38,7 +38,8 @@ TIMING_MOD = block('function nextHourInfo(){', '/* ------------------------- ren
                    'nextHourInfo+candleShape+entryTiming')
 ZONE_MOD = block('const ZONE_DEF = {', '/* 감시선', 'ZONE_DEF')
 HYP_MOD = block('const HYP = {', '/* 구간 판정 기준', 'HYP')
-BOX_MOD = block('function renderVTiming(tm){', '/* 완전 진입 조건', 'renderVTiming')
+BOX_MOD = block('function renderVTiming(tm, host){', '/* 완전 진입 조건', 'renderVTiming')
+# 이 박스는 판정 카드(#vTiming)와 자동 1 카드(#a1Timing)가 같은 함수로 함께 그립니다(2026-12-14).
 EVIZ_MOD = block('function renderEvViz(a){', '/* ------------------------- 🤖 자동 1', 'renderEvViz')
 
 OUT = []
