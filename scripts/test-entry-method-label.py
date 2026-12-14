@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""진입 방식 표시(눌림목 · 회복 돌파 · 저항 숏 · 이탈 숏) 테스트 — 2026-12-14
+
+   실행: python3 scripts/test-entry-method-label.py
+
+   요청(성훈님): BTC 화면에서 「이건 왜 더 오르면 진입이야?」라고 물은 뒤
+   「그럼 그게 어떤 방식인지 표시해줘 눌림목인지 뭔지 이런식으로」
+
+   확인하는 것
+   1) 판정 — entryMethodOf()가 가설·계획·현재가로 진입 방식을 가른다
+      · 눌림목 롱: 진입가 근처 = 눌림목 / 진입가 위 = 눌림목 대기 / 진입가 아래 = 회복 돌파
+        (손절선 아래면 회복 돌파 + 경고)
+      · 저항 숏: 진입가 근처 = 저항 숏 / 진입가 아래 = 반등 저항 숏 / 진입가 위 = 저항 숏 지남(경고)
+      · br(이탈·돌파): 이탈선 위 = 이탈 숏 대기 / 아래 = 이탈 숏 / 돌파선 위 = 돌파 진입
+      · 현재가를 모르면 방식 이름만, 가설이 없으면 null
+   2) 문구 — 배지는 1~2단어, 한 줄(sub)에 «현재가가 진입가 위/아래»가 가격과 함께 들어간다
+   3) 데이터 — 6종목 18개 가설 모두 방식이 나오고, 진입가에 딱 닿았을 때 배지가 방향과 맞는다
+   4) 화면 연결 — 판정 카드(#vMethod)·기반 가설 박스·가설 카드·멀티 타임프레임 카드·차트 라벨이
+      같은 함수를 쓰고, CSS·칩 클래스가 있다
+
+   네트워크·거래소 호출 없음(가짜 시세·가짜 현재가).
+"""
+import json
+
+import quickjs
+
+HTML = open('index.html', encoding='utf-8').read()
+
+
+def block(start, end, label):
+    i = HTML.find(start)
+    assert i > 0, label + ' 시작점을 찾지 못했습니다'
+    j = HTML.find(end, i)
+    assert j > i, label + ' 끝점을 찾지 못했습니다'
+    return HTML[i:j]
+
+
+EM_MOD = block('const EM_TOL', '/* ---------- 가설별 «확인 봉»', 'entryMethodOf')
+HYP_MOD = block('const HYP = {', '/* 구간 판정 기준', '가설 데이터')
+
+PRELUDE = r"""
+globalThis.window = globalThis;
+if (!globalThis.console) globalThis.console = { warn(){}, log(){} };
+function isNum(v){ return typeof v === 'number' && isFinite(v); }
+function escHtml(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* 실제 앱은 fmtLv = toLocaleString(maximumFractionDigits: 종목 dp) — 테스트는 같은 모양의 간단한 함수 */
+function fmtLv(n){
+  if (!isNum(n)) return '—';
+  const s = (Math.round(n * 100) / 100).toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  const ip = s.split('.')[0], fp = s.split('.')[1];
+  return ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (fp ? '.' + fp : '');
+}
+function fmtPx(n){ return fmtLv(n); }
+"""
+
+DRIVER = r"""
+globalThis.__m = function(h, p, price){
+  const m = entryMethodOf(h, p, price);
+  if (!m) return 'null';
+  return JSON.stringify({ key:m.key, badge:m.badge, cls:m.cls, short:m.short, sub:m.sub });
+};
+globalThis.__line = function(h, p, price, k){
+  return emLineHtml(entryMethodOf(h, p, price), k);
+};
+globalThis.__badge = function(h, p, price){
+  return emBadgeHtml(entryMethodOf(h, p, price));
+};
+"""
+
+ctx = quickjs.Context()
+ctx.eval(PRELUDE)
+ctx.eval(HYP_MOD)
+ctx.eval(EM_MOD)
+ctx.eval(DRIVER)
+
+OUT = []
+
+
+def ok(name, cond, extra=''):
+    OUT.append((name, bool(cond), str(extra)))
+
+
+def m(h, p=None, price=None):
+    return json.loads(ctx.eval('__m(%s, %s, %s)' % (json.dumps(h, ensure_ascii=False),
+                                                    json.dumps(p, ensure_ascii=False),
+                                                    json.dumps(price))))
+
+
+HY = json.loads(ctx.eval('JSON.stringify(HYP)'))['BTCUSDT']
+L = HY['h2']       # 가설 2 · 47,610 지지 롱
+S = HY['h1']       # 가설 1 · 48,980 저항 숏
+B = HY['br']       # 가설 3 · 45,540 이탈 숏
+
+
+def slot(h, sl):
+    d = dict(h)
+    d['slot'] = sl
+    return d
+
+
+# ------------------------------------------------------------------ 1) 눌림목 롱
+r = m(slot(L, 'h2'), None, L['entry'])
+ok('1-1 눌림목 — 진입가에 딱 닿으면 «눌림목»', r['key'] == 'pullback' and r['badge'] == '눌림목', r['badge'])
+ok('1-2 눌림목 — 색은 롱', r['cls'] == 'long', r['cls'])
+ok('1-3 눌림목 — 확인봉(1H 아래꼬리 양봉) 문구', '1H 아래꼬리 양봉' in r['sub'], r['sub'])
+ok('1-4 눌림목 — 현재가·진입가가 «≈»로 같다', '현재가 47,610 ≈ 진입 47,610' in r['sub'], r['sub'])
+
+r = m(slot(L, 'h2'), None, 47630)          # 진입가 +0.04%
+ok('1-5 ±0.35% 안이면 여전히 눌림목', r['key'] == 'pullback', r['sub'])
+
+r = m(slot(L, 'h2'), None, 48700)          # 진입가보다 위(2.3%)
+ok('1-6 진입가 위 = «눌림목 대기»', r['key'] == 'pullback-wait' and r['badge'] == '눌림목 대기', r['badge'])
+ok('1-7 눌림목 대기 — 현재가가 입가 «위»', '현재가 48,700 위 진입 47,610' in r['sub'], r['sub'])
+ok('1-8 눌림목 대기 — 하락이 와야 진입한다고 적는다', '눌림(하락)이 와야' in r['sub'], r['sub'])
+
+r = m(slot(L, 'h2'), None, 47263.3)        # 사용자가 본 화면: 진입가 아래
+ok('1-9 진입가 아래 = «회복 돌파» (사용자 화면 그 자리)', r['key'] == 'recovery' and r['badge'] == '회복 돌파', r['badge'])
+ok('1-10 회복 돌파 — 현재가가 진입가 «아래»를 가격으로 적는다',
+   '현재가 47,263.3 아래 진입 47,610' in r['sub'], r['sub'])
+ok('1-11 회복 돌파 — «눌림목 자리»임을 함께 밝힌다', '눌림목 자리' in r['sub'], r['sub'])
+ok('1-12 회복 돌파 — 위로 회복(돌파)해야 진입', '회복(돌파)해야 진입' in r['sub'], r['sub'])
+ok('1-13 회복 돌파는 롱 색(경고 아님) — 손절선 위일 때', r['cls'] == 'long', r['cls'])
+
+r = m(slot(L, 'h2'), None, 47100)          # 손절 47,240 아래
+ok('1-14 손절선 아래면 경고색', r['cls'] == 'warn', r['cls'])
+ok('1-15 손절선 아래 — 가설 무효·회복 먼저 확인', '손절선 아래' in r['sub'] and '무효' in r['sub'], r['sub'])
+
+# ------------------------------------------------------------------ 2) 저항 숏
+r = m(slot(S, 'h1'), None, S['entry'])
+ok('2-1 저항 숏 — 진입가에 닿으면 «저항 숏»', r['key'] == 'resistance' and r['badge'] == '저항 숏', r['badge'])
+ok('2-2 저항 숏 — 1H 윗꼬리 음봉 확인 문구', '1H 윗꼬리 음봉' in r['sub'], r['sub'])
+ok('2-3 저항 숏 — 색은 숏', r['cls'] == 'short', r['cls'])
+
+r = m(slot(S, 'h1'), None, 48200)          # 진입가 아래
+ok('2-4 진입가 아래 = «반등 저항 숏»', r['key'] == 'resistance-wait' and r['badge'] == '반등 저항 숏', r['badge'])
+ok('2-5 반등 저항 숏 — 더 올라와야 숏', '반등해 저항에 닿아야 숏' in r['sub'], r['sub'])
+ok('2-6 반등 저항 숏 — 현재가가 진입가 «아래»', '아래 진입 48,980' in r['sub'], r['sub'])
+
+r = m(slot(S, 'h1'), None, 49300)          # 진입가 위 · 손절(49,520) 아래
+ok('2-7 진입가 위 = «저항 숏 지남» 경고', r['key'] == 'resistance-pass' and r['cls'] == 'warn', r['badge'])
+ok('2-8 저항 숏 지남 — 추격 금지', '추격 금지' in r['sub'], r['sub'])
+
+r = m(slot(S, 'h1'), None, 50000)          # 손절 위
+ok('2-9 손절 위 — «숏 무효 확인»', '숏 무효 확인' in r['sub'], r['sub'])
+
+# ------------------------------------------------------------------ 3) 이탈 숏 · 돌파 롱
+r = m(slot(B, 'br'), None, 48200)
+ok('3-1 이탈선 위 = «이탈 숏 대기»', r['key'] == 'breakdown' and r['badge'] == '이탈 숏 대기', r['badge'])
+ok('3-2 이탈 숏 대기 — 1H 종가가 아래로 마감해야 진입', '1H 종가가 이탈선 아래로 마감해야' in r['sub'], r['sub'])
+
+r = m(slot(B, 'br'), None, 45000)
+ok('3-3 이탈선 아래 = «이탈 숏»', r['badge'] == '이탈 숏' and '이미 이탈선 아래' in r['sub'], r['sub'])
+
+BRK_LONG = {'slot': 'br', 'kind': 'long', 'entry': 50000, 'stop': 49500}
+r = m(BRK_LONG, None, 51000)
+ok('3-4 돌파선 위 = «돌파 진입» (롱)', r['key'] == 'breakout' and r['badge'] == '돌파 진입' and r['cls'] == 'long', r['badge'])
+r = m(BRK_LONG, None, 49000)
+ok('3-5 돌파선 아래 = «돌파 대기»', r['badge'] == '돌파 대기' and r['cls'] == 'neutral', r['badge'])
+
+# ------------------------------------------------------------------ 4) 값이 없을 때
+r = m(slot(L, 'h2'), None, None)
+ok('4-1 현재가를 모르면 방식 이름만 (롱 → 눌림목)', r['badge'] == '눌림목' and '현재가 확인 중' in r['sub'], r['sub'])
+r = m(slot(S, 'h1'), None, None)
+ok('4-2 현재가를 모르면 방식 이름만 (숏 → 저항 숏)', r['badge'] == '저항 숏' and '현재가 확인 중' in r['sub'], r['sub'])
+ok('4-3 가설도 계획도 없으면 null', m(None, None, 100) is None)
+
+# 계획값(내 수정값)이 들어와도 그 값으로 판정
+r = m(slot(L, 'h2'), {'entry': 48000, 'stop': 47500, 'side': 'long'}, 48100)
+ok('4-4 내 수정값 진입가 기준으로 판정', r['key'] == 'pullback' and '진입 48,000' in r['sub'], r['sub'])
+
+# ------------------------------------------------------------------ 5) 데이터 18개
+bad, cnt = [], 0
+for sy, slots in HY.items() if False else json.loads(ctx.eval('JSON.stringify(HYP)')).items():
+    for sl in ('h1', 'h2', 'br'):
+        h = slots.get(sl)
+        if not h:
+            continue
+        cnt += 1
+        at = m(slot(h, sl), None, h['entry'])
+        want = '돌파 대기' if (sl == 'br' and h['kind'] == 'long') else ('이탈 숏 대기' if sl == 'br' else ('저항 숏' if h['kind'] == 'short' else '눌림목'))
+        if at['badge'] != want:
+            bad.append(sy + '/' + sl + '=' + at['badge'])
+ok('5-1 6종목 18개 가설', cnt == 18, str(cnt))
+ok('5-2 18개 모두 진입가에서 방식이 방향과 맞는다', not bad, ','.join(bad))
+
+# 가격을 지금 시세처럼 «모르는» 값(NaN)으로 두어도 18개 모두 문구가 나온다
+bad2 = []
+for sy, slots in json.loads(ctx.eval('JSON.stringify(HYP)')).items():
+    for sl in ('h1', 'h2', 'br'):
+        h = slots.get(sl)
+        if not h:
+            continue
+        mm = m(slot(h, sl), None, None)
+        if not mm or not mm.get('sub'):
+            bad2.append(sy + '/' + sl)
+ok('5-3 18개 모두 빈 문구 없음', not bad2, ','.join(bad2))
+
+# ------------------------------------------------------------------ 6) 배지·차트 라벨 길이
+ALLOF = json.loads(ctx.eval('JSON.stringify(HYP)'))
+shorts, badges = set(), set()
+for slots in ALLOF.values():
+    for sl in ('h1', 'h2', 'br'):
+        h = slots.get(sl)
+        if not h:
+            continue
+        for price in (h['entry'], h['entry'] * 1.02, h['entry'] * 0.98):
+            mm = m(slot(h, sl), None, price)
+            shorts.add(mm['short'])
+            badges.add(mm['badge'])
+shorts, badges = sorted(shorts), sorted(badges)
+ok('6-1 차트 라벨(short)은 5자 이내', all(len(s) <= 5 for s in shorts), shorts)
+ok('6-2 차트 라벨에 네 가지 방식이 다 나온다',
+   {'눌림목', '저항 숏', '이탈 숏'} <= set(shorts), shorts)
+ok('6-3 배지 이름은 1~3단어', all(len(b.split(' ')) <= 3 for b in badges), badges)
+
+# ------------------------------------------------------------------ 7) HTML 조각
+line = ctx.eval('__line(%s, null, %s)' % (json.dumps(slot(L, 'h2'), ensure_ascii=False), json.dumps(47263.3)))
+ok('7-1 한 줄 — 라벨·배지·부연이 한 덩어리',
+   'class="em-line"' in line and 'class="em-k">진입 방식' in line and 'em-b long' in line and '회복 돌파' in line, line[:160])
+line2 = ctx.eval('__line(%s, null, %s, %s)' % (json.dumps(slot(S, 'h1'), ensure_ascii=False), json.dumps(48200), json.dumps('타점 진입 방식')))
+ok('7-2 자리마다 라벨 이름을 바꾼다', '타점 진입 방식' in line2 and '반등 저항 숏' in line2, line2[:120])
+badge = ctx.eval('__badge(%s, null, %s)' % (json.dumps(slot(L, 'h2'), ensure_ascii=False), json.dumps(47610)))
+ok('7-3 배지 단독 조각', badge == '<span class="em-b long">눌림목</span>', badge)
+ok('7-4 가설이 없으면 빈 문자열', ctx.eval('__badge(null, null, 100)') == '' and ctx.eval('__line(null, null, 100)') == '')
+
+# ------------------------------------------------------------------ 8) 화면 연결
+ok('8-1 판정 카드에 진입 방식 줄(#vMethod)이 있다',
+   '<div id="vMethod"></div>' in HTML and "vmEl.innerHTML = emLineHtml(primMethod)" in HTML)
+ok('8-2 판정 카드·기반 가설·멀티 타임프레임이 같은 함수를 쓴다',
+   HTML.count('entryMethodOf(') >= 5, str(HTML.count('entryMethodOf(')))
+ok('8-3 멀티 타임프레임 카드 머리에 «타점 진입 방식»',
+   "'<div class=\"tf-em\">' + emLineHtml(primMethod, '타점 진입 방식')" in HTML)
+ok('8-4 가설 카드(.scn)에 진입 방식 줄',
+   'emLineHtml(entryMethodOf(def, p, price))' in HTML)
+ok('8-5 기반 가설 박스에 배지',
+   'emBadgeHtml(entryMethodOf(p, hp, currentPrice()))' in HTML)
+ok('8-6 차트 진입선 이름표가 방식 이름을 쓴다',
+   "role:'entry', tag:(m ? m.short : '진입')" in HTML)
+ok('8-7 차트 위 판정 라벨에도 배지',
+   "emBadgeHtml(entryMethodOf(b.h, b.plan, currentPrice()))" in HTML)
+ok('8-8 CSS — 진입 방식 줄·배지 4색·멀티 카드 머리',
+   '.em-line{display:flex' in HTML and '.em-b.long' in HTML and '.em-b.short' in HTML
+   and '.em-b.warn' in HTML and '.em-b.neutral' in HTML and '.tf-em{' in HTML
+   and '#vMethod:empty{display:none}' in HTML)
+ok('8-9 진입 판정·알림 코드는 건드리지 않는다(entryGate 그대로)',
+   'function entryGate(side, price, sym, cs1h)' in HTML and 'const ENTRY_HIT_TOL = 0.35;' in HTML)
+
+# ------------------------------------------------------------------ 출력
+badn = 0
+for name, cond, extra in OUT:
+    if cond:
+        print('PASS ' + name + ('  → ' + extra if extra else ''))
+    else:
+        badn += 1
+        print('FAIL ' + name + ('  → ' + extra if extra else ''))
+print()
+print('%d/%d passed' % (len(OUT) - badn, len(OUT)))
+raise SystemExit(1 if badn else 0)

@@ -1094,6 +1094,23 @@ body.sheet-open{overflow:hidden}
 .hyp-src .hs-tm.wait{color:#ffd79a; background:rgba(245,158,11,.13); border:1px solid rgba(245,158,11,.34)}
 .hyp-src .hs-tm.hold{color:#a9b8cc; background:rgba(147,162,182,.12); border:1px solid rgba(147,162,182,.24)}
 
+/* ---------- 진입 방식(눌림목·회복 돌파·저항 숏·이탈 숏) — 2026-12-14 ----------
+   배지 1~2단어 + «현재가가 진입가 위/아래» 한 줄. 390px 폭에서 줄바꿈만 되고 넘치지 않게 min-width:0 */
+.em-line{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:7px; font-size:10.5px; line-height:1.45; color:var(--dim); min-width:0}
+.em-k{font-size:9px; font-weight:800; color:var(--dim2); letter-spacing:.04em; padding:1px 5px; border-radius:5px; background:rgba(147,162,182,.12); border:1px solid rgba(147,162,182,.2); flex:none}
+.em-b{font-size:10px; font-weight:800; letter-spacing:-.1px; padding:1px 7px; border-radius:6px; white-space:nowrap; flex:none}
+.em-b.long{color:#a7f3c4; background:rgba(34,197,94,.14); border:1px solid rgba(34,197,94,.32)}
+.em-b.short{color:#ffb3c0; background:rgba(244,63,94,.14); border:1px solid rgba(244,63,94,.32)}
+.em-b.warn{color:#ffd79a; background:rgba(245,158,11,.15); border:1px solid rgba(245,158,11,.36)}
+.em-b.neutral{color:#c8d6e8; background:rgba(147,162,182,.13); border:1px solid rgba(147,162,182,.24)}
+.em-s{flex:1 1 auto; min-width:0; color:var(--dim)}
+#vMethod .em-line{margin-top:8px}
+#vMethod:empty{display:none}
+.scn .em-line{margin:0 0 8px}
+.tf-em{padding:0 0 9px; border-bottom:1px solid rgba(30,42,60,.65)}
+.tf-em .em-line{margin-top:0}
+.hyp-src .em-b{font-size:9px; padding:1px 6px}
+
 /* 가설·진입 근거의 «확인 봉» 배지 — 어는 봉으로 자리를 보고 어는 봉으로 진입을 확인하는지 */
 .tf-line{display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; font-size:8.5px; font-weight:800; color:#8fa4c0; line-height:1.4; min-width:0}
 .tf-line .tf-k{font-size:8px; font-weight:800; letter-spacing:.02em; color:#9fb6d8; flex:none}
@@ -1764,6 +1781,7 @@ html.locked .lock{display:flex}
           <p id="vSub">바이낸스 선물에서 1D·4H·1H 캔들을 받아 RSI와 다이버전스를 계산합니다.</p>
         </div>
       </div>
+      <div id="vMethod"></div>
       <div class="v-easy" id="vEasy">근거 3/3 = 세 조건(자리·라인·다이버전스)이 모두 겹쳤다는 뜻입니다. 여기에 <b>현재가가 진입가 ±0.35% 안에 실제로 닿고</b>, 손절선·1차 목표 이전일 때만 ‘타점 도달’입니다. 하나라도 빠지면 근접·접근중·대기로 남습니다.</div>
       <div class="vtiming hold" id="vTiming" hidden></div>
       <div id="vHyp"></div>
@@ -5655,6 +5673,89 @@ function hypAll(sym){
 function hypByKind(kind, sym){ return hypAll(sym).filter(h => h.kind === kind); }
 function hypKindCls(h){ return h && h.kind === 'short' ? 'short' : 'long'; }
 function hypKindKr(h){ return h && h.kind === 'short' ? '숏' : '롱'; }
+/* ---------- 진입 방식 — 눌림목 · 회복 돌파 · 저항 숏 · 이탈 숏 (2026-12-14) ----------
+   사용자 질문: «이건 왜 더 오르면 진입이야?» → «그럼 그게 어떤 방식인지 표시해줘 눌림목인지 뭔지»
+   같은 «진입가»라도 방식이 다르면 읽는 법이 다릅니다.
+     · 눌림목(지지) — 지지 자리까지 내려오면 사는 롱
+     · 회복 돌파    — 눌림목 자리인데 현재가가 이미 진입가 아래 = 위로 회복(돌파)해야 진입
+     · 저항 숏      — 저항까지 올라오면 파는 숏
+     · 반등 저항 숏 — 저항 숏인데 현재가가 진입가 아래 = 반등해 저항에 닿아야 숏
+     · 이탈 숏 / 돌파 진입 — 이탈선(돌파선) 밖에서 1H 종가가 마감해야 진입 (br 가설)
+   배지는 1~2단어, sub 한 줄은 «현재가가 진입가 위/아래 어디인지»를 가격과 함께 적습니다.
+   판정 카드 · 가설 카드 · 멀티 타임프레임 카드 · 차트 라벨이 모두 이 함수 하나를 씁니다. */
+const EM_TOL = 0.35;          /* 진입가 도달 폭 ±0.35% — entryGate 의 ENTRY_HIT_TOL 과 같은 값 */
+function entryMethodOf(h, p, price){
+  const pl = p || (h ? { entry:h.entry, stop:h.stop, side:h.kind } : null);
+  if (!pl) return null;
+  const kind = (h && h.kind) || pl.side || 'long';
+  const slot = h ? h.slot : null;
+  const br = slot === 'br';
+  const entry = isNum(pl.entry) ? pl.entry : NaN;
+  const stop = isNum(pl.stop) ? pl.stop : NaN;
+  const px = isNum(price) ? price : NaN;
+  const gap = (isNum(entry) && entry > 0 && isNum(px) && px > 0) ? (px - entry) / entry * 100 : NaN;
+  const near = isNum(gap) && Math.abs(gap) <= EM_TOL;
+  const below = isNum(gap) && gap < -EM_TOL;
+  const above = isNum(gap) && gap > EM_TOL;
+  const f = v => isNum(v) ? fmtLv(v) : '—';   /* 자연 자릿수 — 47,610.00 대신 47,610 */
+  const where = (isNum(px) && isNum(entry))
+    ? '현재가 ' + f(px) + (below ? ' 아래' : above ? ' 위' : ' ≈') + ' 진입 ' + f(entry)
+    : '현재가 확인 중';
+
+  /* ③ 이탈 숏 · 돌파 롱 — 진입선 밖에서 1H 종가가 마감해야 진입 */
+  if (br){
+    if (kind === 'short'){
+      if (below) return { key:'breakdown', badge:'이탈 숏', cls:'short', short:'이탈 숏',
+        sub:where + ' — 이미 이탈선 아래 · 다시 아래로 1H 종가 마감하면 진입' };
+      return { key:'breakdown', badge:'이탈 숏 대기', cls:'neutral', short:'이탈 숏',
+        sub:where + ' — 1H 종가가 이탈선 아래로 마감해야 진입' };
+    }
+    if (above) return { key:'breakout', badge:'돌파 진입', cls:'long', short:'돌파 진입',
+      sub:where + ' — 1H 종가가 돌파선 위에서 유지되면 진입' };
+    return { key:'breakout', badge:'돌파 대기', cls:'neutral', short:'돌파 진입',
+      sub:where + ' — 1H 종가가 돌파선 위로 마감해야 진입' };
+  }
+  /* 현재가를 아직 모를 때 — 방식 이름만 */
+  if (!isNum(gap)){
+    if (kind === 'long') return { key:'pullback', badge:'눌림목', cls:'long', short:'눌림목',
+      sub:'지지 자리까지 내려오면 진입 · 현재가 확인 중' };
+    return { key:'resistance', badge:'저항 숏', cls:'short', short:'저항 숏',
+      sub:'저항 자리까지 올라오면 숏 · 현재가 확인 중' };
+  }
+
+  /* ② 눌림목 롱 — 지지로 내려오면 사는 자리 */
+  if (kind === 'long'){
+    if (near) return { key:'pullback', badge:'눌림목', cls:'long', short:'눌림목',
+      sub:where + ' — 지지 확인봉(1H 아래꼬리 양봉) 뒤 진입' };
+    if (above) return { key:'pullback-wait', badge:'눌림목 대기', cls:'long', short:'눌림목',
+      sub:where + ' — 눌림(하락)이 와야 지지에서 진입' };
+    if (isNum(stop) && px <= stop)
+      return { key:'recovery', badge:'회복 돌파', cls:'warn', short:'회복 돌파',
+        sub:where + ' — 눌림목 자리이지만 손절선 아래 · 가설 무효·회복 먼저 확인' };
+    return { key:'recovery', badge:'회복 돌파', cls:'long', short:'회복 돌파',
+      sub:where + ' — 눌림목 자리이지만 현재가가 아래 · 위로 회복(돌파)해야 진입' };
+  }
+  /* ① 저항 숏 — 저항으로 올라오면 파는 자리 */
+  if (near) return { key:'resistance', badge:'저항 숏', cls:'short', short:'저항 숏',
+    sub:where + ' — 1H 윗꼬리 음봉 확인 뒤 숏' };
+  if (below) return { key:'resistance-wait', badge:'반등 저항 숏', cls:'short', short:'반등 숏',
+    sub:where + ' — 반등해 저항에 닿아야 숏' };
+  if (isNum(stop) && px >= stop)
+    return { key:'resistance-pass', badge:'저항 숏 지남', cls:'warn', short:'저항 숏',
+      sub:where + ' — 손절선 위 · 숏 무효 확인, 추격 금지' };
+  return { key:'resistance-pass', badge:'저항 숏 지남', cls:'warn', short:'저항 숏',
+    sub:where + ' — 추격 금지, 되돌림 기다림' };
+}
+function emBadgeHtml(m){
+  if (!m) return '';
+  return '<span class="em-b ' + (m.cls || 'neutral') + '">' + escHtml(m.badge) + '</span>';
+}
+/* 배지 + 한 줄 — 자리마다 이름표(진입 방식·타점 진입 방식)만 바꿔 씁니다 */
+function emLineHtml(m, k){
+  if (!m) return '';
+  return '<div class="em-line"><span class="em-k">' + escHtml(k || '진입 방식') + '</span>' +
+    emBadgeHtml(m) + '<span class="em-s">' + escHtml(m.sub) + '</span></div>';
+}
 /* ---------- 가설별 «확인 봉» (2026-12-02 추가) ----------
    「가설이랑 진입근거에 몇 시간봉으로 확인해야 하는지도 넣어줘」 요청.
    · 가설 데이터(HYP)의 tf = { d:큰 추세 봉, s:자리·구조 봉, t:진입 확인 봉, n:확인 방법 }
@@ -5792,6 +5893,7 @@ function hypBindHtml(a){
   return '<div class="vhyp ' + hypKindCls(p) + '" data-hop="' + p.slot + '">' +
     topRow('<span class="vhyp-k">' + label + '</span>' +
       '<span class="badge ' + hypKindCls(p) + '">' + hypKindKr(p) + '</span>' +
+      emBadgeHtml(entryMethodOf(p, hp, currentPrice())) +
       (p.tag ? '<span class="badge neutral">' + p.tag + '</span>' : '') +
       '<b class="vhyp-title">' + p.title + '</b>', p) +
     '<div class="vhyp-note">' + note + '</div>' +
@@ -5882,6 +5984,11 @@ function renderAnalysis(a){
     ? ' <span class="badge ' + hypKindCls(hp) + '" style="vertical-align:2px">' + hp.title.split(' · ')[0] + '</span>' : '');
   const zc = a.zone.cls === 'short' ? 'var(--down)' : a.zone.cls === 'long' ? 'var(--up)' : a.zone.cls === 'warn' ? 'var(--warn)' : 'var(--dim)';
   $('#vSub').innerHTML = '<span style="color:' + zc + '">' + a.zone.text + '</span> · 근거 ' + (isNum(a.nSide) ? a.nSide : Math.max(a.nS, a.nL)) + '/3 · 현재가 ' + fmtPx(a.price);
+  /* 진입 방식 — 이 판정의 타점이 눌림목인지 회복 돌파인지 저항 숏인지 (2026-12-14) */
+  const primPlan = hp ? hypPlan(hp.slot) : null;
+  const primMethod = (hp && primPlan) ? entryMethodOf(hp, primPlan, a.price) : null;
+  const vmEl = $('#vMethod');
+  if (vmEl) vmEl.innerHTML = emLineHtml(primMethod);
   const ve = $('#vEasy');
   if (ve) ve.innerHTML = verdictEasy(a);
   renderVTiming(a.timing);
@@ -5915,7 +6022,8 @@ function renderAnalysis(a){
         '<div class="tf-note" style="color:' + (o.div.bull ? '#7ee2a4' : o.div.bear ? '#ffb3c0' : 'var(--dim2)') + '">' + divDetail(o) + '</div>' +
       '</div></div>';
   }).join('');
-  $('#tfList').innerHTML = rows;
+  $('#tfList').innerHTML = (primMethod
+    ? '<div class="tf-em">' + emLineHtml(primMethod, '타점 진입 방식') + '</div>' : '') + rows;
 
   /* 근거 3중 */
   const evs = a.ev[a.side];
@@ -6285,6 +6393,7 @@ function renderScenarios(){
     return '<div class="scn ' + def.cls + flash + '" data-slot="' + slot + '">' +
       '<div class="scn-top"><div class="scn-title">' + def.title + ' <span class="badge ' + kindBadge + '">' + (def.kind === 'short' ? '숏' : '롱') + '</span>' + tagBadge + pEdit + '</div>' +
         '<div class="scn-dist">진입까지 <b style="color:' + (d >= 0 ? 'var(--up)' : 'var(--down)') + '">' + fmtPct(d) + '</b></div></div>' +
+      emLineHtml(entryMethodOf(def, p, price)) +
       '<div class="scn-tf">' + tfChipsHtml(hypTfOf(def)) + '</div>' +
       miniChartSVG(slot) +
       '<div class="scn-grid">' +
@@ -7741,13 +7850,15 @@ function hypBound(){
   if (!h) return null;
   return { h:h, plan:hypPlan(h.slot), mode:mode, n:n, a:a };
 }
-/* 가설 하나의 4개 선 — 진입 · 손절 · 1차 · 2차 */
+/* 가설 하나의 4개 선 — 진입 · 손절 · 1차 · 2차
+   진입선 이름표는 «어떤 방식의 진입인지»(눌림목·회복 돌파·저항 숏·이탈 숏)를 답니다 (2026-12-14) */
 function hypLines(b){
   if (!b) return [];
   const p = b.plan;
   const side = p.side === 'long' ? 'long' : 'short';
+  const m = entryMethodOf(b.h, p, currentPrice());
   const out = [
-    { p:p.entry, side:side, role:'entry', tag:'진입', name:'진입' },
+    { p:p.entry, side:side, role:'entry', tag:(m ? m.short : '진입'), name:'진입' },
     { p:p.stop,  side:side, role:'stop',  tag:'손절', name:'손절' },
     { p:p.t1,    side:side, role:'t1',    tag:'1차',  name:'1차 목표' },
     { p:p.t2,    side:side, role:'t2',    tag:'2차',  name:'2차 목표' }
@@ -7783,6 +7894,7 @@ function boundLabelHtml(b){
   if (b.mode === 'live') return '<span class="hs-k">현재 판정</span>' +
     (a.timing ? '<span class="hs-tm ' + a.timing.cls + '">' + a.timing.compact + '</span>' : '') +
     '<span class="badge ' + hypKindCls(b.h) + '">' + hypKindKr(b.h) + '</span>' +
+    emBadgeHtml(entryMethodOf(b.h, b.plan, currentPrice())) +
     '<b class="hs-t">' + b.h.title + '</b>' +
     '<span class="hs-d">' + a.vLabel + ' · 근거 ' + b.n + '/3 · 15초 자동</span>';
   const voided = !!(a.zone && a.zone.code === 'void');
@@ -7790,6 +7902,7 @@ function boundLabelHtml(b){
   return '<span class="hs-k' + (voided ? ' warn' : '') + '">' + (voided ? '가설 폐기' : '관망 중') + '</span>' +
     tm +
     '<span class="badge neutral">근거 ' + b.n + '/3 · 진입 아님</span>' +
+    emBadgeHtml(entryMethodOf(b.h, b.plan, currentPrice())) +
     '<b class="hs-t">' + b.h.title + '</b>' +
     '<span class="hs-d">현재가와 가장 가까운 대기 가설 기준 · 15초 자동</span>';
 }

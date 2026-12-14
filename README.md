@@ -19,7 +19,7 @@
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
 - `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
 - `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
-- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-live-avail.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지) 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-live-avail.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` · `test-entry-method-label.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지) 테스트(모두 가짜 서버·가짜 네트워크).
 
 ## ⚡ 일정 대응 지침 — 메인 화면 최상단 (2026-12-03 추가, 이슈 #107)
 
@@ -55,6 +55,17 @@
 - **미충족 시 대응** (주황 라벨, `tm.fallback`, 2026-12-04 추가) — 조건이 안 왔을 때 무엇을 할지와 어느 선에서 가설을 버릴지를 `HYP`·`ZONE_DEF` 값으로 그대로 만듭니다. 예: 롱이면 `마감 후에도 조건 미충족 시 진입 보류 · 지지 0.8525 · 무효화 0.8432 아래로 1H 종가면 가설 2 폐기 → 가설 3 0.8335 이탈 숏 전환 대기`, 숏이면 `· 저항 0.8965 · 무효화 0.915 위로 1H 종가면 가설 1 폐기 → 가설 2 0.8525 눌림 롱 대기`, 돌파 롱이면 `· 돌파선 아래로 1H 종가가 돌아가면 돌파 롱 폐기 → 가설 1 반등 숏 대기`, 관망이면 `진입 판정 전 · 무효화 0.915 / 지지 0.8432 / 이탈 0.8335 중 먼저 닿는 쪽을 봅니다`.
 - **판정 불변** — 상태(`go/wait/hold`)·분기(`br/short/long`)·`✅ 지금 진입 가능` 문구는 그대로입니다. `detail` 필드도 두 줄을 합친 형태로 남겨 두어 알림·기존 호출부가 깨지지 않습니다.
 - 테스트는 `scripts/test-entry-timing-label.py` 41항목(구조·판정값·문구 분리·미충족 시 대응 동적 생성·② 카드 공용 함수·판정 불변).
+
+## 진입 방식 표시 — 눌림목 · 회복 돌파 · 저항 숏 · 이탈 숏 (2026-12-14 추가)
+
+「이건 왜 더 오르면 진입이야?」 → 「그럼 그게 어떤 방식인지 표시해줘 눌림목인지 뭔지 이런식으로」 요청으로, 가설·판정마다 **진입 타점이 어떤 방식인지** 배지로 답니다.
+
+- **다섯 가지 방식** — ① `눌림목` (지지까지 내려오면 사는 롱, `pullback`) ② `눌림목 대기` (진입가 위 — 하락이 와야 지지 진입, `pullback-wait`) ③ `회복 돌파` (**눌림목 자리인데 현재가가 이미 진입가 아래** — 위로 회복해야 진입, `recovery`) ④ `반등 저항 숏` / `저항 숏` / `저항 숏 지남` (저항까지 올라오면 파는 숏, `resistance`) ⑤ `이탈 숏` / `이탈 숏 대기` / `돌파 진입`·`돌파 대기` (이탈선·돌파선 밖에서 1H 종가 확인 뒤 진입, `br` 가설).
+- **한 줄에 «현재가가 어디인지»** — 배지 옆 한 줄이 `현재가 47,263.3 아래 진입 47,610 — 눌림목 자리이지만 현재가가 아래 · 위로 회복(돌파)해야 진입`처럼 가격과 위치(아래·위·≈)를 함께 적습니다. 원래 눌림목 가설인데 가격이 진입가 아래로 내려온 경우(성훈님이 물었던 자리)에 «왜 더 올라야 진입인지»가 그대로 읽힙니다. 롱 손절선 아래면 경고색으로 `가설 무효·회복 먼저 확인`을 붙이고, 숏이 손절선을 넘으면 `숏 무효 확인, 추격 금지`로 바꿉니다.
+- **나오는 곳** — ① 판정 카드 제목 아래 `#vMethod` ② 기반 가설 박스(`.vhyp`)의 방향 배지 옆 ③ 가설 시나리오 카드 3장(`.scn`, 제목 바로 아래) ④ 멀티 타임프레임 카드 머리(`.tf-em`, 이름표 «타점 진입 방식») ⑤ 차트 진입선 왼쪽 이름표 — `진입` 대신 `눌림목`·`회복 돌파`·`저항 숏`·`반등 숏`·`이탈 숏` ⑥ 차트 위 판정 라벨(`#hypSrc`).
+- **한 곳에서 판정** — `entryMethodOf(가설, 계획, 현재가)` 하나가 방식을 정하고 `emBadgeHtml()`·`emLineHtml()`이 화면 조각을 만듭니다. 판정 카드·가설 카드·멀티 타임프레임 카드·차트가 같은 값을 쓰므로 서로 다른 말을 하지 않습니다. 진입·손절·목표 숫자와 `entryGate` 판정은 그대로이고 표시만 늘었습니다.
+- **폭** — 배지는 `white-space:nowrap`, 한 줄은 `flex-wrap`+`min-width:0`으로 390px 폰 폭에서 줄바꿈만 되고 가로로 넘치지 않습니다.
+- 테스트는 `scripts/test-entry-method-label.py` 52항목(방식 5종·현재가 위치·손절 아래 경고·18개 가설·빈 값·화면 연결·CSS).
 
 ## 종목 칩 «후보 손익비» · 타점 순위 → 손익비 순 정렬 (2026-12-02 추가)
 
