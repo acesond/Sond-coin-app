@@ -257,7 +257,7 @@ ctest('C-1 칩에 손익비 줄(.crr)을 그린다',
       has("""'<span class="crr" aria-hidden="true"></span>'"""), '')
 ctest('C-2 그린 뒤 상태 계산에서 채운다',
       has('const cr = b.querySelector(\'.crr\');') and has('cr.textContent = candRrTxt(cand);'), '')
-ctest('C-3 후보가 아니면 비움(빈 문자열)', has("cr.textContent = candRrTxt(cand);") and has("return c && isNum(c.rr) ? '손익비 '"), '')
+ctest('C-3 후보가 아니면 비움(빈 문자열)', has("cr.textContent = candRrTxt(cand);") and has("if (!c || !isNum(c.rr)) return '';") and has("const rr = '손익비 ' + c.rr.toFixed(2) + ':1';"), '')
 ctest('C-4 3:1 충족은 초록(.ok)',
       has("cr.classList.toggle('ok', !!(cand && isNum(cand.rr) && cand.rr >= 3));") and has('.chip .crr.ok{'), '')
 ctest('C-5 빈 줄은 자리를 차지하지 않음', has('.chip .crr:not(:empty){display:inline-block}'), '')

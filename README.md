@@ -19,7 +19,7 @@
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
 - `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
 - `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
-- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-live-avail.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` · `test-entry-method-label.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지) 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-live-avail.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-chip-expected-return.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` · `test-entry-method-label.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지) 테스트(모두 가짜 서버·가짜 네트워크).
 
 ## ⚡ 일정 대응 지침 — 메인 화면 최상단 (2026-12-03 추가, 이슈 #107)
 
@@ -76,6 +76,16 @@
 - **값의 출처** — 그 점을 만든 기준을 그대로 씁니다. 수작업 점이면 판정 기반 가설(`hypPrimaryFor`)의 진입·손절·1차·2차(내 수정값 포함, 가설 카드와 같은 값), 자동 1 뿐이면 자동 1 후보의 진입가 기준 1차·2차(자동 1 카드와 같은 값). 현재가 기준이 아니라 **진입가 기준**입니다.
 - **정렬** — `진입 중 포지션(최근 진입 순) → 3/3 타점 도달(대표 손익비 높은 순) → 2/3 대기(손익비 높은 순) → 자동 1 도달(손익비 높은 순) → 비후보(바이낸스 24시간 거래대금 순)`. **타점 등급이 먼저**이고 손익비는 같은 등급 안에서만 비교합니다(3/3 손익비 2.6 이 2/3 손익비 4.9 보다 앞). 3/3이면서 자동 1도 붙은 종목은 3/3 등급, 2/3이면서 자동 1도 붙은 종목은 2/3 등급입니다. 같은 등급에서 손익비가 같거나 없으면 타점 점수 → 거래대금 순위. 칩 아래 순서 설명 문구도 같이 바뀌었습니다.
 - 테스트는 `scripts/test-chip-cand-rr.py` 41항목(가설·자동 1 손익비 계산, 대표값 규칙, 내 수정값 반영, 타점 등급 우선 정렬·등급 안 손익비·동률·폴백, 칩 표시·CSS·설명 문구).
+
+## 종목 칩 «예상 수익률» — 손익비 아래 두 줄 (2026-12-14 추가)
+
+「그럼 저기에 예상 수익율도 넣어줄 수 있어?」 요청으로, 후보 칩의 손익비 알약이 **두 줄**이 됩니다 — `손익비 3.70:1` / `예상 +2.88%`.
+
+- **계산 기준** — 예상 수익률은 그 칩의 **대표 손익비와 같은 목표가**에서 나온 **진입가 대비 가격 변동률**입니다. 대표 손익비가 2차에서 왔으면 2차 목표까지(`(t2−entry)/entry`), 1차에서 왔으면 1차 목표까지입니다. 숏도 부호를 뒤집어 수익(+)으로 적습니다.
+- **레버리지 1배 기준** — 계산기 레버리지를 5배로 바꾸든 20배로 바꾸든 칩의 예상 수익률은 그대로입니다. 손익비·예상 수익률 모두 진입가/목표가/손절가만으로 정해지기 때문입니다(레버리지는 ROE·증거금 계산에만 쓰입니다). 그래서 **종목끼리 같은 자로 비교**할 수 있고, "손익비는 낮아도 변동폭이 큰 종목이 수익이 더 크다"가 칩만 보고 읽힙니다. 레버리지·증거금을 반영한 ROE는 계산기 카드의 1차·2차 순손익에서 봅니다.
+- **표기** — 값이 없거나 목표가가 반대쪽이면 `예상` 줄을 그리지 않고 손익비 한 줄만 남깁니다. 칩 아래 설명 문구와 title(길게 누르기)에 `2차 목표까지 1배 변동률 · 레버리지 미반영` 기준이 함께 적힙니다.
+- **자동 1 후보** — 자동 1 판정(`auto1Verdict`)이 `pctE1`·`pctE2`(진입가 대비 1차·2차 목표 변동률)를 함께 돌려주고, 칩은 손익비와 같은 목표가의 값을 씁니다.
+- 테스트는 `scripts/test-chip-expected-return.py` 31항목(대표 목표가 기준·손절폭 관계식·내 수정값 반영·레버리지 무관·자동 1 경로·음수 숨김·두 줄 표기·title·CSS·범례) + `scripts/test-auto1-verdict.py` 7) 절 6항목(pctE1·pctE2).
 
 ## 매매기록 · 바이낸스 수수료
 

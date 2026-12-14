@@ -268,6 +268,25 @@ globalThis.__run = function(){
   v = run(null, ana([]));
   ok('6-8 4H 부족이면 ok:false + 이유', v.ok === false && /4H/.test(v.why), v.why);
 
+  /* ================= 7) 목표가까지 예상 수익률 pctE1·pctE2 — 종목 칩 «예상 +x%» 와 같은 기준 ================= */
+  /* 진입가 대비 가격 변동률(레버리지 미반영) — 방향에 따라 부호가 뒤집힙니다 */
+  h = mk('long', { levels: near(103.82) });
+  v = run(h, ana([BULL_BODY]));
+  ok('7-1 롱 pctE1 = (1차−진입)/진입', v.ok && Math.abs(v.pctE1 - (110 - 103.82) / 103.82 * 100) < 1e-9, v.pctE1);
+  ok('7-2 롱 pctE2 = (2차−진입)/진입', v.ok && Math.abs(v.pctE2 - (120 - 103.82) / 103.82 * 100) < 1e-9, v.pctE2);
+  h = mk('short', { levels: near(106.18) });
+  v = run(h, ana([BEAR_BODY]));
+  ok('7-3 숏 pctE1 = (진입−1차)/진입 (양수)', v.ok && Math.abs(v.pctE1 - (106.18 - 100) / 106.18 * 100) < 1e-9, v.pctE1);
+  ok('7-4 숏 pctE2 = (진입−2차)/진입 (양수)', v.ok && Math.abs(v.pctE2 - (106.18 - 88) / 106.18 * 100) < 1e-9, v.pctE2);
+  /* 손익비와 같은 진입가·목표가에서 나온 값 — 손절폭이 같으므로 pct/rr = 손절폭% */
+  ok('7-5 손익비와 같은 손절폭으로 계산(pctE1/rrE1 = 손절폭%)',
+     Math.abs(v.pctE1 / v.rrE1 - Math.abs(106.18 - 112) / 106.18 * 100) < 1e-9, v.pctE1 / v.rrE1);
+  h = mk('long', { levels: near(103.82) });
+  h.t2 = 90;                                                 /* 목표가가 진입가 아래(잘못된 값) */
+  __auto = { ok:true, list:[h], m1:{ id:'w3', dir:1, len:10, startPrice:100, endPrice:110, bars:5 }, atr:1, waves:[{}, {}, {}], at:0 };
+  v = run(h, ana([BULL_BODY]));
+  ok('7-6 목표가가 반대쪽이면 pctE2 음수(화면에서 숨김)', v.ok && !(v.pctE2 > 0), v.pctE2);
+
   return out;
 };
 """

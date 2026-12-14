@@ -210,7 +210,7 @@ body{
 .chip.a1:not(.st2):not(.st3) small{color:#9dc0ff}
 .chip.a1.on:not(.st2):not(.st3){box-shadow:0 0 0 1.5px rgba(91,140,255,.55), 0 6px 18px -12px #000}
 /* 후보 손익비 — 종목 이름 아래 작은 알약 (후보가 아니면 .crr 이 비어 있어 자리를 차지하지 않음) */
-.chip .crr{display:none; margin-top:2px; padding:1px 5px; border-radius:6px; border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.32); font-size:9px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.1px; line-height:1.15; color:#ffd79a}
+.chip .crr{display:none; margin-top:2px; padding:1px 5px; border-radius:6px; border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.32); font-size:9px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.1px; line-height:1.15; color:#ffd79a; white-space:pre-line; text-align:left}   /* 「손익비 …」 / 「예상 +…%」 두 줄 */
 .chip .crr:not(:empty){display:inline-block}
 .chip .crr.ok{color:#a7f3d0; border-color:rgba(16,185,129,.5); background:rgba(6,78,59,.4)}   /* 3:1 충족 — 초록 */
 @keyframes stDot{0%,100%{opacity:1}50%{opacity:.35}}
@@ -1726,7 +1726,7 @@ html.locked .lock{display:flex}
     <span><i class="d1"></i>자동 1 도달</span>
     <span class="st-upd" id="stUpd">6종목 점검 중</span>
   </div>
-  <div class="chip-easy" id="chipEasy">종목 순서는 <b>진입 중 포지션 → 3/3 타점 도달(손익비 순) → 2/3 대기(손익비 순) → 자동 1 도달(손익비 순) → 바이낸스 선물 24시간 거래대금 순(6종목)</b>입니다. 타점 순위가 높은 종목을 손익비보다 먼저 앞에 두고, 같은 타점 안에서만 손익비를 비교합니다. 후보 = 빨간 점·주황 점·파란 점이 붙은 종목이고, 후보 칩은 종목 이름 아래 <b>손익비 3.45:1</b> 처럼 대표 손익비(진입가 기준 1차·2차 중 높은 값 · 3:1 충족은 초록)를 적어 바로 비교할 수 있습니다(칩을 길게 누르면 1차·2차 값). 비후보 종목은 비워 둡니다. 빨간 점 = 자리·라인·다이버전스가 <b>모두</b> 겹침(3/3) <b>그리고 현재가가 그 가설의 진입가 ±0.35% 안에 실제로 들어옴</b> — 둘 다여야 타점 도달입니다. 근거가 3/3이어도 진입가에서 떨어져 있으면 <b>주황 점</b>으로 두고 ‘근접 · 접근중 · 손익비 미달 · 종가 확인 대기’처럼 이유를 붙입니다(이슈 #108). NEoWave·1D 역추세로 깎지 않습니다 · 주황 점 = 하나 모자람(2/3) 또는 3/3이지만 아직 진입가 도달 전. 자리와 라인이 같은 레벨이면 근거 1개로 셉니다. 3/3이어도 손익비 3:1이 안 되면 진입하지 않고, 확인봉 무효면 들어가지 않습니다. NEoWave·1D 역추세는 참고 줄로만 안내합니다. 🔵 <b>파란 점 = 자동 1(4H 모노웨이브) 판정이 타점 도달</b>(3/3 + 진입가 ±0.35% 도달 + 손익비 3:1) — 수작업 빨간·주황 점과 별개로 함께 표시됩니다. 값은 아래 «🤖 자동 1 판정» 카드에서 확인하세요.</div>
+  <div class="chip-easy" id="chipEasy">종목 순서는 <b>진입 중 포지션 → 3/3 타점 도달(손익비 순) → 2/3 대기(손익비 순) → 자동 1 도달(손익비 순) → 바이낸스 선물 24시간 거래대금 순(6종목)</b>입니다. 타점 순위가 높은 종목을 손익비보다 먼저 앞에 두고, 같은 타점 안에서만 손익비를 비교합니다. 후보 = 빨간 점·주황 점·파란 점이 붙은 종목이고, 후보 칩은 종목 이름 아래 <b>손익비 3.45:1</b> 처럼 대표 손익비(진입가 기준 1차·2차 중 높은 값 · 3:1 충족은 초록)를 적어 바로 비교할 수 있습니다(칩을 길게 누르면 1차·2차 값). 그 아래 <b>예상 +2.9%</b> 는 손익비와 <b>같은 대표 목표가까지의 가격 변동률</b>(1배 기준 · 레버리지·증거금 미반영)입니다 — 손익비가 낮아도 변동폭이 큰 종목이 수익이 더 큽니다. 비후보 종목은 비워 둡니다. 빨간 점 = 자리·라인·다이버전스가 <b>모두</b> 겹침(3/3) <b>그리고 현재가가 그 가설의 진입가 ±0.35% 안에 실제로 들어옴</b> — 둘 다여야 타점 도달입니다. 근거가 3/3이어도 진입가에서 떨어져 있으면 <b>주황 점</b>으로 두고 ‘근접 · 접근중 · 손익비 미달 · 종가 확인 대기’처럼 이유를 붙입니다(이슈 #108). NEoWave·1D 역추세로 깎지 않습니다 · 주황 점 = 하나 모자람(2/3) 또는 3/3이지만 아직 진입가 도달 전. 자리와 라인이 같은 레벨이면 근거 1개로 셉니다. 3/3이어도 손익비 3:1이 안 되면 진입하지 않고, 확인봉 무효면 들어가지 않습니다. NEoWave·1D 역추세는 참고 줄로만 안내합니다. 🔵 <b>파란 점 = 자동 1(4H 모노웨이브) 판정이 타점 도달</b>(3/3 + 진입가 ±0.35% 도달 + 손익비 3:1) — 수작업 빨간·주황 점과 별개로 함께 표시됩니다. 값은 아래 «🤖 자동 1 판정» 카드에서 확인하세요.</div>
 
   <!-- ===== 차트 ===== -->
   <section id="chartSec">
@@ -2500,29 +2500,49 @@ function hypPlanForSym(sym, slot){
 /* sym 종목이 지금 후보인지 + 그 후보의 손익비. st=statusOfAnalysis 결과, a=그 종목 분석, v=자동 1 판정 */
 function candRROf(sym, st, a, v){
   if (!st || !(st.level >= 2 || st.a1)) return null;
-  let r1 = NaN, r2 = NaN, src = '', slot = '', title = '';
+  let r1 = NaN, r2 = NaN, p1 = NaN, p2 = NaN, src = '', slot = '', title = '';
   if (st.level >= 2 && a){
     const p = hypPrimaryFor(a, sym);
     const pl = p ? hypPlanForSym(sym, p.slot) : null;
     const c = pl ? calcPlan(pl) : null;
-    if (c && (isNum(c.r1) || isNum(c.r2))){ r1 = c.r1; r2 = c.r2; src = '가설'; slot = p.slot; title = p.title || ''; }
+    if (c && (isNum(c.r1) || isNum(c.r2))){
+      r1 = c.r1; r2 = c.r2;
+      /* 같은 진입가·목표가에서 계산한 «목표가까지 가격 변동률» — 1배 기준이라 레버리지와 무관 */
+      if (isNum(pl.entry) && pl.entry > 0){
+        if (isNum(c.rew1)) p1 = c.rew1 / pl.entry * 100;
+        if (isNum(c.rew2)) p2 = c.rew2 / pl.entry * 100;
+      }
+      src = '가설'; slot = p.slot; title = p.title || '';
+    }
   }
   if (!isNum(r1) && !isNum(r2) && v && v.ok){
     r1 = v.rrE1; r2 = v.rrE2; src = '자동 1';
+    p1 = v.pctE1; p2 = v.pctE2;                 /* 자동 1 판정이 같은 식으로 만든 예상 수익률 */
     if (v.h) title = v.h.title || '';
   }
   const vals = [r1, r2].filter(isNum);
   if (!vals.length) return null;
-  return { r1:r1, r2:r2, rr:Math.max.apply(null, vals), src:src, slot:slot, title:title };
+  /* 대표값(rr)이 1차에서 왔는지 2차에서 왔는지 — 예상 수익률도 그 목표가 기준으로 고릅니다 */
+  const useR2 = isNum(r2) && (!isNum(r1) || r2 >= r1);
+  const pct = useR2 ? p2 : p1;
+  return { r1:r1, r2:r2, rr:Math.max.apply(null, vals),
+           pct1:p1, pct2:p2, pct:isNum(pct) ? pct : NaN, tgt:useR2 ? '2차' : '1차',
+           src:src, slot:slot, title:title };
 }
-/* 칩 아래 한 줄 — 후보가 아니면 빈 문자열이라 아무것도 그리지 않습니다 */
+/* 칩 아래 알약 — 후보가 아니면 빈 문자열이라 아무것도 그리지 않습니다.
+   두 줄: «손익비 3.45:1» / «예상 +2.88%»  (칩이 좁아 옆으로 붙이지 않고 줄을 나눕니다 · CSS white-space:pre-line) */
 function candRrTxt(c){
-  return c && isNum(c.rr) ? '손익비 ' + c.rr.toFixed(2) + ':1' : '';
+  if (!c || !isNum(c.rr)) return '';
+  const rr = '손익비 ' + c.rr.toFixed(2) + ':1';
+  return (isNum(c.pct) && c.pct > 0) ? rr + '\n예상 ' + fmtPct(c.pct) : rr;
 }
 function candRrTitle(c){
   if (!c || !isNum(c.rr)) return '';
   const one = k => isNum(c[k]) ? c[k].toFixed(2) + ':1' : '—';
-  return '손익비 1차 ' + one('r1') + ' · 2차 ' + one('r2') + ' — 대표 ' + c.rr.toFixed(2) + ':1 (' + (c.src || '가설') + ' 기준)';
+  const pct = (isNum(c.pct) && c.pct > 0)
+    ? ' · 예상 ' + fmtPct(c.pct) + ' (' + (c.tgt || '1차') + ' 목표까지 1배 변동률 · 레버리지 미반영)'
+    : '';
+  return '손익비 1차 ' + one('r1') + ' · 2차 ' + one('r2') + ' — 대표 ' + c.rr.toFixed(2) + ':1 (' + (c.src || '가설') + ' 기준)' + pct;
 }
 function candRR(id){
   const st = state.statusMap && state.statusMap[id];
@@ -6654,6 +6674,9 @@ function auto1Verdict(c, a){
   const riskE = Math.abs(h.entry - h.stop);
   const rrE1 = riskE > 0 ? Math.abs(h.t1 - h.entry) / riskE : NaN;
   const rrE2 = riskE > 0 ? Math.abs(h.t2 - h.entry) / riskE : NaN;
+  /* 목표가까지 예상 수익률 — 진입가 대비 가격 변동률(레버리지 미반영, 종목 칩과 같은 기준) */
+  const pctE1 = (isNum(h.entry) && h.entry > 0 && isNum(h.t1)) ? (side === 'long' ? h.t1 - h.entry : h.entry - h.t1) / h.entry * 100 : NaN;
+  const pctE2 = (isNum(h.entry) && h.entry > 0 && isNum(h.t2)) ? (side === 'long' ? h.t2 - h.entry : h.entry - h.t2) / h.entry * 100 : NaN;
   const riskNow = isNum(price) ? (side === 'long' ? price - h.stop : h.stop - price) : NaN;
   const rrN1 = riskNow > 0 ? (side === 'long' ? h.t1 - price : price - h.t1) / riskNow : NaN;
   const rrN2 = riskNow > 0 ? (side === 'long' ? h.t2 - price : price - h.t2) / riskNow : NaN;
@@ -6710,7 +6733,7 @@ function auto1Verdict(c, a){
 
   const rText = isNum(r) ? (+r.toFixed(3)) + ' 되돌림' : '—';
   return { ok:true, sym, price, auto, h, side, sideKr, n, checks, label, cls, title, reason, easy,
-    gapPct, absGap, inZone, beyondStop, pastT1, rrE1, rrE2, rrN1, rrN2, rrOk, weak, rText, m1, ref1d, ref4,
+    gapPct, absGap, inZone, beyondStop, pastT1, rrE1, rrE2, pctE1, pctE2, rrN1, rrN2, rrOk, weak, rText, m1, ref1d, ref4,
     lineRef, extRef, ownRef, div1, divOk, confOk, last1 };
 }
 /* 자동 1 판정 카드 그리기 — renderAnalysis()가 매 갱신 호출합니다 */
