@@ -7048,26 +7048,23 @@ function drawA1Chart(v){
   if (yNow != null) tags.push({ y:yNow, txt:fx(price), col:'#eef4fd', now:true });
   tags.sort((a, b) => a.y - b.y);
   const tagYs = [];
+  const tagGap = 14;
   tags.forEach(t => {
-    tagYs.push(clamp(Math.max(t.y, (tagYs.length ? tagYs[tagYs.length - 1] : -1e9) + 13), padT + 7, padT + hP - 7));
+    tagYs.push(clamp(Math.max(t.y, (tagYs.length ? tagYs[tagYs.length - 1] : -1e9) + tagGap), padT + 8, padT + hP - 8));
   });
-  if (tagYs.length){
-    const over = tagYs[tagYs.length - 1] - (padT + hP - 7);
-    if (over > 0) for (let i = 0; i < tagYs.length; i++) tagYs[i] -= over;
-    const under = (padT + 7) - tagYs[0];
-    if (under > 0) for (let i = 0; i < tagYs.length; i++) tagYs[i] += under;
-  }
+  /* 아래에서 위로 한 번 더 — 아래 라벨이 세로 끝에 붙어 있을 때 위 라벨이 그 라벨을 덮지 않게 간격을 다시 맞춥니다 */
+  for (let i = tagYs.length - 2; i >= 0; i--) tagYs[i] = Math.min(tagYs[i], tagYs[i + 1] - tagGap);
   tags.forEach((t, ti) => {
     const y = tagYs[ti];
     ctx.font = (t.now ? 'bold ' : '') + '8.6px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     if (t.now){
-      const tw = ctx.measureText(t.txt).width;
+      /* 현재가 — 흰 점 + 흰 글자. 알약(채운 배지)은 이웃 라벨을 가려 글자만으로 표시 */
       ctx.fillStyle = '#eef4fd';
-      roundRect(ctx, padL + areaW + 2, y - 6, Math.min(padR - 3, tw + 8), 12, 3); ctx.fill();
-      ctx.fillStyle = '#0a1220'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(t.txt, padL + areaW + 5, y);
+      ctx.beginPath(); ctx.arc(padL + areaW + 2.5, y, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillText(t.txt, padL + areaW + 7, y);
     } else {
-      ctx.fillStyle = t.col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = t.col;
       ctx.fillText(t.txt, padL + areaW + 5, y);
     }
   });
