@@ -6908,7 +6908,7 @@ function drawA1Chart(v){
   if (m1 && isNum(m1.startIdx)) start = Math.min(start, Math.max(0, m1.startIdx - 2));
   const cs = all.slice(start);
   const lastIdx = cs.length - 1;
-  const padL = 4, padR = dpn >= 7 ? 76 : 60, padT = 8, padB = 11;
+  const padL = 4, padR = dpn >= 7 ? 88 : 74, padT = 8, padB = 11;
   const areaW = Math.max(40, W - padL - padR), hP = Math.max(40, H - padT - padB);
   const lv = auto1ChartLevels(v);
   let min = Infinity, max = -Infinity;
@@ -7042,14 +7042,23 @@ function drawA1Chart(v){
       ctx.fillText(ex.badge, bx + 4, y);
     }
   });
-  /* 오른쪽 가격 라벨 — 현재가 + 4개 선. 겹치면 아래로 10.5px 씩 밀어 붙입니다 */
-  const tags = rows.map(l => ({ y:l.y, txt:fx(l.p), col:l.col, now:false }));
+  /* 오른쪽 가격 라벨 — «진입/손절/1차/2차 + 가격» 으로 어느 선인지 같이 적고, 겹치면 밀어 붙입니다.
+     마지막 라벨이 아래로 넘치면 그만큼 위로 당겨 현재가 배지와 겹치지 않게 합니다. */
+  const tags = rows.map(l => ({ y:l.y, txt:String(l.tag).replace('자동1 ', '') + ' ' + fx(l.p), col:l.col, now:false }));
   if (yNow != null) tags.push({ y:yNow, txt:fx(price), col:'#eef4fd', now:true });
   tags.sort((a, b) => a.y - b.y);
-  let prevT = -1e9;
+  const tagYs = [];
   tags.forEach(t => {
-    const y = clamp(Math.max(t.y, prevT + 10.5), padT + 5, padT + hP - 5);
-    prevT = y;
+    tagYs.push(clamp(Math.max(t.y, (tagYs.length ? tagYs[tagYs.length - 1] : -1e9) + 13), padT + 7, padT + hP - 7));
+  });
+  if (tagYs.length){
+    const over = tagYs[tagYs.length - 1] - (padT + hP - 7);
+    if (over > 0) for (let i = 0; i < tagYs.length; i++) tagYs[i] -= over;
+    const under = (padT + 7) - tagYs[0];
+    if (under > 0) for (let i = 0; i < tagYs.length; i++) tagYs[i] += under;
+  }
+  tags.forEach((t, ti) => {
+    const y = tagYs[ti];
     ctx.font = (t.now ? 'bold ' : '') + '8.6px ui-monospace, SFMono-Regular, Menlo, monospace';
     if (t.now){
       const tw = ctx.measureText(t.txt).width;
