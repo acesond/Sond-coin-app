@@ -9625,6 +9625,55 @@ function wdSaveDebounced(){
   const sym = wd.sym || state.sym;
   wdSaveTimer = setTimeout(() => { wdSaveTimer = null; wdSave(sym); }, 400);
 }
+/* 그 종목에 진행 중 포지션이 있는지 — 이 기기 포지션(state.pos) 또는 매매기록의 «진행 중» 기록.
+   물타기·평단 선을 지울지 판단할 때만 씁니다(쓰기 없음). */
+function hasOpenFor(sym){
+  if (!sym) return false;
+  try { if (posOf(sym)) return true; } catch (e) {}
+  try { return (tradeLog || []).some(e => e && e.status === 'open' && e.sym === sym); } catch (e) { return false; }
+}
+/* 전량 청산 — 그 종목에 저장해 둔 물타기 입력값을 비워 차트의 «물타기·평단» 선이 남지 않게 합니다.
+   · 저장(localStorage 'maeyo.waterdown.v1')[sym] 을 지우고, 지금 보고 있는 종목이면 상자도 빈칸으로 다시 그립니다.
+   · 부분 청산(1차 익절 · 2차 유지중, 비중 < 100%)은 계속 보유라 부르지 않습니다. */
+function wdClearFor(symArg){
+  const sym = symArg || state.sym;
+  let had = false;
+  try {
+    const all = store(WD_KEY) || {};
+    if (all && all[sym]){ delete all[sym]; had = true; store(WD_KEY, all); }
+  } catch (e) { /* 저장 불가 환경 무시 */ }
+  if (!sym || sym === state.sym){
+    if (wdSaveTimer){ clearTimeout(wdSaveTimer); wdSaveTimer = null; }
+    wd.sym = state.sym;
+    wd.rows = [{ price:'', margin:'' }];
+    try { wdRenderRows(); } catch (e) {}
+    try { wdPaint(); } catch (e) {}
+  }
+  try { drawChart(); } catch (e) {}
+  try { updateChartHint(); } catch (e) {}
+  return had;
+}
+/* 청산 뒤 정리 — 그 종목에 남은 진행 기록·포지션이 없을 때만 비웁니다(다른 기록이 계속 보유 중이면 그대로). */
+function wdClearIfClosed(sym){
+  if (!sym || hasOpenFor(sym)) return false;
+  return wdClearFor(sym);
+}
+/* 다른 기기·거래소 동기화로 «진행 중 → 종료» 된 기록 정리.
+   openBefore = Map(기록 id → 종목), 동기화로 합치기 «전»의 진행 중 기록. */
+function wdSyncClosed(openBefore){
+  if (!openBefore || !openBefore.size) return 0;
+  let n = 0;
+  const gone = new Set();
+  openBefore.forEach((sym, id) => {
+    const rec = (tradeLog || []).find(x => x && String(x.id) === id);
+    if (!rec || rec.status === 'open') return;              /* 아직 진행 중이면 그대로 */
+    const p = state.pos && state.pos[sym];
+    if (p && p.logId && String(p.logId) === id){ delete state.pos[sym]; try { savePos(); } catch (e) {} }
+    if (!hasOpenFor(sym)) gone.add(sym);
+  });
+  gone.forEach(sym => { if (wdClearFor(sym)) n++; });
+  return n;
+}
 /* 합산 계산 — 추가 단이 하나도 없으면 ok:false */
 function wdCalc(pArg){
   const p = pArg || calcEntryPlan();
@@ -10147,8 +10196,13 @@ function extraChartLevels(){
   const cs = state.candles || [];
   const last = cs.length ? cs[cs.length - 1].c : NaN;
   const near = v => isNum(v) && v > 0 && isNum(last) && Math.abs(v / last - 1) <= 0.12;
+  /* 진행 중 포지션도 없고 물타기 상자도 닫혀 있으면, 예전에 저장해 둔 물타기·평단은 그리지 않습니다
+     (전량 청산 뒤 차트에 «평단» 선이 남던 문제 — 본절청산·손절·2차 익절·수동 100% 청산 공통).
+     지금 계획 중(wd.open)이거나 포지션이 있으면 그대로 그리고, ⏳예약 선은 아래에서 늘 그립니다. */
   let c = null;
-  try { c = wdCalc(readPlanForm()); } catch (e) { c = null; }
+  if (wd.open || chartPos()){
+    try { c = wdCalc(readPlanForm()); } catch (e) { c = null; }
+  }
   if (c && c.ok){
     c.legs.filter(l => !l.base).forEach(l => { if (near(l.price)) out.push({ p:l.price, tag:'물타기' + l.n, col:'#f59e0b', dash:[2, 3], w:1 }); });
     if (c.adds.length && near(c.avg)) out.push({ p:c.avg, tag:'평단', col:'#c084fc', dash:[7, 3], w:1.5 });
@@ -11458,6 +11512,9 @@ function syncApply(data){
   syncApplying = true;
   try {
     if (Array.isArray(data.journal)){
+      /* 다른 기기·거래소 동기화로 «진행 중 → 종료» 로 바뀔 기록을 미리 기억 — 차트의 물타기·평단도 함께 정리 */
+      const openBefore = new Map();
+      (tradeLog || []).forEach(x => { if (x && x.id && x.status === 'open') openBefore.set(String(x.id), x.sym); });
       const del = syncDelIds();
       const seen = syncSeenIds();
       const remote = data.journal.filter(e => e && e.id);
@@ -11475,6 +11532,8 @@ function syncApply(data){
       store(LOG_KEY, tradeLog);
       /* 시트 사본에 증거금이 비어 있다고 이 기기에서도 손익 계산이 막히지 않게 다시 채움 (#99·#100) */
       if (healTradeMargins()) store(LOG_KEY, tradeLog);
+      /* 이 기기에서 보던 진행 기록이 다른 기기에서 청산됐으면, 남아 있던 포지션·물타기·평단도 지웁니다 */
+      if (openBefore.size && typeof wdSyncClosed === 'function') wdSyncClosed(openBefore);
       syncRememberSeen(remote.map(e => String(e.id)));
     }
     const pend = syncPendingAsset();
@@ -12092,6 +12151,9 @@ function closePositionRecord(id, reason, opt){
   e.pnlNet = isNum(e.pnl) && isNum(e.fee) ? Math.round((e.pnl - e.fee) * 100) / 100 : NaN;
   const p = state.pos && state.pos[e.sym];
   if (p && (!p.logId || p.logId === e.id)){ delete state.pos[e.sym]; savePos(); }
+  /* 전량 청산 — 그 종목에 저장돼 있던 물타기·평단도 함께 지웁니다(차트의 보라 «평단» 선이 남지 않게).
+     부분 청산은 위에서 일찍 빠져나가므로 여기 오지 않습니다 = 계속 보유는 그대로 둡니다. */
+  if (typeof wdClearIfClosed === 'function') wdClearIfClosed(e.sym);
   saveTradeLog();
   renderChips();                       /* 청산 즉시 탭 순서·진입중 배지 재정렬 */
   renderPbarSyms();
@@ -13456,6 +13518,8 @@ function deleteRecord(id){
   rememberSeedDeleted([e.id]);
   tradeLog.splice(i, 1);
   saveTradeLog();
+  /* 진행 중이던 기록을 지웠고 그 종목에 남은 포지션이 없으면 물타기·평단도 함께 지웁니다 */
+  if (e.status === 'open' && typeof wdClearIfClosed === 'function') wdClearIfClosed(e.sym);
   renderChips();                       /* 삭제 즉시 탭 순서·진입중 배지 재정렬 */
   renderPbarSyms();
   renderPosition();
