@@ -88,8 +88,8 @@ def m(h, p=None, price=None):
 
 
 HY = json.loads(ctx.eval('JSON.stringify(HYP)'))['BTCUSDT']
-L = HY['h2']       # 가설 2 · 47,610 지지 롱
-S = HY['h1']       # 가설 1 · 48,980 저항 숏
+L = HY['h2']       # 가설 2 · 46,280 지지 롱
+S = HY['h1']       # 가설 1 · 47,230 저항 숏
 B = HY['br']       # 가설 3 · 45,540 이탈 숏
 
 
@@ -104,25 +104,25 @@ r = m(slot(L, 'h2'), None, L['entry'])
 ok('1-1 눌림목 — 진입가에 딱 닿으면 «눌림목»', r['key'] == 'pullback' and r['badge'] == '눌림목', r['badge'])
 ok('1-2 눌림목 — 색은 롱', r['cls'] == 'long', r['cls'])
 ok('1-3 눌림목 — 확인봉(1H 아래꼬리 양봉) 문구', '1H 아래꼬리 양봉' in r['sub'], r['sub'])
-ok('1-4 눌림목 — 현재가·진입가가 «≈»로 같다', '현재가 47,610 ≈ 진입 47,610' in r['sub'], r['sub'])
+ok('1-4 눌림목 — 현재가·진입가가 «≈»로 같다', '현재가 46,280 ≈ 진입 46,280' in r['sub'], r['sub'])
 
-r = m(slot(L, 'h2'), None, 47630)          # 진입가 +0.04%
+r = m(slot(L, 'h2'), None, 46300)          # 진입가 +0.04%
 ok('1-5 ±0.35% 안이면 여전히 눌림목', r['key'] == 'pullback', r['sub'])
 
-r = m(slot(L, 'h2'), None, 48700)          # 진입가보다 위(2.3%)
+r = m(slot(L, 'h2'), None, 47300)          # 진입가보다 위(2.2%)
 ok('1-6 진입가 위 = «눌림목 대기»', r['key'] == 'pullback-wait' and r['badge'] == '눌림목 대기', r['badge'])
-ok('1-7 눌림목 대기 — 현재가가 입가 «위»', '현재가 48,700 위 진입 47,610' in r['sub'], r['sub'])
+ok('1-7 눌림목 대기 — 현재가가 입가 «위»', '현재가 47,300 위 진입 46,280' in r['sub'], r['sub'])
 ok('1-8 눌림목 대기 — 하락이 와야 진입한다고 적는다', '눌림(하락)이 와야' in r['sub'], r['sub'])
 
-r = m(slot(L, 'h2'), None, 47263.3)        # 사용자가 본 화면: 진입가 아래
+r = m(slot(L, 'h2'), None, 46100)          # 진입가 아래
 ok('1-9 진입가 아래 = «회복 돌파» (사용자 화면 그 자리)', r['key'] == 'recovery' and r['badge'] == '회복 돌파', r['badge'])
 ok('1-10 회복 돌파 — 현재가가 진입가 «아래»를 가격으로 적는다',
-   '현재가 47,263.3 아래 진입 47,610' in r['sub'], r['sub'])
+   '현재가 46,100 아래 진입 46,280' in r['sub'], r['sub'])
 ok('1-11 회복 돌파 — «눌림목 자리»임을 함께 밝힌다', '눌림목 자리' in r['sub'], r['sub'])
 ok('1-12 회복 돌파 — 위로 회복(돌파)해야 진입', '회복(돌파)해야 진입' in r['sub'], r['sub'])
 ok('1-13 회복 돌파는 롱 색(경고 아님) — 손절선 위일 때', r['cls'] == 'long', r['cls'])
 
-r = m(slot(L, 'h2'), None, 47100)          # 손절 47,240 아래
+r = m(slot(L, 'h2'), None, 45800)          # 손절 45,980 아래
 ok('1-14 손절선 아래면 경고색', r['cls'] == 'warn', r['cls'])
 ok('1-15 손절선 아래 — 가설 무효·회복 먼저 확인', '손절선 아래' in r['sub'] and '무효' in r['sub'], r['sub'])
 
@@ -132,20 +132,20 @@ ok('2-1 저항 숏 — 진입가에 닿으면 «저항 숏»', r['key'] == 'resi
 ok('2-2 저항 숏 — 1H 윗꼬리 음봉 확인 문구', '1H 윗꼬리 음봉' in r['sub'], r['sub'])
 ok('2-3 저항 숏 — 색은 숏', r['cls'] == 'short', r['cls'])
 
-r = m(slot(S, 'h1'), None, 48200)          # 진입가 아래
+r = m(slot(S, 'h1'), None, 46900)          # 진입가 아래
 ok('2-4 진입가 아래 = «반등 저항 숏»', r['key'] == 'resistance-wait' and r['badge'] == '반등 저항 숏', r['badge'])
 ok('2-5 반등 저항 숏 — 더 올라와야 숏', '반등해 저항에 닿아야 숏' in r['sub'], r['sub'])
-ok('2-6 반등 저항 숏 — 현재가가 진입가 «아래»', '아래 진입 48,980' in r['sub'], r['sub'])
+ok('2-6 반등 저항 숏 — 현재가가 진입가 «아래»', '아래 진입 47,230' in r['sub'], r['sub'])
 
-r = m(slot(S, 'h1'), None, 49300)          # 진입가 위 · 손절(49,520) 아래
+r = m(slot(S, 'h1'), None, 47450)          # 진입가 위 · 손절(47,600) 아래
 ok('2-7 진입가 위 = «저항 숏 지남» 경고', r['key'] == 'resistance-pass' and r['cls'] == 'warn', r['badge'])
 ok('2-8 저항 숏 지남 — 추격 금지', '추격 금지' in r['sub'], r['sub'])
 
-r = m(slot(S, 'h1'), None, 50000)          # 손절 위
+r = m(slot(S, 'h1'), None, 47700)          # 손절 위
 ok('2-9 손절 위 — «숏 무효 확인»', '숏 무효 확인' in r['sub'], r['sub'])
 
 # ------------------------------------------------------------------ 3) 이탈 숏 · 돌파 롱
-r = m(slot(B, 'br'), None, 48200)
+r = m(slot(B, 'br'), None, 45900)
 ok('3-1 이탈선 위 = «이탈 숏 대기»', r['key'] == 'breakdown' and r['badge'] == '이탈 숏 대기', r['badge'])
 ok('3-2 이탈 숏 대기 — 1H 종가가 아래로 마감해야 진입', '1H 종가가 이탈선 아래로 마감해야' in r['sub'], r['sub'])
 
@@ -153,9 +153,9 @@ r = m(slot(B, 'br'), None, 45000)
 ok('3-3 이탈선 아래 = «이탈 숏»', r['badge'] == '이탈 숏' and '이미 이탈선 아래' in r['sub'], r['sub'])
 
 # HYP 원본처럼 slot 없이 id 만 있는 경우(가설 카드가 원본을 그대로 넘깁니다)
-r = m({'id': 'br', 'kind': 'short', 'entry': B['entry'], 'stop': B['stop']}, None, 48200)
+r = m({'id': 'br', 'kind': 'short', 'entry': B['entry'], 'stop': B['stop']}, None, 45900)
 ok('3-5a id 만 있어도 이탈 숏으로 판정한다(가설 카드 경로)', r['key'] == 'breakdown' and r['badge'] == '이탈 숏 대기', r['badge'])
-r = m({'id': 'h2', 'kind': 'long', 'entry': L['entry'], 'stop': L['stop']}, None, 47263.3)
+r = m({'id': 'h2', 'kind': 'long', 'entry': L['entry'], 'stop': L['stop']}, None, 46100)
 ok('3-5b id 만 있어도 눌림목 롱은 회복 돌파', r['key'] == 'recovery', r['badge'])
 
 BRK_LONG = {'slot': 'br', 'kind': 'long', 'entry': 50000, 'stop': 49500}
@@ -221,12 +221,12 @@ ok('6-2 차트 라벨에 네 가지 방식이 다 나온다',
 ok('6-3 배지 이름은 1~3단어', all(len(b.split(' ')) <= 3 for b in badges), badges)
 
 # ------------------------------------------------------------------ 7) HTML 조각
-line = ctx.eval('__line(%s, null, %s)' % (json.dumps(slot(L, 'h2'), ensure_ascii=False), json.dumps(47263.3)))
+line = ctx.eval('__line(%s, null, %s)' % (json.dumps(slot(L, 'h2'), ensure_ascii=False), json.dumps(46100)))
 ok('7-1 한 줄 — 라벨·배지·부연이 한 덩어리',
    'class="em-line"' in line and 'class="em-k">진입 방식' in line and 'em-b long' in line and '회복 돌파' in line, line[:160])
-line2 = ctx.eval('__line(%s, null, %s, %s)' % (json.dumps(slot(S, 'h1'), ensure_ascii=False), json.dumps(48200), json.dumps('타점 진입 방식')))
+line2 = ctx.eval('__line(%s, null, %s, %s)' % (json.dumps(slot(S, 'h1'), ensure_ascii=False), json.dumps(46900), json.dumps('타점 진입 방식')))
 ok('7-2 자리마다 라벨 이름을 바꾼다', '타점 진입 방식' in line2 and '반등 저항 숏' in line2, line2[:120])
-badge = ctx.eval('__badge(%s, null, %s)' % (json.dumps(slot(L, 'h2'), ensure_ascii=False), json.dumps(47610)))
+badge = ctx.eval('__badge(%s, null, %s)' % (json.dumps(slot(L, 'h2'), ensure_ascii=False), json.dumps(46280)))
 ok('7-3 배지 단독 조각', badge == '<span class="em-b long">눌림목</span>', badge)
 ok('7-4 가설이 없으면 빈 문자열', ctx.eval('__badge(null, null, 100)') == '' and ctx.eval('__line(null, null, 100)') == '')
 
