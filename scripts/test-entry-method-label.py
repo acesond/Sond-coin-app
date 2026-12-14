@@ -152,6 +152,12 @@ ok('3-2 이탈 숏 대기 — 1H 종가가 아래로 마감해야 진입', '1H �
 r = m(slot(B, 'br'), None, 45000)
 ok('3-3 이탈선 아래 = «이탈 숏»', r['badge'] == '이탈 숏' and '이미 이탈선 아래' in r['sub'], r['sub'])
 
+# HYP 원본처럼 slot 없이 id 만 있는 경우(가설 카드가 원본을 그대로 넘깁니다)
+r = m({'id': 'br', 'kind': 'short', 'entry': B['entry'], 'stop': B['stop']}, None, 48200)
+ok('3-5a id 만 있어도 이탈 숏으로 판정한다(가설 카드 경로)', r['key'] == 'breakdown' and r['badge'] == '이탈 숏 대기', r['badge'])
+r = m({'id': 'h2', 'kind': 'long', 'entry': L['entry'], 'stop': L['stop']}, None, 47263.3)
+ok('3-5b id 만 있어도 눌림목 롱은 회복 돌파', r['key'] == 'recovery', r['badge'])
+
 BRK_LONG = {'slot': 'br', 'kind': 'long', 'entry': 50000, 'stop': 49500}
 r = m(BRK_LONG, None, 51000)
 ok('3-4 돌파선 위 = «돌파 진입» (롱)', r['key'] == 'breakout' and r['badge'] == '돌파 진입' and r['cls'] == 'long', r['badge'])

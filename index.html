@@ -5688,7 +5688,8 @@ function entryMethodOf(h, p, price){
   const pl = p || (h ? { entry:h.entry, stop:h.stop, side:h.kind } : null);
   if (!pl) return null;
   const kind = (h && h.kind) || pl.side || 'long';
-  const slot = h ? h.slot : null;
+  /* HYP 원본은 slot 이 아니라 id('h1'·'h2'·'br')로 슬롯을 갖습니다 — 가설 카드는 원본을 그대로 넘깁니다 */
+  const slot = h ? (h.slot || h.id || null) : null;
   const br = slot === 'br';
   const entry = isNum(pl.entry) ? pl.entry : NaN;
   const stop = isNum(pl.stop) ? pl.stop : NaN;
