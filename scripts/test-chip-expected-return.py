@@ -143,12 +143,17 @@ ok('A-10 비후보는 null', candRROf('BTCUSDT', st(0), ana('BTCUSDT', 'long'), 
 
 /* 종목 간 비교 — 손익비 순서와 예상 수익률 순서가 다르다(변동폭이 큰 종목이 손익비는 낮을 수 있음) */
 reset();
-const pairs = ['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT'].map(s => {
-  const q = candRROf(s, st(3), ana(s, 'long'), null);
-  return q ? { sym:s, rr:q.rr, pct:q.pct } : null;
-}).filter(x => x);
-const rrOrder = pairs.slice().sort((a, b) => b.rr - a.rr).map(x => x.sym).join(',');
-const pctOrder = pairs.slice().sort((a, b) => b.pct - a.pct).map(x => x.sym).join(',');
+/* 가설은 방향마다 후보가 따로 서므로 숏·롱 후보를 모두 모아 비교합니다
+   (2026-12-16 08:45 가설 재편에서 서브 롱 손절폭이 1.1~1.4%로 고르게 잡혀 롱만 보면 두 순서가 같아졌습니다) */
+const pairs = [];
+for (const s of ['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT']){
+  for (const side of ['short','long']){
+    const q = candRROf(s, st(3), ana(s, side), null);
+    if (q) pairs.push({ key:s + '/' + side, rr:q.rr, pct:q.pct });
+  }
+}
+const rrOrder = pairs.slice().sort((a, b) => b.rr - a.rr).map(x => x.key).join(',');
+const pctOrder = pairs.slice().sort((a, b) => b.pct - a.pct).map(x => x.key).join(',');
 ok('A-11 손익비 순서 ≠ 예상 수익률 순서 (칩만으로 비교하는 이유)', rrOrder !== pctOrder,
    rrOrder + ' / ' + pctOrder);
 
