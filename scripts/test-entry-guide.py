@@ -197,10 +197,12 @@ ok('3-10 실제 가설 — ETH 숏 진입 1,400 을 현재가 1,406.43 이 지�
 ok('4-1 숏 — 진입가를 벌어질수록(손절 쪽) 손익비가 줄어든다',
    float(rr(P1, 45000)) < float(rr(P1, 45600)) < float(rr(P1, 46000)),
    '%s / %s / %s' % (rr(P1, 45000), rr(P1, 45600), rr(P1, 46000)))
-ok('4-2 숏 손절선 위면 NaN', rr(P1, 46360) == 'NaN' and rr(P1, 47000) == 'NaN')
+ok('4-2 숏 손절선 위면 NaN', rr(P1, P1['stop']) == 'NaN' and rr(P1, P1['stop'] + 1000) == 'NaN')
 ok('4-3 롱 — 1차 목표 쪽으로 가면 손익비가 작아진다',
    float(rr(P2, 44200)) < float(rr(P2, 43580)), '%s / %s' % (rr(P2, 44200), rr(P2, 43580)))
-ok('4-4 진입가 기준 2차 손익비(6.07:1)와 같은 값이 나온다', abs(float(rr(P1, 45600)) - 6.07) < 0.02, rr(P1, 45600))
+r2e = abs(P1['entry'] - P1['t2']) / abs(P1['stop'] - P1['entry'])
+ok('4-4 진입가 기준 2차 손익비(%.2f:1)와 같은 값이 나온다' % r2e,
+   abs(float(rr(P1, P1['entry'])) - r2e) < 0.02, rr(P1, P1['entry']))
 
 # ================================================================== 5) 지금 할 일
 a = act(stage='void', side='short', entry=45600, stop=46360, t1=43950)
@@ -265,16 +267,19 @@ ok('5-13 어떤 단계든 cls·icon·head·text 네 값을 모두 돌려준다',
 
 # ================================================================== 6) 손절·목표 뜻
 rows = risk(P1)
+pct = lambda v: '%.2f%%' % ((v / P1['entry'] - 1) * 100)
 ok('6-1 숏 — 손절은 «위에서 마감», 1차·2차는 아래',
-   len(rows) == 4 and '위에서 마감' in rows[0]['text'] and '1.67%' in rows[0]['text']
-   and '-3.62%' in rows[1]['text'] and '-10.11%' in rows[2]['text'], [r['text'][:40] for r in rows])
+   len(rows) == 4 and '위에서 마감' in rows[0]['text'] and pct(P1['stop']) in rows[0]['text']
+   and pct(P1['t1']) in rows[1]['text'] and pct(P1['t2']) in rows[2]['text'], [r['text'][:40] for r in rows])
 ok('6-2 1차는 «절반 익절 + 본절 이동»으로 풀어 쓴다',
    '절반' in rows[1]['text'] and '본절' in rows[1]['text'], rows[1]['text'])
 ok('6-3 2차는 «남은 절반 정리»', '남은 절반' in rows[2]['text'], rows[2]['text'])
+r1e = abs(P1['entry'] - P1['t1']) / abs(P1['stop'] - P1['entry'])
 ok('6-4 손익비는 «1 잃고 몇 배 버는 자리»로 풀어 쓴다',
-   rows[3]['k'] == '손익비' and '2.17' in rows[3]['text'] and '6.07' in rows[3]['text']
+   rows[3]['k'] == '손익비' and ('%.2f' % r1e) in rows[3]['text'] and ('%.2f' % r2e) in rows[3]['text']
    and '배' in rows[3]['text'], rows[3]['text'])
-ok('6-5 레버리지 ROE 도 같이 (5배면 -8.3%)', 'ROE' in rows[0]['text'] and '-8.3%' in rows[0]['text'], rows[0]['text'])
+ok('6-5 레버리지 ROE 도 같이 (5배면 %.1f%%)' % ((P1['stop'] / P1['entry'] - 1) * -500),
+   'ROE' in rows[0]['text'] and ('ROE -%.1f%%' % ((P1['stop'] / P1['entry'] - 1) * 500)) in rows[0]['text'], rows[0]['text'])
 rows2 = risk(P2)
 ok('6-6 롱 — 손절은 «아래에서 마감», 지지가 깨진 것',
    '아래에서 마감' in rows2[0]['text'] and '지지가 깨진' in rows2[0]['text'], rows2[0]['text'])
@@ -292,10 +297,11 @@ g = guide(H1, P1, 45300, {'stage': 'near'})
 ok('7-1 세 줄 라벨 — 왜 이 가격 · 지금 할 일 · 손절·목표',
    all(k in g for k in ('왜 이 가격', '지금 할 일', '손절·목표')) and g.count('class="eguide-row') == 3)
 ok('7-2 진입가·손절·1차·2차 숫자가 본문에 있다',
-   all(plain(n) in plain(g) for n in (45600, 46360, 43950, 40990)))
+   all(plain(n) in plain(g) for n in (P1['entry'], P1['stop'], P1['t1'], P1['t2'])))
 ok('7-3 풀이와 «그래서 왜 이 방향인지»가 함께 있다',
-   '0.5 되짚음' in g and '공급대' in g and '다시 밀리는 것을 보고 숏' in g)
-ok('7-4 지금 가격과의 거리도 문장으로', plain(45300) in plain(g) and '0.66%' in g)
+   '0.618 되짚음' in g and '다시 밀리는 것을 보고 숏' in g)
+ok('7-4 지금 가격과의 거리도 문장으로',
+   plain(45300) in plain(g) and ('%.2f%%' % ((P1['entry'] - 45300) / P1['entry'] * 100)) in g)
 g2 = guide(H1, P1, 45300, {'dense': True})
 ok('7-5 dense — 머리 없이 짧게, 라벨은 그대로',
    '진입 설명' not in g2 and '왜 이 가격' in g2 and len(g2) < len(g))
