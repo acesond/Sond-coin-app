@@ -85,7 +85,15 @@ globalThis.__run = function(){
   g = run('short', 57420);
   ok('A-4 기존 ±1.0% 자리(57,420)는 이제 근접 — 너무 빨리 뜨지 않음', g.stage === 'near' && g.hit === false, g.stage);
   g = run('short', 58600);
-  ok('A-5 진입가 위 1.03%면 접근중', g.stage === 'approach', g.stage);
+  /* 2026-12-17 — 숏 진입가(58,000)를 위로 1.03% 지나친 자리. 여기서 지정가 숏을 걸면 바로 체결됩니다 */
+  ok('A-5 숏 진입가를 위로 지나치면 지남(passed)', g.stage === 'passed' && g.hit === false, g.stage + ' · ' + g.text);
+  setup('short', 'h1', 58000, 58650, 55000, 54000);
+  g = run('short', 56960);
+  ok('A-5b 숏 진입가 아래 1.79% (반등 대기)는 아직 접근중', g.stage === 'approach', g.stage + ' · ' + g.text);
+  setup('long', 'h2', 55250, 54600, 57036.4, 58000);
+  g = run('long', 54800);
+  ok('A-5c 롱 진입가를 아래로 0.81% 지나치면 지남(passed)', g.stage === 'passed', g.stage + ' · ' + g.text);
+  setup('short', 'h1', 58000, 58650, 57036.4, 55250);
   setup('long', 'h2', 100, 90, 130, 150);
   g = run('long', 104);
   ok('A-6 4% 떨어지면 대기', g.stage === 'far', g.stage);

@@ -1786,7 +1786,7 @@ html.locked .lock{display:flex}
 
   <!-- ===== 차트 ===== -->
   <section id="chartSec">
-    <div class="sec-title"><h2><i></i>차트 · 거래량 · RSI(14)</h2><span class="hint">탭=캔들 값 · 가격축 끌기=확대 · 휠=가로 확대 · 끌기=과거</span></div>
+    <div class="sec-title"><h2><i></i>차트 · 거래량 · RSI(14)</h2><span class="hint">탭=캔들 값 · 끌기=좌우·상하 · 가격축 끌기=세로 확대 · 휠=가로 확대 · 더블클릭=원래대로</span></div>
     <div class="card chart-card">
       <div class="card-head">
         <div class="bar-head">
@@ -3998,6 +3998,10 @@ function entryGate(side, price, sym, cs1h){
       g.stage = 'hit'; g.hit = true; g.label = '도달';
       g.text = '진입가 ' + px + ' 도달 (' + dist + ' 차)' + (g.confirmOk ? ' · 1H 확인봉 완료' : ' · 1H 마감 확인 전');
     }
+  } else if (!g.brk && g.absGap > ENTRY_HIT_TOL && (long ? g.gapPct < 0 : g.gapPct > 0)){
+    /* 진입가를 이미 지나친 자리 — 지정가를 걸면 바로 시장가로 체결됩니다 (2026-12-17) */
+    g.stage = 'passed'; g.label = '지남';
+    g.text = '진입가 ' + px + (above ? ' 위 ' : ' 아래 ') + dist + ' — 이미 지나친 자리 · 지정가 금지·되돌림 대기';
   } else if (g.near){
     g.stage = 'near'; g.label = '근접';
     g.text = '진입가 ' + px + (above ? ' 위 ' : ' 아래 ') + dist +
@@ -4130,6 +4134,10 @@ function buildAnalysis(c){
     } else if (gate.stage === 'approach'){
       vLabel = sideKrT + ' 접근중';
       vTitle = sideKrT + ' 접근중 — 근거 3/3 · 진입가 ' + gatePx + '까지 ' + gTxt + ' (아직 타점 아님)';
+    } else if (gate.stage === 'passed'){
+      /* 진입가를 이미 지나친 자리 — 지정가를 걸면 바로 시장가로 체결됩니다 (2026-12-17) */
+      vLabel = sideKrT + ' 지남';
+      vTitle = sideKrT + ' 진입가 지남 — 근거 3/3이지만 진입가 ' + gatePx + '보다 ' + gTxt + ' 지나쳤습니다 (지정가 금지·되돌림 대기)';
     } else if (gate.stage === 'stretch'){
       vLabel = sideKrT + ' 대기';
       vTitle = sideKrT + ' 대기 — 근거 3/3이지만 가격이 진입가를 지나 손절선 쪽입니다 (' + gTxt + ')';
@@ -4434,6 +4442,12 @@ function entryTiming(a, c1h){
       return waitAt('⏳ 1H 종가 확인 대기 — 진입선 ' + goalTxt + ' 도달',
         '1H 종가가 진입선 ' + goalTxt + ' 밖에서 찍혀야 합니다 · ' + nh.at + ' 마감 대기 (' + nh.mins + '분 남음)',
         g.text, '⏳ 종가 확인 대기');
+    if (st === 'passed')
+      return finish({ state:'wait', cls:'wait', branch:'none', branchKr:sideKr + ' 지남', short:'지정가 금지',
+        compact:'⏸ ' + sideKr + ' 진입가 지남 · 지정가 금지',
+        label:'⏸ 진입가를 이미 지나쳤습니다 — 지정가 금지, 되돌림 대기' },
+        sideKr + ' 진입가 ' + goalTxt + '를 현재가가 ' + gap + ' 지나쳤습니다 — 지금 지정가를 걸면 바로 시장가로 체결됩니다 · 진입가로 되돌아와 1H 마감 확인이 남았습니다',
+        '추격하거나 지정가를 걸지 말고 되돌림을 기다립니다.');
     return finish({ state:'wait', cls:'wait', branch:'none', branchKr:sideKr + ' ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기'), short:'진입가 대기',
       compact:'⏳ ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기') + ' · 진입가까지 ' + gap,
       label:'⏳ ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기') + ' — 아직 타점 아님' },
@@ -4776,6 +4790,7 @@ function statusOfAnalysis(a){
     if (g.stage === 'void') return '무효';
     if (g.stage === 'expired') return '만료';
     if (g.stage === 'confirm') return '종가 확인 대기';
+    if (g.stage === 'passed') return '진입가 지남';
     if (g.stage === 'near') return '근접';
     if (g.stage === 'approach') return '접근중';
     if (g.stage === 'stretch') return '지나감';
@@ -6125,17 +6140,32 @@ function egTermsOf(text){
   return out.slice(0, 3);
 }
 /* 계획값만으로 보는 지금 단계 — 가설 카드 세 장에 각각의 단계를 매길 때 씁니다.
-   ※ 판정 카드는 entryGate 의 stage 를 그대로 넘겨 두 곳이 어긋나지 않게 합니다. */
-function egStageOfPlan(p, price){
+   ※ 판정 카드는 entryGate 의 stage 를 그대로 넘겨 두 곳이 어긋나지 않게 합니다.
+   opt.brk — 돌파·이탈 가설은 «진입선 밖 대기»가 정상이라 지나침(passed)을 따지지 않습니다. */
+function egStageOfPlan(p, price, opt){
+  const o = opt || {};
   if (!p || !isNum(p.entry) || !isNum(price) || price <= 0) return 'none';
   const long = (p.side || 'short') === 'long';
   if (isNum(p.stop) && (long ? price <= p.stop : price >= p.stop)) return 'void';
   if (isNum(p.t1) && (long ? price >= p.t1 : price <= p.t1)) return 'expired';
-  const gap = Math.abs((price - p.entry) / p.entry * 100);
-  if (gap <= ENTRY_HIT_TOL) return 'hit';
-  if (gap <= ENTRY_NEAR_TOL) return 'near';
-  if (gap <= ENTRY_APPROACH_TOL) return 'approach';
+  const gap = (price - p.entry) / p.entry * 100;
+  const agap = Math.abs(gap);
+  /* 진입가를 이미 지나친 자리 — 숏은 현재가가 진입가 «위», 롱은 «아래» (2026-12-17)
+     그 자리에서 진입가에 지정가를 걸면 지정가가 아니라 바로 시장가로 체결되므로 «도달»과 구분합니다. */
+  if (!o.brk && agap > ENTRY_HIT_TOL && (long ? gap < 0 : gap > 0)) return 'passed';
+  if (agap <= ENTRY_HIT_TOL) return 'hit';
+  if (agap <= ENTRY_NEAR_TOL) return 'near';
+  if (agap <= ENTRY_APPROACH_TOL) return 'approach';
   return 'far';
+}
+/* 진입가를 이미 지나쳤는지 — 숏인데 현재가가 진입가 위 / 롱인데 현재가가 진입가 아래 (2026-12-17)
+   gapPct = (현재가 − 진입가) / 진입가 × 100.
+   ±0.35%(ENTRY_HIT_TOL) 안은 «도달(hit)» 이라 지나침이 아니고,
+   돌파·이탈(brk) 계획은 진입선 밖에서 기다리는 것이 정상이라 지나침으로 보지 않습니다. */
+function egPastEntry(side, gapPct, brk){
+  if (brk || !isNum(gapPct)) return false;
+  if (Math.abs(gapPct) <= ENTRY_HIT_TOL) return false;
+  return side === 'long' ? gapPct < 0 : gapPct > 0;
 }
 /* 현재가 기준 손익비(1·2차 중 높은 값) — entryGate 와 같은 식 */
 function egRrNow(p, price){
@@ -6184,6 +6214,16 @@ function egActionOf(o){
   const atTxt = o.nextAt ? ' 다음 1H 마감은 ' + o.nextAt + '.' : '';
   const confShape = long ? '양봉·아래꼬리' : '음봉·윗꼬리';
   const keep = (out) => { if (o.dense) out.text = egFirstSentence(out.text); return out; };
+
+  /* ⏸ 진입가를 이미 지나친 자리 (성훈님 제보, 2026-12-17) —
+     숏인데 현재가가 진입가 위 / 롱인데 현재가가 진입가 아래. 이 자리에서 진입가에 지정가를 걸면
+     지정가가 아니라 곧바로 시장가로 체결되므로 «지정가로 걸어두라» 고 안내하면 안 됩니다.
+     어느 단계(near·approach·far·stretch)로 들어와도 이 문구 하나로 바꿉니다. */
+  if (o.stage !== 'void' && o.stage !== 'expired' && o.stage !== 'confirm'
+      && egPastEntry(long ? 'long' : 'short', o.gapPct, !!o.brk))
+    return keep({ cls:'hold', icon:'⏸', head:'진입가를 이미 지나쳤습니다 — 지정가 금지',
+      text:'현재가가 진입가 ' + f(o.entry) + '보다 ' + gapTxt + ' ' + dirTxt + '에 있어, 지금 지정가를 걸면 지정가가 아니라 바로 시장가로 체결됩니다. 추격하거나 지정가를 걸지 말고, 진입가 쪽으로 다시 되돌아와 1H 확인봉이 나올 때를 보거나 다음 타점을 기다립니다.' +
+        (rrTxt && o.rrNow < ENTRY_RR_MIN ? ' 지금 쫓으면 손익비도 ' + rrTxt + '로 3:1에 못 미칩니다.' : '') });
 
   if (o.stage === 'void')
     return keep({ cls:'stop', icon:'⛔', head:'지금은 진입하지 않습니다',
@@ -6437,6 +6477,7 @@ function verdictEasy(a){
     else if (g && g.stage === 'confirm') t = '진입선 ' + fmtPx(g.entry) + '에 닿았습니다. 다만 돌파·이탈 가설이라 1H 확정 종가가 선 밖에서 마감해야 타점 도달입니다.';
     else if (g && g.stage === 'near') t = '근거는 3/3이지만 지금 가격은 ' + side + ' 진입가에서 ' + gapTxt + ' 떨어져 있습니다 — 판정은 <b>근접</b>. 진입가 <b>±0.35%</b> 안까지 들어와야 타점 도달입니다(지금은 추격 금지).';
     else if (g && g.stage === 'approach') t = '근거는 3/3이지만 지금 가격은 ' + side + ' 진입가에서 ' + gapTxt + ' 떨어져 있습니다 — 판정은 <b>접근중</b>. 진입가 <b>±0.35%</b> 안까지 들어와야 타점 도달입니다.';
+    else if (g && g.stage === 'passed') t = '근거는 3/3이지만 가격이 ' + side + ' 진입가 ' + fmtPx(g.entry) + '를 ' + gapTxt + ' 지나쳤습니다 — 지금 지정가를 걸면 바로 시장가로 체결되니, 진입가로 되돌아와 1H 확인봉이 나올 때를 보세요(추격 금지).';
     else if (g && g.stage === 'stretch') t = '근거는 3/3이지만 가격이 진입가를 지나 손절선 쪽으로 ' + gapTxt + ' 벗어났습니다 — 추격 금지, 되돌림 대기.';
     else t = '근거는 3/3이지만 지금 가격이 ' + side + ' 진입가에서 ' + gapTxt + ' 떨어져 있습니다 — 판정은 <b>대기</b>. 가격이 진입가 ±0.35% 안에 들어와야 타점 도달입니다.';
   }
@@ -6770,7 +6811,7 @@ function renderScenarios(){
         ' <span class="badge ' + stCls + '">' + c.status.big + '</span></div>' +
         '<button class="btn" data-load="' + slot + '">이 값으로 계산</button></div>' +
       entryGuideHtml(def, p, price, { dense:true, brk: slot === 'br',
-        stage: egStageOfPlan(p, price),
+        stage: egStageOfPlan(p, price, { brk: slot === 'br' }),
         state: (an && prim && prim.slot === slot && an.timing) ? an.timing.state : null,
         rrNow: egRrNow(p, price), lev: p.lev }) +
       '<div class="why">' + def.why + '</div>' +
@@ -8861,6 +8902,39 @@ function yzoomFromDrag(drag, dyPx, opts){
   return { min: min, max: max, range: newRange, scale: newRange / autoRange };
 }
 
+/* ------------------- 세로 팬 — 끌기로 가격 창을 통째로 옮기기 (2026-12-17) -------------------
+   성훈님 요청: «차트에서 마우스 클릭 후 드래그하면 좌우만 움직인다 — 상하(가격)도 같이 움직이게».
+   캔들 영역을 끌면 가로(시간)는 xpanBy 가, 세로(가격)는 이 함수가 맡습니다.
+   결과는 지금까지의 수동 세로 범위와 같은 모양(state.yscale = { min, max })이라
+   축 눈금·캔들·수평선·가설선·주문선·현재가 배지가 모두 같은 Y() 로 함께 움직입니다. */
+const Y_PAN_DEAD = 4;        /* 이 px 안의 세로 흔들림은 팬으로 치지 않습니다 — 가로 팬 중 손떨림 */
+/* drag = { min, max, autoMin, autoMax, hPrice } — 끌기 시작 시점에 고정한 값
+   dyPx = 지금 y − 시작 y (아래로 +, 위로 −). 아래로 끌면 그림이 손을 따라 내려가므로 창은 가격 ↑ 로 갑니다.
+   · 죽은 구간(o.dead, 기본 Y_PAN_DEAD) 안이면 shift 0 — 움직이지 않은 것으로 봅니다
+   · 창 가운데가 자동 범위(autoMin~autoMax)를 벗어나지 않게 막습니다 — 캔들을 화면 밖으로 잃지 않는 «자연스러운 범위»
+   · 옮긴 뒤에도 min < max·유한값이 아니면 null */
+function ypanFromDrag(drag, dyPx, opts){
+  const o = opts || {};
+  if (!drag || !isNum(dyPx)) return null;
+  const min0 = drag.min, max0 = drag.max, h = drag.hPrice;
+  if (!isNum(min0) || !isNum(max0) || !(max0 > min0)) return null;
+  if (!isNum(h) || !(h > 0)) return null;
+  const range = max0 - min0;
+  const dead = isNum(o.dead) && o.dead >= 0 ? o.dead : Y_PAN_DEAD;   /* 0 이면 죽은 구간 없음 */
+  const ady = Math.abs(dyPx);
+  const dy = ady <= dead ? 0 : dyPx - (dyPx > 0 ? dead : -dead);
+  const shift = dy * range / h;
+  let min = min0 + shift, max = max0 + shift;
+  const aMin = drag.autoMin, aMax = drag.autoMax;
+  if (isNum(aMin) && isNum(aMax) && aMax > aMin){
+    const c = (min + max) / 2;
+    const c2 = clamp(c, aMin, aMax);
+    if (c2 !== c){ min += c2 - c; max += c2 - c; }
+  }
+  if (!isNum(min) || !isNum(max) || !(max > min)) return null;
+  return { min: min, max: max, moved: Math.abs(dy) > 0, shift: max - max0 };
+}
+
 /* `자동` 리셋 버튼 — 수동 세로 배율일 때만 보입니다 */
 function applyYScaleUi(){
   const b = $('#yAutoBtn');
@@ -8969,15 +9043,21 @@ function xpanBy(start, vis, n, dPx, step){
   const bars = st ? Math.round((isNum(dPx) ? dPx : 0) / st) : 0;
   return xwindow(cnt, v, clamp(s - bars, 0, Math.max(0, cnt - v)) + v);
 }
-/* 포인터 이동 → 'pan' | 'hover' | ''. 가로 우세만 팬, 세로는 모바일 페이지 스크롤에 맡김
+/* 포인터 이동 → 'pan' | 'hover' | ''. 가로 우세만 팬 — 세로는 기본적으로 모바일 페이지 스크롤에 맡깁니다
    noHover — 마우스처럼 «세로 끌기 = 십자선» 이 이미 hover 로 되는 곳에서는 세로 이동을
-   제스처로 잡지 않습니다. 세로로 살짝 흔들며 시작한 마우스 드래그도 가로로 넘어가면 팬이 됩니다 */
+   제스처로 잡지 않습니다. 세로로 살짝 흔들며 시작한 마우스 드래그도 가로로 넘어가면 팬이 됩니다
+   anyDir — 세로 끌기도 팬으로 칩니다(큰 차트·복기 차트의 상하 가격 이동, 2026-12-17).
+   터치는 이 값을 켜지 않습니다 — 한 손가락 세로 시작은 페이지 스크롤이어야 하기 때문입니다. */
 function xgestureMode(dx, dy, opts){
   const o = opts || {};
   const t = isNum(o.thresh) && o.thresh > 0 ? o.thresh : XPAN_THRESHOLD;
   const ax = Math.abs(isNum(dx) ? dx : 0), ay = Math.abs(isNum(dy) ? dy : 0);
   if (ax >= t && ax >= ay) return 'pan';
-  if (ay >= t) return (o.touch || o.noHover) ? '' : 'hover';
+  if (ay >= t){
+    if (o.touch) return '';
+    if (o.anyDir) return 'pan';
+    return o.noHover ? '' : 'hover';
+  }
   return '';
 }
 /* t 기준 병합 — 겹치는 봉은 새 값으로, 오름차순 정렬, 오래된 쪽부터 잘라 cap 개 유지 */
@@ -9186,6 +9266,13 @@ function chartInit(){
   };
   /* 캔들 패널 안인지 */
   const inPrice = (g, p) => !!g && p.x >= g.padL && p.x <= g.padL + g.areaW && p.y >= g.yP && p.y <= g.yP + g.hPrice;
+  /* 끌기 시작 시점의 세로 창 — 상하 팬(2026-12-17)이 이 값에서 dy 만큼만 옮깁니다(누적 오차 없음) */
+  const ywinAt = () => {
+    const g = chart.geo; if (!g) return null;
+    if (!isNum(g.min) || !isNum(g.max) || !(g.max > g.min)) return null;
+    if (!isNum(g.hPrice) || !(g.hPrice > 0)) return null;
+    return { min: g.min, max: g.max, autoMin: g.autoMin, autoMax: g.autoMax, hPrice: g.hPrice };
+  };
   /* 가격축에서 시작하면 세로 배율 드래그 — 시작 시점의 범위·자동 범위·기준 y를 고정합니다 (#56) */
   const yStart = ev => {
     const g = chart.geo; if (!g) return false;
@@ -9264,7 +9351,11 @@ function chartInit(){
       return;
     }
     const p = pt(ev);
-    pdrag = { id: ev.pointerId, x: p.x, y: p.y, lx: p.x, ly: p.y, mode: '', win: winAt(), touch: ev.pointerType !== 'mouse' };
+    /* 팬 거리는 «화면 좌표»(clientX/Y)로 잽니다 — 끄는 사이 범례·안내가 한 줄 늘거나 줄어
+       캔버스가 밀려도 손가락 이동량이 왜곡되지 않습니다(2026-12-17). hover 판정용 lx·ly 는 캔버스 좌표. */
+    pdrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, lx: p.x, ly: p.y, mode: '', win: winAt(),
+              ywin: ywinAt(), yBase: (state.yscale && isNum(state.yscale.min)) ? { min: state.yscale.min, max: state.yscale.max } : null,
+              yManual: false, touch: ev.pointerType !== 'mouse' };
     if (canvas.setPointerCapture) { try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} }
     /* 모바일 — 380ms 이상 움직이지 않고 누르고 있으면 십자선 모드로 들어갑니다.
        짧은 스와이프는 그대로 팬(#57), 손을 떼면 2.6초 뒤 사라집니다 */
@@ -9286,9 +9377,10 @@ function chartInit(){
     if (pdrag && ev.pointerId === pdrag.id){
       const p = pt(ev);
       pdrag.lx = p.x; pdrag.ly = p.y;
-      const dx = p.x - pdrag.x, dy = p.y - pdrag.y;
+      const dx = ev.clientX - pdrag.x, dy = ev.clientY - pdrag.y;
       if (!pdrag.mode){
-        const m = xgestureMode(dx, dy, { touch: pdrag.touch, thresh: XPAN_THRESHOLD, noHover: !pdrag.touch });
+        /* 마우스는 세로로 끌어도 팬(상하 가격 이동) — 터치는 세로 시작이면 페이지 스크롤에 양보합니다 */
+        const m = xgestureMode(dx, dy, { touch: pdrag.touch, thresh: XPAN_THRESHOLD, noHover: !pdrag.touch, anyDir: !pdrag.touch });
         if (!m) return;                 /* 임계값 전 — hover 도 팬도 아직 시작하지 않습니다 */
         pdrag.mode = m;
         if (lpTimer){ clearTimeout(lpTimer); lpTimer = null; }
@@ -9307,10 +9399,18 @@ function chartInit(){
         return;
       }
       if (pdrag.mode === 'pan'){
-        const w = pdrag.win;
+        const w = pdrag.win, yk = pdrag.ywin;
+        /* 세로(가격) — 같은 끌기로 창을 통째로 옮깁니다. 가로 팬이 그리는 한 번의 drawChart 안에서 함께 반영됩니다 */
+        if (yk){
+          const r = ypanFromDrag(yk, dy, { dead: Y_PAN_DEAD });
+          if (r && r.moved){ state.yscale = { min: r.min, max: r.max }; pdrag.yManual = true; }
+          else if (pdrag.yManual){ state.yscale = pdrag.yBase; }   /* 죽은 구간으로 돌아오면 시작 상태로 */
+        }
         if (w){
-          xsetWindow(xpanBy(w.start, w.vis, (state.candles || []).length, p.x - pdrag.x, w.step));
+          xsetWindow(xpanBy(w.start, w.vis, (state.candles || []).length, dx, w.step));
           loadOlderCandles();
+        } else if (yk){
+          drawChart();
         }
         ev.preventDefault();
         return;
@@ -9364,7 +9464,7 @@ function chartInit(){
     const now = Date.now();
     const twice = lastTap && lastTap.where === 'candle' && (now - lastTap.t) < 330 && Math.abs(p.x - lastTap.x) < 26 && Math.abs(p.y - lastTap.y) < 26;
     lastTap = twice ? null : { t: now, x: p.x, y: p.y, where: 'candle' };
-    if (twice){ state.hover = null; xtoLatest(); return; }
+    if (twice){ state.hover = null; yzoomClear(); xtoLatest(); return; }   /* 더블탭 — 가로·세로 모두 자동으로 */
     pick(ev);
     if (hideTimer) clearTimeout(hideTimer);
     hideTimer = setTimeout(() => { state.hover = null; drawChart(); }, 2600);
@@ -9404,6 +9504,8 @@ function chartInit(){
     const p = pt(ev);
     ev.preventDefault();
     if (yzoomAxisHit(g, p.x, p.y)){ yEnd(); yzoomClear(); return; }
+    /* 캔들 영역 더블클릭 — 가로는 최신, 세로는 자동 범위로 함께 되돌립니다 (2026-12-17) */
+    yzoomClear();
     xtoLatest();
   });
   /* 터치: 축 드래그·핀치 중에는 브라우저 세로 스크롤을 막습니다(pointercancel 방지) */
@@ -14593,7 +14695,8 @@ const RPL_COL = {
   t1:    { hex:'#3ddc84', line:'rgba(34,197,94,.62)', bg:'rgba(34,197,94,.14)', bd:'rgba(34,197,94,.44)' },
   t2:    { hex:'#22c55e', line:'rgba(34,197,94,.42)', bg:'rgba(34,197,94,.10)', bd:'rgba(34,197,94,.30)' }
 };
-const rpl = { e:null, bar:RPL_BAR_DEF, candles:[], loading:false, err:'', seq:0, etaMemo:null, vis:null, end:null };
+const rpl = { e:null, bar:RPL_BAR_DEF, candles:[], loading:false, err:'', seq:0, etaMemo:null, vis:null, end:null,
+              y:null, geo:null };
 
 function rplBarMs(bar){ return RPL_BAR_MS[bar] || RPL_BAR_MS['1H']; }
 function rplBarKr(bar){ const f = RPL_BARS.find(b => b[0] === bar); return f ? f[1] : '1시간'; }
@@ -14948,7 +15051,7 @@ function rplBindSheet(){
     const t = ev.target.closest('[data-rplbar],[data-rplclose],[data-rplfit]');
     if (!t) return;
     if (t.hasAttribute('data-rplclose')){ closeReplayChart(); return; }
-    if (t.hasAttribute('data-rplfit')){ rplSetWin(null); return; }   /* ⤢ 전체 — 한 화면에 전 구간 */
+    if (t.hasAttribute('data-rplfit')){ rpl.y = null; rplSetWin(null); return; }   /* ⤢ 전체 — 한 화면에 전 구간·가격 자동 */
     const bar = t.dataset.rplbar;
     if (!bar || bar === rpl.bar) return;
     rpl.bar = bar;
@@ -14965,6 +15068,7 @@ function openReplayChart(id){
   if (!e){ toast('기록을 찾을 수 없습니다', '이 기기의 매매기록에서 다시 열어 주세요.'); return; }
   rpl.e = e; rpl.bar = RPL_BAR_DEF; rpl.candles = []; rpl.err = ''; rpl.loading = true; rpl.seq++; rpl.etaMemo = null;
   rpl.vis = null; rpl.end = null;          /* 새 기록은 «한 화면에 전 구간» 으로 열립니다 */
+  rpl.y = null;                            /* 세로 팬도 자동 범위부터 */
   openSheet(rplSheetHtml(e));
   const bd = $('#sheetBd'); if (bd) bd.onclick = closeReplayChart;
   const sh = $('#sheet'); if (sh) sh.scrollTop = 0;
@@ -14973,7 +15077,7 @@ function openReplayChart(id){
 }
 function closeReplayChart(){
   rpl.seq++; rpl.e = null; rpl.candles = []; rpl.loading = false; rpl.err = ''; rpl.etaMemo = null;
-  rpl.vis = null; rpl.end = null;
+  rpl.vis = null; rpl.end = null; rpl.y = null; rpl.geo = null;
   document.body.classList.remove('chart-drag');
   closeSheet();
 }
@@ -15014,7 +15118,7 @@ async function rplLoad(){
   const e = rpl.e; if (!e) return;
   const seq = ++rpl.seq;
   rpl.loading = true; rpl.err = ''; rpl.candles = [];
-  rpl.vis = null; rpl.end = null;          /* 봉 주기를 바꾸면 다시 «전 구간» 부터 */
+  rpl.vis = null; rpl.end = null; rpl.y = null;   /* 봉 주기를 바꾸면 다시 «전 구간»·가격 자동부터 */
   const note = $('#rplNote'); if (note) note.textContent = '캔들 불러오는 중…';
   rplDraw();
   try {
@@ -15043,7 +15147,7 @@ function rplFoot(){
   el.innerHTML = 'BINANCE ' + escHtml(e.sym) + ' · <b>' + rplBarKr(rpl.bar) + '봉 ' + cs.length + '개</b> · ' +
     kst(cs[0].t, true) + ' ~ ' + kst(cs[cs.length - 1].t, true) + ' KST · 진입 ' + pre + '봉 전 ~ ' +
     (e.status === 'open' ? '지금' : '청산 ' + post + '봉 후') + ' · ' +
-    (rpl.vis ? '<b>화면 ' + win.vis + '/' + cs.length + '봉</b> · 끌기=좌우 · 더블클릭=전체'
+    (rpl.vis ? '<b>화면 ' + win.vis + '/' + cs.length + '봉</b> · 끌기=좌우·상하 · 더블클릭=전체'
              : '한 화면에 전 구간 · 휠·핀치=확대 후 끌어서 이동');
   const fit = $('#sheet [data-rplfit]'); if (fit) fit.hidden = !rpl.vis;
 }
@@ -15068,7 +15172,7 @@ function rplSetWin(w){
   rplDraw();
   rplFoot();
 }
-/* 복기 차트 포인터 — 한 손가락·마우스 끌기=좌우, 휠·두 손가락=확대, 더블클릭=전체 */
+/* 복기 차트 포인터 — 한 손가락·마우스 끌기=좌우·상하, 휠·두 손가락=확대, 더블클릭=전체 */
 function rplBindCanvas(cv){
   if (!cv || cv.dataset.panBound === '1') return;
   cv.dataset.panBound = '1';
@@ -15097,7 +15201,9 @@ function rplBindCanvas(cv){
       cv.style.touchAction = 'none';
       return;
     }
-    drag = { id: ev.pointerId, x: p.x, y: p.y, mode: '', touch: ev.pointerType !== 'mouse', g: geoNow() };
+    drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, mode: '', touch: ev.pointerType !== 'mouse', g: geoNow(),
+             ywin: (rpl.geo && isNum(rpl.geo.hPrice) && rpl.geo.hPrice > 0) ? { min: rpl.geo.min, max: rpl.geo.max, autoMin: rpl.geo.autoMin, autoMax: rpl.geo.autoMax, hPrice: rpl.geo.hPrice } : null,
+             yBase: (rpl.y && isNum(rpl.y.min)) ? { min: rpl.y.min, max: rpl.y.max } : null, yManual: false };
   });
   cv.addEventListener('pointermove', ev => {
     if (ptrs.has(ev.pointerId)) ptrs.set(ev.pointerId, ptOf(ev));
@@ -15118,20 +15224,27 @@ function rplBindCanvas(cv){
       return;
     }
     if (!drag || ev.pointerId !== drag.id) return;
-    const p = ptOf(ev);
-    const dx = p.x - drag.x, dy = p.y - drag.y;
+    /* 팬 거리는 화면 좌표 — 발치 안내가 바뀌며 캔버스가 밀려도 왜곡되지 않습니다 */
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
     if (!drag.mode){
-      const m = xgestureMode(dx, dy, { touch: drag.touch, thresh: XPAN_THRESHOLD, noHover: !drag.touch });
+      const m = xgestureMode(dx, dy, { touch: drag.touch, thresh: XPAN_THRESHOLD, noHover: !drag.touch, anyDir: !drag.touch });
       if (!m) return;                       /* 임계값 전 — 탭일 수 있습니다 */
       drag.mode = m;
       cv.classList.add('panning');
       document.body.classList.add('chart-drag');
     }
     if (drag.mode === 'pan'){
-      const g = drag.g;
+      const g = drag.g, yk = drag.ywin;
+      /* 세로(가격)도 같이 — 큰 차트와 같은 규칙·같은 순수 함수(ypanFromDrag) (2026-12-17) */
+      if (yk){
+        const r = ypanFromDrag(yk, dy, { dead: Y_PAN_DEAD });
+        if (r && r.moved){ rpl.y = { min: r.min, max: r.max }; drag.yManual = true; }
+        else if (drag.yManual){ rpl.y = drag.yBase; }
+      }
       if (g.step) rplSetWin(xpanBy(g.win.start, g.win.vis, g.n, dx, g.step));
+      else if (yk) rplDraw();              /* 전 구간(한 화면)일 때도 상하로는 움직일 수 있습니다 */
       /* 전 구간(한 화면)일 때는 옮길 자리가 없습니다 — 처음 한 번만 확대를 안내합니다 */
-      if (!rpl.vis && !hinted){ hinted = true; toast('확대하면 좌우로 끌 수 있어요', '휠·두 손가락으로 확대한 뒤 차트를 끌어 보세요.'); }
+      if (!rpl.vis && !hinted){ hinted = true; toast('확대하면 좌우·상하로 끌 수 있어요', '휠·두 손가락으로 확대한 뒤 차트를 끌어 보세요.'); }
       ev.preventDefault();
     }
   });
@@ -15155,8 +15268,8 @@ function rplBindCanvas(cv){
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
   cv.addEventListener('pointerleave', () => { if (!drag && !pinch){ cv.classList.remove('panning'); document.body.classList.remove('chart-drag'); } });
-  /* 데스크톱 — 더블클릭으로 전체 구간 복귀 */
-  cv.addEventListener('dblclick', ev => { ev.preventDefault(); rplSetWin(null); });
+  /* 데스크톱 — 더블클릭으로 전체 구간·가격 자동 범위 복귀 */
+  cv.addEventListener('dblclick', ev => { ev.preventDefault(); rpl.y = null; rplSetWin(null); });
   /* 휠 — 세로는 확대·축소(커서 밑 봉 고정), 트랙패드 가로(deltaX)는 좌우 이동 */
   cv.addEventListener('wheel', ev => {
     const g = geoNow(); if (!g.n) return;
@@ -15251,6 +15364,13 @@ function rplDraw(){
   levels.forEach(l => { if (l.p < min) min = l.p; if (l.p > max) max = l.p; });
   const padY = (max - min) * 0.08 || max * 0.002;
   min -= padY; max += padY;
+  /* 세로 팬 — 끌기로 옮긴 수동 가격 창(rpl.y)이 있으면 그 범위로 그립니다 (2026-12-17).
+     큰 차트의 yzoomRange 를 그대로 쓰되 복기 차트 몫(rpl.y)으로만 움직입니다 — 큰 차트의 세로 상태와 분리. */
+  const autoMin = min, autoMax = max;
+  const yr = yzoomRange(autoMin, autoMax, rpl.y);
+  if (!yr.manual && rpl.y) rpl.y = null;         /* 깨진 값은 조용히 버립니다 */
+  min = yr.min; max = yr.max;
+  rpl.geo = { min: min, max: max, autoMin: autoMin, autoMax: autoMax, hPrice: hPrice, yP: yP };
   const Y = p => yP + (max - p) / (max - min) * hPrice;
 
   /* 그리드 + 오른쪽 가격축 (가격선 라벨과 겹치면 숫자 생략) */

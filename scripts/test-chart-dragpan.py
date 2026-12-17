@@ -40,6 +40,7 @@ SHEET = block('function rplSheetHtml(e){', '/* 매매근거', 'rplSheetHtml')
 # ---------------------------------------------------------------- 1) 제스처
 assert 'noHover' in XW, 'xgestureMode 에 noHover 옵션이 없습니다'
 assert 'noHover: !pdrag.touch' in INIT, '마우스에서 세로 흔들림을 팬에서 빼지 않습니다'
+assert 'anyDir: !pdrag.touch' in INIT, '마우스 세로 끌기를 팬으로 잡지 않습니다(상하 이동, 2026-12-17)'
 DOWN = INIT[INIT.find("canvas.addEventListener('pointerdown'"):INIT.find("canvas.addEventListener('pointermove'")]
 assert "ev.pointerType === 'mouse' && ev.button !== 0" in DOWN, '마우스 오른쪽·가운데 버튼을 걸러내지 않습니다'
 assert 'canvas.classList.add(\'panning\')' in INIT and "canvas.style.cursor = 'grabbing'" in INIT, \
@@ -169,6 +170,10 @@ function __g(){
   t('1-5 터치 세로 — 양보(빈 값)', xgestureMode(2, 8, { touch:true, noHover:false }) === '');
   t('1-6 6px 는 아직 없음', xgestureMode(6, 3, { touch:false, noHover:true }) === '');
   t('1-7 NaN 안전', xgestureMode(NaN, NaN, { touch:false, noHover:true }) === '');
+  /* 2026-12-17 — 마우스는 세로로 끌어도 팬(상하 가격 이동). 터치는 세로 시작이면 페이지 스크롤에 양보 */
+  t('1-8 마우스 세로 10px + anyDir → 팬(상하)', xgestureMode(2, 10, { touch:false, noHover:true, anyDir:true }) === 'pan');
+  t('1-9 터치 세로 + anyDir → 양보', xgestureMode(2, 10, { touch:true, anyDir:true }) === '');
+  t('1-10 anyDir 없으면 예전 그대로(빈 값)', xgestureMode(2, 10, { touch:false, noHover:true }) === '');
   return out;
 }
 """

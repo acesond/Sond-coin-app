@@ -60,7 +60,7 @@ const ENTRY_RR_MIN = 3;
 
 DRIVER = r"""
 globalThis.__terms = function(t){ return JSON.stringify(egTermsOf(t)); };
-globalThis.__stage = function(p, price){ return egStageOfPlan(p, price); };
+globalThis.__stage = function(p, price, o){ return egStageOfPlan(p, price, o || {}); };
 globalThis.__rr = function(p, price){ const v = egRrNow(p, price); return isNum(v) ? String(v) : 'NaN'; };
 globalThis.__act = function(o){ return JSON.stringify(egActionOf(o)); };
 globalThis.__risk = function(p, o){ return JSON.stringify(egRiskRows(p, o || {})); };
@@ -85,8 +85,9 @@ def terms(t):
     return json.loads(ctx.eval('__terms(%s)' % json.dumps(t, ensure_ascii=False)))
 
 
-def stage(p, price):
-    return ctx.eval('__stage(%s, %s)' % (json.dumps(p, ensure_ascii=False), json.dumps(price)))
+def stage(p, price, opt=None):
+    return ctx.eval('__stage(%s, %s, %s)' % (json.dumps(p, ensure_ascii=False), json.dumps(price),
+                                            json.dumps(opt or {}, ensure_ascii=False)))
 
 
 def rr(p, price):
@@ -135,7 +136,7 @@ ok('1-4 자동 1 카드도 같은 함수로 그린다',
 ok('1-5 자동 1 계산 전에는 자동 1 진입 설명을 비운다',
    "const gEl0 = $('#a1Guide');" in A1_MOD and 'if (gEl0) gEl0.innerHTML' in A1_MOD)
 ok('1-6 가설 카드(가설 1·2·3) 세 장 모두 dense 로 그린다',
-   'entryGuideHtml(def, p, price, { dense:true' in SCN_MOD and 'egStageOfPlan(p, price)' in SCN_MOD)
+   'entryGuideHtml(def, p, price, { dense:true' in SCN_MOD and 'egStageOfPlan(p, price, { brk: slot === \'br\' })' in SCN_MOD)
 ok('1-7 CSS — 네 단 위계(이름표·자리 칩·행동 색·손익 줄)',
    '.eguide{' in HTML and '.eguide-row{' in HTML and '.eguide-k{' in HTML
    and '.eguide-t{' in HTML and '.eguide-r{' in HTML and '.eguide-row.eg-act.go' in HTML
@@ -169,16 +170,28 @@ ok('2-10 풀이 문장이 비어 있지 않다 — 모든 용어가 이름·쉬�
 PS = {'side': 'short', 'entry': 100, 'stop': 110, 't1': 50, 't2': 40}
 PL = {'side': 'long', 'entry': 100, 'stop': 90, 't1': 150, 't2': 160}
 ok('3-1 진입가 ±0.35% → hit', stage(PS, 100) == 'hit' and stage(PS, 100.3) == 'hit' and stage(PS, 99.7) == 'hit')
-ok('3-2 0.7% 떨어짐 → near', stage(PS, 100.7) == 'near' and stage(PS, 99.3) == 'near')
-ok('3-3 2% 떨어짐 → approach', stage(PS, 102) == 'approach' and stage(PS, 98) == 'approach')
-ok('3-4 5% 떨어짐 → far', stage(PS, 105) == 'far' and stage(PS, 95) == 'far')
+# 2026-12-17 — «지나친 자리» 는 «도달 전» 과 다릅니다. 숏은 현재가가 진입가 위, 롱은 아래.
+ok('3-2 숏 0.7% 아래(반등 대기) → near · 0.7% 위(지남) → passed',
+   stage(PS, 99.3) == 'near' and stage(PS, 100.7) == 'passed')
+ok('3-3 숏 2% 아래 → approach · 2% 위 → passed',
+   stage(PS, 98) == 'approach' and stage(PS, 102) == 'passed')
+ok('3-4 숏 5% 아래 → far · 5% 위 → passed',
+   stage(PS, 95) == 'far' and stage(PS, 105) == 'passed')
+ok('3-4b 롱도 뒤집으면 같다 — 0.7% 위(누림 대기) near · 0.7% 아래(지남) passed',
+   stage(PL, 100.7) == 'near' and stage(PL, 99.3) == 'passed' and stage(PL, 102) == 'approach' and stage(PL, 98) == 'passed')
+ok('3-4c 돌파·이탈(brk) 계획은 선 밖이 정상 — passed 로 만들지 않는다',
+   stage({'side': 'long', 'entry': 100, 'stop': 90, 't1': 150, 't2': 160}, 95, {'brk': True}) == 'far'
+   and stage({'side': 'short', 'entry': 100, 'stop': 110, 't1': 50, 't2': 40}, 105, {'brk': True}) == 'far')
 ok('3-5 숏 손절선 위 → void', stage(PS, 110) == 'void' and stage(PS, 111) == 'void')
 ok('3-6 숏 1차 목표 아래 → expired', stage(PS, 50) == 'expired' and stage(PS, 49) == 'expired')
 ok('3-7 롱도 대칭 — 손절 아래 void · 1차 위 expired · 멀면 far',
-   stage(PL, 90) == 'void' and stage(PL, 150) == 'expired' and stage(PL, 95) == 'far' and stage(PL, 100.2) == 'hit')
+   stage(PL, 90) == 'void' and stage(PL, 150) == 'expired' and stage(PL, 105) == 'far' and stage(PL, 100.2) == 'hit')
+ok('3-7b 롱 진입가 아래로 지나치면 passed(지정가 금지)', stage(PL, 95) == 'passed' and stage(PL, 92) == 'passed')
 ok('3-8 값이 없으면 none', stage({'side': 'short'}, 45600) == 'none' and stage(PS, None) == 'none')
 ok('3-9 실제 가설(BTC 숏 45,600) — 지금 45,300 은 자리 근처',
    stage(P1, 45300) in ('near', 'approach'))
+ok('3-10 실제 가설 — ETH 숏 진입 1,400 을 현재가 1,406.43 이 지나치면 passed',
+   stage({'side': 'short', 'entry': 1400, 'stop': 1433.9, 't1': 1348.5, 't2': 1256.5}, 1406.43) == 'passed')
 
 # ================================================================== 4) 현재가 기준 손익비
 ok('4-1 숏 — 진입가를 벌어질수록(손절 쪽) 손익비가 줄어든다',
@@ -216,7 +229,30 @@ ok('5-8 3:1을 넘으면 미달 문구 없음', '못 미칩니다' not in a2['te
 a = act(stage='far', side='short', entry=45600, stop=46360, t1=43950, gapPct=-5.7)
 ok('5-9 멀리 있음 — «아직 자리가 아닙니다» + 거리', '아직 자리가 아닙니다' in a['head'] and '5.70%' in a['text'], a['head'])
 a = act(stage='stretch', side='short', entry=45600, stop=46360, t1=43950, gapPct=1.1)
-ok('5-10 진입가 지나 손절 쪽 — 추격 금지', '추격하지 않습니다' in a['head'], a['head'])
+ok('5-10 진입가 지나 손절 쪽 — 추격 금지', '추격' in a['text'] and '지나쳤' in a['head'], a['head'])
+# 2026-12-17 제보 — 숏인데 현재가가 진입가 위(1,406.43 vs 진입 1,400)인데 «지정가로 걸어두라» 고 했다.
+# 그 자리에서 지정가 숏(매도)을 걸면 지정가가 아니라 바로 시장가로 체결되므로 절대 안내하면 안 된다.
+a = act(stage='near', side='short', entry=1400, stop=1433.9, t1=1348.5, gapPct=0.46, rrNow=4.2)
+ok('5-20 숏이 진입가를 위로 지나친 near — 지정가 안내 금지 + 지남 문구',
+   '지정가 금지' in a['head'] and '지나쳤' in a['head'] and '지정가로 걸어' not in a['head']
+   and '바로 시장가로 체결' in a['text'] and '추격' in a['text'] and plain(1400) in plain(a['text']), a['head'] + ' / ' + a['text'])
+a2 = act(stage='approach', side='short', entry=1400, stop=1433.9, t1=1348.5, gapPct=2.0)
+ok('5-21 단계가 approach 여도 같은 지남 문구', '지정가 금지' in a2['head'] and '바로 시장가로 체결' in a2['text'], a2['head'])
+a3 = act(stage='far', side='short', entry=1400, stop=1500, t1=1348.5, gapPct=5.0)
+ok('5-22 단계가 far 여도 같은 지남 문구', '지정가 금지' in a3['head'], a3['head'])
+a4 = act(stage='near', side='long', entry=1400, stop=1360, t1=1460, gapPct=-0.8)
+ok('5-23 롱이 진입가를 아래로 지나친 near — 지정가(매수) 금지',
+   '지정가 금지' in a4['head'] and '바로 시장가로 체결' in a4['text'] and '아래' in a4['text'], a4['head'])
+a5 = act(stage='near', side='short', entry=1400, stop=1433.9, t1=1348.5, gapPct=-0.46)
+ok('5-24 반대(숏 진입가 아래에서 반등 대기)는 그대로 지정가 안내',
+   '지정가' in a5['head'] and '지정가 금지' not in a5['head'] and plain(1400) in plain(a5['text']), a5['head'])
+a6 = act(stage='near', side='short', entry=1400, stop=1433.9, t1=1348.5, gapPct=0.46, dense=True)
+ok('5-25 dense(가설 카드)는 지남 문구도 한 문장', a6['head'] == a['head'] and len(a6['text']) < len(a['text'])
+   and a6['text'].endswith('.'), a6['text'])
+a7 = act(stage='near', side='short', entry=1400, stop=1433.9, t1=1348.5, gapPct=0.46, brk=True)
+ok('5-26 돌파·이탈(brk) 계획은 지남 처리하지 않는다', '지정가 금지' not in a7['head'], a7['head'])
+a8 = act(stage='hit', state='go', side='short', entry=1400, stop=1433.9, t1=1348.5, gapPct=0.3)
+ok('5-27 ±0.35% 안(도달)은 지남이 아니다', '지나쳤' not in a8['head'] and '지금 진입' in a8['head'], a8['head'])
 a = act(stage='far', side='short', entry=45600, stop=46360, t1=43950, gapPct='x')
 ok('5-11 거리 값이 없어도 «—» 로 안전', '—' in a['text'] and 'NaN' not in a['text'], a['text'])
 full = act(stage='near', side='short', entry=45600, stop=46360, t1=43950, gapPct=1.4)

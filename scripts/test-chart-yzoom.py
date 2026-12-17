@@ -70,8 +70,9 @@ assert "$('#yAutoBtn').addEventListener('click', yzoomClear)" in HTML, '`자동`
 
 # 순수 함수 밖(리플레이 미니 차트)은 손대지 않았는지
 rpl = block('function rplDraw(){', '\nfunction setPage(', 'rplDraw')
-assert 'yscale' not in rpl and 'yzoom' not in rpl, '리플레이 미니 차트를 건드렸습니다'
-assert 'yscale' not in block('function vizSvg(', '\nfunction renderEvents', 'viz')
+assert 'state.yscale' not in rpl and 'state.viewEndT' not in rpl, '리플레이 미니 차트가 큰 차트의 세로·가로 상태를 따라갑니다'
+assert 'yzoomRange(autoMin, autoMax, rpl.y)' in rpl, '복기 차트가 자기 세로 범위(rpl.y)를 쓰지 않습니다(2026-12-17)'
+assert 'state.yscale' not in block('function vizSvg(', '\nfunction renderEvents', 'viz')
 
 PRELUDE = r"""
 globalThis.window = globalThis;

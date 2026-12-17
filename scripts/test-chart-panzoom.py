@@ -81,7 +81,7 @@ assert '<button class="mini xlab" id="toLatest" type="button" aria-label="최신
 assert '.mini.xlab[hidden]{display:none}' in HTML, '`최신` 버튼 hidden 이 display:grid 에 먹히지 않습니다'
 assert "if ($('#toLatest')) $('#toLatest').addEventListener('click', xtoLatest);" in HTML, \
     '`최신` 버튼 핸들러가 없습니다'
-assert '휠=가로 확대 · 끌기=과거' in HTML, '차트 힌트에 가로 줌·팬 안내가 없습니다'
+assert '휠=가로 확대' in HTML and '끌기=좌우·상하' in HTML, '차트 힌트에 가로 줌·팬 안내가 없습니다'
 assert 'touch-action:pan-y' in HTML, '모바일 세로 스크롤 양보(touch-action:pan-y)가 사라졌습니다'
 
 # 데이터 흐름 — endTime 지원·15초 갱신 병합·종목/봉 전환 초기화
