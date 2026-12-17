@@ -263,7 +263,10 @@ button.bar-edit.on{background:#1d2c45; color:#fff; border-color:rgba(91,140,255,
 .chart-legend b{color:var(--dim); font-weight:600}
 .chart-legend .lg{display:inline-flex; gap:4px; align-items:center}
 .chart-wrap{position:relative; height:376px; width:100%; touch-action:pan-y}
-#chart{display:block; width:100%; height:100%}
+/* 마우스로 끌 수 있는 차트 — 커서 grab/grabbing, 끄는 동안 페이지 글자 선택 금지(2026-12-17) */
+#chart{display:block; width:100%; height:100%; cursor:grab; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent}
+#chart.panning{cursor:grabbing}
+body.chart-drag, body.chart-drag *{-webkit-user-select:none!important; user-select:none!important}
 .chart-foot{padding:6px 3px 1px; font-size:10.5px; color:var(--dim2); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
 .cf-tg{display:flex; align-items:center; gap:11px; row-gap:6px; margin-left:auto; min-width:0; flex-wrap:wrap; justify-content:flex-end}
 button.toggle{border:0; background:transparent; padding:0; font-family:inherit; font-size:10.5px; font-weight:600; color:var(--dim2); line-height:1; cursor:pointer}
@@ -978,8 +981,11 @@ body.sheet-open{overflow:hidden}
 .rc-tabs{display:flex; gap:5px; margin-top:9px}
 .rc-tab{flex:1; border:1px solid var(--line2); background:#0b1320; color:var(--dim); font-family:inherit; font-size:10px; font-weight:800; padding:6px 4px; border-radius:8px; cursor:pointer; transition:.13s}
 .rc-tab.on{color:#cfe0ff; border-color:rgba(91,140,255,.55); background:rgba(91,140,255,.16)}
+.rc-tab.fit{flex:0 0 58px}
+.rc-tab[hidden]{display:none}
 .rc-wrap{position:relative; margin-top:8px; height:248px; border:1px solid var(--line); border-radius:12px; background:#080e18; overflow:hidden}
-.rc-wrap canvas{display:block; width:100%; height:100%}
+.rc-wrap canvas{display:block; width:100%; height:100%; cursor:grab; touch-action:pan-y; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent}
+.rc-wrap canvas.panning{cursor:grabbing}
 .rc-leg{display:flex; flex-wrap:wrap; gap:4px 7px; margin-top:7px; font-size:9px; color:var(--dim2)}
 .rc-leg .rc-li{display:inline-flex; align-items:center; gap:3px; background:#0b1320; border:1px solid rgba(30,42,60,.9); border-radius:6px; padding:1.5px 5px; line-height:1.3}
 .rc-leg .rc-li i{width:8px; height:2.5px; border-radius:1px; flex:none}
@@ -1773,7 +1779,7 @@ html.locked .lock{display:flex}
         <div class="bp-note">주봉(1W)은 <b>월요일 00:00 UTC</b>(한국 시간 월요일 09:00)에 시작합니다. 판정 카드의 기준 봉(1D·4H·1H)은 표시 봉과 상관없이 고정입니다.</div>
       </div>
       <div class="chart-legend" id="chartLegend"></div>
-      <div class="chart-wrap"><canvas id="chart" role="img" aria-label="가격 차트 — 마우스를 올리거나 길게 누르면 십자선으로 그 봉의 값과 가격을 보여 줍니다"></canvas></div>
+      <div class="chart-wrap"><canvas id="chart" role="img" aria-label="가격 차트 — 마우스로 끌면 좌우로 이동하고, 마우스를 올리거나 길게 누르면 십자선으로 그 봉의 값과 가격을 보여 줍니다"></canvas></div>
       <div class="hyp-src" id="hypSrc"></div>
       <div class="line-legend" id="lineLegend"></div>
       <div class="chart-foot">
@@ -8658,13 +8664,15 @@ function xpanBy(start, vis, n, dPx, step){
   const bars = st ? Math.round((isNum(dPx) ? dPx : 0) / st) : 0;
   return xwindow(cnt, v, clamp(s - bars, 0, Math.max(0, cnt - v)) + v);
 }
-/* 포인터 이동 → 'pan' | 'hover' | ''. 가로 우세만 팬, 세로는 모바일 페이지 스크롤에 맡김 */
+/* 포인터 이동 → 'pan' | 'hover' | ''. 가로 우세만 팬, 세로는 모바일 페이지 스크롤에 맡김
+   noHover — 마우스처럼 «세로 끌기 = 십자선» 이 이미 hover 로 되는 곳에서는 세로 이동을
+   제스처로 잡지 않습니다. 세로로 살짝 흔들며 시작한 마우스 드래그도 가로로 넘어가면 팬이 됩니다 */
 function xgestureMode(dx, dy, opts){
   const o = opts || {};
   const t = isNum(o.thresh) && o.thresh > 0 ? o.thresh : XPAN_THRESHOLD;
   const ax = Math.abs(isNum(dx) ? dx : 0), ay = Math.abs(isNum(dy) ? dy : 0);
   if (ax >= t && ax >= ay) return 'pan';
-  if (ay >= t) return o.touch ? '' : 'hover';
+  if (ay >= t) return (o.touch || o.noHover) ? '' : 'hover';
   return '';
 }
 /* t 기준 병합 — 겹치는 봉은 새 값으로, 오름차순 정렬, 오래된 쪽부터 잘라 cap 개 유지 */
@@ -8880,6 +8888,7 @@ function chartInit(){
     if (!yzoomAxisHit(g, p.x, p.y)) return false;
     ydrag = { id: ev.pointerId, y: p.y, anchorY: p.y, min: g.min, max: g.max,
               autoMin: g.autoMin, autoMax: g.autoMax, yP: g.yP, hPrice: g.hPrice };
+    document.body.classList.add('chart-drag');     /* 축을 끄는 동안 글자 선택 금지 */
     return true;
   };
   const yMove = ev => {
@@ -8893,6 +8902,7 @@ function chartInit(){
     ydrag = null;
     canvas.style.cursor = '';
     canvas.style.touchAction = '';
+    document.body.classList.remove('chart-drag');
   };
   /* 지금 눌린 두 손가락의 거리·중점 */
   const pinchInfo = () => {
@@ -8924,6 +8934,8 @@ function chartInit(){
   };
   canvas.addEventListener('pointerdown', ev => {
     if (hideTimer) clearTimeout(hideTimer);
+    /* 마우스 오른쪽·가운데 버튼은 패닝·축 줌 대상이 아닙니다(컨텍스트 메뉴·보조 버튼 보호) */
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
     if (yStart(ev)){
       /* 축 드래그 — 페이지 스크롤·캔들 hover 를 막습니다 */
       ev.preventDefault();
@@ -8937,6 +8949,8 @@ function chartInit(){
       /* 두 손가락 — 팬 대신 핀치. 한 손가락 팬은 취소합니다 */
       pdrag = null;
       state.hover = null;
+      canvas.classList.remove('panning');
+      document.body.classList.remove('chart-drag');
       const g = chart.geo, info = pinchInfo();
       if (g && info) pinch = { d0: info.d, vis0: g.end - g.start };
       canvas.style.touchAction = 'none';
@@ -8969,11 +8983,17 @@ function chartInit(){
       pdrag.lx = p.x; pdrag.ly = p.y;
       const dx = p.x - pdrag.x, dy = p.y - pdrag.y;
       if (!pdrag.mode){
-        const m = xgestureMode(dx, dy, { touch: pdrag.touch, thresh: XPAN_THRESHOLD });
+        const m = xgestureMode(dx, dy, { touch: pdrag.touch, thresh: XPAN_THRESHOLD, noHover: !pdrag.touch });
         if (!m) return;                 /* 임계값 전 — hover 도 팬도 아직 시작하지 않습니다 */
         pdrag.mode = m;
         if (lpTimer){ clearTimeout(lpTimer); lpTimer = null; }
-        if (m === 'pan'){ state.hover = null; canvas.style.cursor = 'grabbing'; drawChart(); }
+        if (m === 'pan'){
+          state.hover = null;
+          canvas.style.cursor = 'grabbing';
+          canvas.classList.add('panning');
+          document.body.classList.add('chart-drag');   /* 끄는 동안 페이지 글자 선택 금지 */
+          drawChart();
+        }
       }
       if (pdrag.mode === 'hover'){       /* 길게 누른 채 끌기 — 십자선이 손가락을 따라옵니다 */
         const g = chart.geo;
@@ -9026,6 +9046,8 @@ function chartInit(){
     const p = ev && ev.clientX != null ? pt(ev) : { x: NaN, y: NaN };
     pdrag = null;
     canvas.style.cursor = '';
+    canvas.classList.remove('panning');
+    document.body.classList.remove('chart-drag');
     if (mode === 'hover'){
       /* 길게 눌러 본 십자선 — 손을 떼면 2.6초 뒤 사라집니다 */
       if (hideTimer) clearTimeout(hideTimer);
@@ -14266,7 +14288,7 @@ const RPL_COL = {
   t1:    { hex:'#3ddc84', line:'rgba(34,197,94,.62)', bg:'rgba(34,197,94,.14)', bd:'rgba(34,197,94,.44)' },
   t2:    { hex:'#22c55e', line:'rgba(34,197,94,.42)', bg:'rgba(34,197,94,.10)', bd:'rgba(34,197,94,.30)' }
 };
-const rpl = { e:null, bar:RPL_BAR_DEF, candles:[], loading:false, err:'', seq:0, etaMemo:null };
+const rpl = { e:null, bar:RPL_BAR_DEF, candles:[], loading:false, err:'', seq:0, etaMemo:null, vis:null, end:null };
 
 function rplBarMs(bar){ return RPL_BAR_MS[bar] || RPL_BAR_MS['1H']; }
 function rplBarKr(bar){ const f = RPL_BARS.find(b => b[0] === bar); return f ? f[1] : '1시간'; }
@@ -14420,7 +14442,8 @@ function rplSheetHtml(e){
       ' · ' + rplDur(e.at, to) + (open ? ' 경과' : ' 보유') + ' · ' + escHtml(rplExitKr(e)) +
       (open ? '' : ' · 청산가 <b>' + escHtml(exitPxLabel(e.exitReason, e, e.exitPrice)) + '</b>') + '</div>' +
     '<div class="rc-tabs" role="tablist" aria-label="봉 주기">' + RPL_BARS.map(b =>
-      '<button class="rc-tab' + (b[0] === rpl.bar ? ' on' : '') + '" data-rplbar="' + b[0] + '" type="button" role="tab" aria-selected="' + (b[0] === rpl.bar ? 'true' : 'false') + '">' + b[1] + '</button>').join('') + '</div>' +
+      '<button class="rc-tab' + (b[0] === rpl.bar ? ' on' : '') + '" data-rplbar="' + b[0] + '" type="button" role="tab" aria-selected="' + (b[0] === rpl.bar ? 'true' : 'false') + '">' + b[1] + '</button>').join('') +
+      '<button class="rc-tab fit" data-rplfit="1" type="button" aria-label="전체 구간 보기" title="전체 구간 보기"' + (rpl.vis ? '' : ' hidden') + '>⤢ 전체</button></div>' +
     '<div class="rc-wrap"><canvas id="rplCanvas" aria-label="매매 복기 캔들 차트"></canvas></div>' +
     '<div class="rc-leg">' + rplLevels(e).map(l => {
       const er = etaRows.find(r => r.key === l.role);
@@ -14617,9 +14640,10 @@ function rplBindSheet(){
   if (!s || s.dataset.rplBound === '1') return;
   s.dataset.rplBound = '1';
   s.addEventListener('click', ev => {
-    const t = ev.target.closest('[data-rplbar],[data-rplclose]');
+    const t = ev.target.closest('[data-rplbar],[data-rplclose],[data-rplfit]');
     if (!t) return;
     if (t.hasAttribute('data-rplclose')){ closeReplayChart(); return; }
+    if (t.hasAttribute('data-rplfit')){ rplSetWin(null); return; }   /* ⤢ 전체 — 한 화면에 전 구간 */
     const bar = t.dataset.rplbar;
     if (!bar || bar === rpl.bar) return;
     rpl.bar = bar;
@@ -14635,6 +14659,7 @@ function openReplayChart(id){
   const e = tradeLog.find(x => x.id === id);
   if (!e){ toast('기록을 찾을 수 없습니다', '이 기기의 매매기록에서 다시 열어 주세요.'); return; }
   rpl.e = e; rpl.bar = RPL_BAR_DEF; rpl.candles = []; rpl.err = ''; rpl.loading = true; rpl.seq++; rpl.etaMemo = null;
+  rpl.vis = null; rpl.end = null;          /* 새 기록은 «한 화면에 전 구간» 으로 열립니다 */
   openSheet(rplSheetHtml(e));
   const bd = $('#sheetBd'); if (bd) bd.onclick = closeReplayChart;
   const sh = $('#sheet'); if (sh) sh.scrollTop = 0;
@@ -14643,6 +14668,8 @@ function openReplayChart(id){
 }
 function closeReplayChart(){
   rpl.seq++; rpl.e = null; rpl.candles = []; rpl.loading = false; rpl.err = ''; rpl.etaMemo = null;
+  rpl.vis = null; rpl.end = null;
+  document.body.classList.remove('chart-drag');
   closeSheet();
 }
 
@@ -14682,6 +14709,7 @@ async function rplLoad(){
   const e = rpl.e; if (!e) return;
   const seq = ++rpl.seq;
   rpl.loading = true; rpl.err = ''; rpl.candles = [];
+  rpl.vis = null; rpl.end = null;          /* 봉 주기를 바꾸면 다시 «전 구간» 부터 */
   const note = $('#rplNote'); if (note) note.textContent = '캔들 불러오는 중…';
   rplDraw();
   try {
@@ -14706,10 +14734,143 @@ function rplFoot(){
   const cs = rpl.candles; if (!cs.length) return;
   const iE = rplIdxOf(cs, e.at), iX = rplIdxOf(cs, rplExitTs(e));
   const pre = iE > 0 ? iE : 0, post = iX >= 0 ? (cs.length - 1 - iX) : 0;
+  const win = rplWinOf(cs, rpl.vis, rpl.end);
   el.innerHTML = 'BINANCE ' + escHtml(e.sym) + ' · <b>' + rplBarKr(rpl.bar) + '봉 ' + cs.length + '개</b> · ' +
     kst(cs[0].t, true) + ' ~ ' + kst(cs[cs.length - 1].t, true) + ' KST · 진입 ' + pre + '봉 전 ~ ' +
-    (e.status === 'open' ? '지금' : '청산 ' + post + '봉 후') + ' · 한 화면에 전 구간';
+    (e.status === 'open' ? '지금' : '청산 ' + post + '봉 후') + ' · ' +
+    (rpl.vis ? '<b>화면 ' + win.vis + '/' + cs.length + '봉</b> · 끌기=좌우 · 더블클릭=전체'
+             : '한 화면에 전 구간 · 휠·핀치=확대 후 끌어서 이동');
+  const fit = $('#sheet [data-rplfit]'); if (fit) fit.hidden = !rpl.vis;
 }
+
+/* ---------- 복기 차트 창 · 마우스 드래그 패닝 (2026-12-17)
+   큰 차트와 같은 «끌기=좌우 이동» 을 복기 모달 차트에도 붙입니다.
+   · rpl.vis 가 null 이면 지금까지처럼 «한 화면에 전 구간» — 열자마자 보이는 그림은 그대로입니다
+   · rpl.vis 를 정하면 그 봉 수만(최소 20봉), rpl.end 가 그 창의 오른쪽 끝(배타)입니다
+   · 창 계산은 큰 차트의 순수 함수(xwindow·xpanBy·xzoomWindow·xzoomWheel)를 그대로 씁니다 */
+const RPL_MIN_BARS = 20;
+function rplWinOf(cs, vis, end){
+  const n = Array.isArray(cs) ? cs.length : 0;
+  if (!n) return { start:0, end:0, vis:0 };
+  if (!isNum(vis) || vis <= 0) return { start:0, end:n, vis:n };   /* 전체 보기 */
+  return xwindow(n, Math.round(vis), isNum(end) ? end : n);
+}
+function rplSetWin(w){
+  const n = (rpl.candles || []).length;
+  const vis = w && isNum(w.vis) && w.vis > 0 ? Math.round(w.vis) : 0;
+  rpl.vis = (vis > 0 && vis < n) ? vis : null;
+  rpl.end = (rpl.vis && isNum(w.end) && w.end < n) ? Math.round(w.end) : null;
+  rplDraw();
+  rplFoot();
+}
+/* 복기 차트 포인터 — 한 손가락·마우스 끌기=좌우, 휠·두 손가락=확대, 더블클릭=전체 */
+function rplBindCanvas(cv){
+  if (!cv || cv.dataset.panBound === '1') return;
+  cv.dataset.panBound = '1';
+  let drag = null, pinch = null, hinted = false;
+  const ptrs = new Map();
+  const ptOf = ev => { const r = cv.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+  const geoNow = () => {
+    const cs = rpl.candles || [];
+    const n = cs.length;
+    const W = Math.max(240, cv.clientWidth || 340);
+    const padL = 2, padR = (rpl.e && symOf(rpl.e.sym).dp >= 7) ? 76 : 56;
+    const areaW = Math.max(60, W - padL - padR);
+    const win = rplWinOf(cs, rpl.vis, rpl.end);
+    return { n:n, padL:padL, areaW:areaW, win:win, step: win.vis ? areaW / win.vis : 0 };
+  };
+  cv.addEventListener('pointerdown', ev => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;   /* 오른쪽·가운데 버튼 제외 */
+    const p = ptOf(ev);
+    ptrs.set(ev.pointerId, p);
+    if (cv.setPointerCapture) { try { cv.setPointerCapture(ev.pointerId); } catch (e) {} }
+    if (ptrs.size >= 2){
+      drag = null;
+      const arr = Array.from(ptrs.values());
+      const g = geoNow();
+      pinch = { d0: Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y), win: g.win, padL: g.padL, areaW: g.areaW };
+      cv.style.touchAction = 'none';
+      return;
+    }
+    drag = { id: ev.pointerId, x: p.x, y: p.y, mode: '', touch: ev.pointerType !== 'mouse', g: geoNow() };
+  });
+  cv.addEventListener('pointermove', ev => {
+    if (ptrs.has(ev.pointerId)) ptrs.set(ev.pointerId, ptOf(ev));
+    if (pinch){
+      if (ptrs.size >= 2){
+        const arr = Array.from(ptrs.values());
+        const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+        const mid = (arr[0].x + arr[1].x) / 2;
+        const n = (rpl.candles || []).length;
+        if (d > 4 && pinch.d0 > 4 && n && pinch.win.vis){
+          const nv = clamp(Math.round(pinch.win.vis * (pinch.d0 / d)), Math.min(RPL_MIN_BARS, n), n);
+          const anchor = pinch.win.start + Math.floor((mid - pinch.padL) / (pinch.areaW / pinch.win.vis));
+          /* 복기 차트는 «최신» 이 특별하지 않으니 커서(중점) 밑 봉을 제자리에 두는 앵커 줌 */
+          rplSetWin(xzoomAt(pinch.win.start, pinch.win.vis, anchor, nv, n));
+        }
+        ev.preventDefault();
+      }
+      return;
+    }
+    if (!drag || ev.pointerId !== drag.id) return;
+    const p = ptOf(ev);
+    const dx = p.x - drag.x, dy = p.y - drag.y;
+    if (!drag.mode){
+      const m = xgestureMode(dx, dy, { touch: drag.touch, thresh: XPAN_THRESHOLD, noHover: !drag.touch });
+      if (!m) return;                       /* 임계값 전 — 탭일 수 있습니다 */
+      drag.mode = m;
+      cv.classList.add('panning');
+      document.body.classList.add('chart-drag');
+    }
+    if (drag.mode === 'pan'){
+      const g = drag.g;
+      if (g.step) rplSetWin(xpanBy(g.win.start, g.win.vis, g.n, dx, g.step));
+      /* 전 구간(한 화면)일 때는 옮길 자리가 없습니다 — 처음 한 번만 확대를 안내합니다 */
+      if (!rpl.vis && !hinted){ hinted = true; toast('확대하면 좌우로 끌 수 있어요', '휠·두 손가락으로 확대한 뒤 차트를 끌어 보세요.'); }
+      ev.preventDefault();
+    }
+  });
+  const endDrag = ev => {
+    if (ev && ev.pointerId != null) ptrs.delete(ev.pointerId);
+    if (pinch){
+      if (ptrs.size < 2){ pinch = null; drag = null; cv.style.touchAction = ''; }
+      cv.classList.remove('panning');
+      document.body.classList.remove('chart-drag');
+      return;
+    }
+    if (!drag) return;
+    if (ev && ev.pointerId != null && ev.pointerId !== drag.id) return;
+    drag = null;
+    cv.classList.remove('panning');
+    document.body.classList.remove('chart-drag');
+  };
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  /* 캔버스 밖에서 손을 떼도 끄는 표시가 남지 않게 한 번 더 받습니다 */
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('pointerleave', () => { if (!drag && !pinch){ cv.classList.remove('panning'); document.body.classList.remove('chart-drag'); } });
+  /* 데스크톱 — 더블클릭으로 전체 구간 복귀 */
+  cv.addEventListener('dblclick', ev => { ev.preventDefault(); rplSetWin(null); });
+  /* 휠 — 세로는 확대·축소(커서 밑 봉 고정), 트랙패드 가로(deltaX)는 좌우 이동 */
+  cv.addEventListener('wheel', ev => {
+    const g = geoNow(); if (!g.n) return;
+    const p = ptOf(ev);
+    const dx = ev.deltaX || 0, dy = ev.deltaY || 0;
+    if (Math.abs(dx) > Math.abs(dy)){
+      ev.preventDefault();
+      if (g.step) rplSetWin(xpanBy(g.win.start, g.win.vis, g.n, -dx, g.step));
+      return;
+    }
+    if (!dy) return;
+    ev.preventDefault();
+    const nv = xzoomWheel(g.win.vis, dy, Math.min(RPL_MIN_BARS, g.n), g.n);
+    if (nv === g.win.vis) return;
+    const anchor = g.win.start + Math.floor((p.x - g.padL) / (g.areaW / g.win.vis));
+    rplSetWin(xzoomAt(g.win.start, g.win.vis, anchor, nv, g.n));
+  }, { passive: false });
+}
+
 
 /* ---------- 차트 그림 ---------- */
 function rplChip(ctx, W, xc, y, text, col){
@@ -14756,11 +14917,20 @@ function rplDraw(){
   const d = symOf(e.sym).dp;
   const padL = 2, padR = d >= 7 ? 76 : 56, padB = 15, gap = 7;
   const areaW = Math.max(60, W - padL - padR);
-  const step = areaW / cs.length;
+  /* 보이는 창 — rpl.vis 가 없으면 지금까지처럼 전 구간(한 화면)입니다 */
+  const win = rplWinOf(cs, rpl.vis, rpl.end);
+  const view = cs.slice(win.start, win.end);
+  if (!view.length) return;
+  const off = win.start;
+  const step = areaW / view.length;
   const bw = clamp(step * 0.62, 1, 11);
   const X = i => padL + (i + 0.5) * step;
-  const iE = rplIdxOf(cs, e.at), iX = rplIdxOf(cs, rplExitTs(e));
-  const tp1 = rplTp1(cs, e);
+  const visIdx = i => (i >= 0 && i >= off && i - off < view.length) ? i - off : -1;
+  const iE = visIdx(rplIdxOf(cs, e.at)), iX = visIdx(rplIdxOf(cs, rplExitTs(e)));
+  const tp1 = (() => {
+    const t = rplTp1(cs, e); if (!t) return null;
+    const k = visIdx(t.idx); return k < 0 ? null : Object.assign({}, t, { idx: k });
+  })();
   const chips = rplChipPlan(ctx, W, X, e, iE, iX, tp1);
   const legEl = $('#rplTp1Leg'); if (legEl) legEl.hidden = !tp1;
   const padT = 4 + chips.rows * 13;
@@ -14770,7 +14940,7 @@ function rplDraw(){
   const yP = padT, yV = padT + hPrice + gap;
 
   let min = Infinity, max = -Infinity, maxVol = 0;
-  cs.forEach(c => { if (c.l < min) min = c.l; if (c.h > max) max = c.h; if (c.v > maxVol) maxVol = c.v; });
+  view.forEach(c => { if (c.l < min) min = c.l; if (c.h > max) max = c.h; if (c.v > maxVol) maxVol = c.v; });
   const span0 = Math.max(max - min, max * 0.002);
   const levels = rplLevels(e).filter(l => l.p >= min - span0 * 1.6 && l.p <= max + span0 * 1.6);
   levels.forEach(l => { if (l.p < min) min = l.p; if (l.p > max) max = l.p; });
@@ -14811,7 +14981,7 @@ function rplDraw(){
   });
 
   /* 캔들 */
-  cs.forEach((c, i) => {
+  view.forEach((c, i) => {
     const up = c.c >= c.o, col = up ? UP : DOWN, x = X(i);
     ctx.strokeStyle = col;
     ctx.lineWidth = Math.min(1.5, Math.max(1, step * 0.14));
@@ -14823,7 +14993,7 @@ function rplDraw(){
 
   /* 거래량 */
   const volTop = yV + 4, volH = Math.max(6, hVol - 8);
-  cs.forEach((c, i) => {
+  view.forEach((c, i) => {
     const up = c.c >= c.o, h = maxVol ? (c.v / maxVol) * volH : 0;
     ctx.fillStyle = up ? 'rgba(34,197,94,.30)' : 'rgba(244,63,94,.30)';
     ctx.fillRect(X(i) - bw / 2, volTop + volH - h, Math.max(1, bw), h);
@@ -14913,11 +15083,12 @@ function rplDraw(){
   ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, sans-serif';
   ctx.textBaseline = 'top'; ctx.fillStyle = '#4f5d72';
   for (let k = 0; k < ticks; k++){
-    const idx = Math.round(k * (cs.length - 1) / (ticks - 1));
+    const idx = Math.round(k * (view.length - 1) / (ticks - 1));
     const tx = k === 0 ? padL + 1 : k === ticks - 1 ? padL + areaW : X(idx);
     ctx.textAlign = k === 0 ? 'left' : k === ticks - 1 ? 'right' : 'center';
-    ctx.fillText(k === 0 ? kst(cs[idx].t, true) : kst(cs[idx].t), tx, H - 13);
+    ctx.fillText(k === 0 ? kst(view[idx].t, true) : kst(view[idx].t), tx, H - 13);
   }
+  rplBindCanvas(cv);
 }
 window.addEventListener('resize', () => { if (rpl.e) rplDraw(); });
 

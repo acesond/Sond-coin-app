@@ -19,7 +19,7 @@
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
 - `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
 - `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
-- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-live-avail.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-chip-expected-return.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` · `test-entry-method-label.py` · `test-auto1-chart.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지) 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-live-avail.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-chip-expected-return.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` · `test-entry-method-label.py` · `test-auto1-chart.py` · `test-chart-dragpan.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지) 테스트(모두 가짜 서버·가짜 네트워크).
 
 ## ⚡ 일정 대응 지침 — 메인 화면 최상단 (2026-12-03 추가, 이슈 #107)
 
@@ -186,6 +186,16 @@
   - **거래량 패널** 라벨이 커서 봉 값으로 — `Vol 71.5K · 1.21×`(직전 20봉 평균 대비).
 - **모바일** — 손가락으로 **길게(0.38초) 누른 채 끌면** 십자선이 손가락을 따라오고, 손을 떼면 **2.6초 뒤** 사라집니다. 짧은 탭도 2.6초 표시. **짧은 스와이프는 그대로 차트 팬**, 두 손가락은 핀치 확대·축소(이슈 #57)입니다.
 - 계산부는 순수 함수 `hoverIndexAt()`·`hoverPriceAt()`·`hoverPctVs()`·`candleStats()`·`hoverGeo()`·`volMultAt()`·`kstFull()` 로 분리해 `scripts/test-chart-crosshair.py` 가 `quickjs` 로 직접 부릅니다. `NaN`/`Infinity`·0 나누기·패널 밖 좌표는 clamp 또는 `—` 로 막습니다.
+
+## 차트 마우스 드래그 패닝 (2026-12-17 추가)
+
+「차트에서 마우스로 클릭한 채 좌우로 끌면 차트가 좌우로 이동하게 해줘 (복기 차트까지)」 요청으로, **큰 캔들 차트와 복기 모달 차트 모두** 같은 끌기를 씁니다.
+
+- **큰 차트(`#chart`)** — 마우스 왼쪽 버튼으로 끌면 `xpPanBy` 가 시간축 창을 옮깁니다(7px 이상·가로 우세일 때). 커서는 평소 `grab`, 끄는 동안 `grabbing` 이고, 끄는 동안 페이지 글자 선택을 막습니다(`body.chart-drag`). 오른쪽·가운데 버튼은 패닝·축 줌을 시작하지 않습니다.
+- **세로 흔들림** — 마우스는 세로 이동을 제스처로 잡지 않습니다(`xgestureMode(..., noHover:true)`). 세로로 살짝 흔들며 시작한 드래그도 가로로 넘어가면 그대로 팬이 됩니다. 터치의 길게 누르기(십자선)·짧은 스와이프 팬·두 손가락 핀치는 그대로입니다.
+- **그대로 두는 것** — 가격축 세로 드래그 줌(`#56`), 휠·핀치 가로 줌(`#57`), 단순 클릭(봉 값 2.6초), 더블클릭/더블탭 복귀, 타점·피보나치·체크리스트·최고/최저점 오버레이.
+- **복기 차트(`#rplCanvas`)** — 처음 열면 지금까지처럼 **한 화면에 전 구간**이고, 휠·두 손가락으로 확대하면 `rpl.vis`(보이는 봉 수)·`rpl.end`(창의 오른쪽 끝)가 생기며 **끌어서 좌우로** 볼 수 있습니다. 확대 중에는 탭 줄에 `⤢ 전체` 버튼이 나오고, 더블클릭으로도 전 구간으로 돌아갑니다. 창 계산은 큰 차트의 순수 함수(`xwindow`·`xpanBy`·`xzoomAt`·`xzoomWheel`)를 그대로 쓰고, 복기 차트는 큰 차트의 창 상태(`state.viewEndT`·`state.zoom`)를 읽지 않습니다.
+- 테스트는 `scripts/test-chart-dragpan.py` 24항목(제스처 판정·창 계산·창 적용·화면 계약)이고, 실제 브라우저에서 마우스 드래그 전/후·오른쪽 버튼·복기 차트·390px 터치까지 확인했습니다.
 
 ## 바이낸스 자동 동기화 (2026-12-02 추가)
 
