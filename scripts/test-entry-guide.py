@@ -188,8 +188,8 @@ ok('3-7 롱도 대칭 — 손절 아래 void · 1차 위 expired · 멀면 far',
    stage(PL, 90) == 'void' and stage(PL, 150) == 'expired' and stage(PL, 105) == 'far' and stage(PL, 100.2) == 'hit')
 ok('3-7b 롱 진입가 아래로 지나치면 passed(지정가 금지)', stage(PL, 95) == 'passed' and stage(PL, 92) == 'passed')
 ok('3-8 값이 없으면 none', stage({'side': 'short'}, 45600) == 'none' and stage(PS, None) == 'none')
-ok('3-9 실제 가설(BTC 숏 45,600) — 지금 45,300 은 자리 근처',
-   stage(P1, 45300) in ('near', 'approach'))
+ok('3-9 실제 가설(BTC 숏) — 진입가 0.6% 아래는 자리 근처',
+   stage(P1, P1['entry'] * 0.994) in ('near', 'approach'))
 ok('3-10 실제 가설 — ETH 숏 진입 1,400 을 현재가 1,406.43 이 지나치면 passed',
    stage({'side': 'short', 'entry': 1400, 'stop': 1433.9, 't1': 1348.5, 't2': 1256.5}, 1406.43) == 'passed')
 
@@ -299,7 +299,7 @@ ok('7-1 세 줄 라벨 — 왜 이 가격 · 지금 할 일 · 손절·목표',
 ok('7-2 진입가·손절·1차·2차 숫자가 본문에 있다',
    all(plain(n) in plain(g) for n in (P1['entry'], P1['stop'], P1['t1'], P1['t2'])))
 ok('7-3 풀이와 «그래서 왜 이 방향인지»가 함께 있다',
-   '0.618 되짚음' in g and '다시 밀리는 것을 보고 숏' in g)
+   (terms(H1['title'])[0]['t'] if terms(H1['title']) else '') in g and '다시 밀리는 것을 보고 숏' in g)
 ok('7-4 지금 가격과의 거리도 문장으로',
    plain(45300) in plain(g) and ('%.2f%%' % ((P1['entry'] - 45300) / P1['entry'] * 100)) in g)
 g2 = guide(H1, P1, 45300, {'dense': True})
