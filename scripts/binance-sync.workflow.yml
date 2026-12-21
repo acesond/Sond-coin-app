@@ -48,6 +48,7 @@ jobs:
           BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}         # 조회 전용 키
           BINANCE_API_SECRET: ${{ secrets.BINANCE_API_SECRET }}
           COIN_SYNC_URL: ${{ secrets.COIN_SYNC_URL }}             # Apps Script 웹앱 …/exec 주소
+          SYNC_KEY: ${{ secrets.SYNC_KEY }}                       # 시트 동기화 열쇠(apps-script-sync.gs v4 setupSyncKey)
         shell: bash
         run: |
           mkdir -p .binance-state
