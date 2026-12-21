@@ -38,6 +38,8 @@ def block(start, end, label):
 ASSET_MOD = block('/* ---------- 실시간 USD/KRW 환율', '/* ---------- 새벽 BTC 숏 시드', '환율·바이낸스·자산현황')
 BN_MOD = block('/* ---------- 바이낸스 실시간 자산', '/* ---------- 자산현황 (초기 금액', '바이낸스 실시간')
 COMM_MOD = block('/* ---------- 통신 ---------- */', '/* 서버에서 최신 상태 받기', 'sync 통신')
+# 동기화 열쇠 도우미(2026-12-22) — 바이낸스·통신 블록이 열쇠를 붙여 보내므로 같이 싣습니다
+KEY_MOD = block('/* ---------- 동기화 열쇠 (시트 보호', '/* 배지를 눌렀을 때 열쇠 붙여넣기', '동기화 열쇠')
 
 # ───────────────────────────── A) 화면·계산 ─────────────────────────────
 
@@ -373,7 +375,7 @@ globalThis.__run = async function(){
 
 ctx2 = quickjs.Context()
 ctx2.set_memory_limit(256 * 1024 * 1024)
-ctx2.eval(PRELUDE_B + BN_MOD + COMM_MOD + DRIVER_B)
+ctx2.eval(PRELUDE_B + KEY_MOD + BN_MOD + COMM_MOD + DRIVER_B)
 ctx2.eval('__run()')
 for _ in range(4000):
     if not ctx2.execute_pending_job():
@@ -399,7 +401,7 @@ ctest('C-5 초기 금액 기본값은 734 그대로', 'const ASSET_DEFAULT = 734
 ctest('C-6 바이낸스 모듈은 초기 금액·기록을 건드리지 않는다',
       'assetState.initial' not in BN_MOD and 'tradeLog =' not in BN_MOD and 'saveAssetState' not in BN_MOD, '')
 ctest('C-7 바이낸스 경로에 쓰기(POST) 없음', 'POST' not in BN_MOD and "'method': 'POST'" not in BN_MOD, '')
-ctest('C-8 요청은 읽기 전용 action=binance', "SYNC_URL + '?action=binance&t='" in BN_MOD, '')
+ctest('C-8 요청은 읽기 전용 action=binance (+ 동기화 열쇠)', "SYNC_URL + '?action=binance' + syncKeyQs() + '&t='" in BN_MOD, '')
 ctest('C-9 기록 기준 계산식 유지(초기 + 실현 − 출금)',
       "' − 총 출금 <b class=\"num\">' + wd.toFixed(2) + '</b> ='" in HTML, '')
 ctest('C-10 카드에 기록 기준 병기', 'ass-eq-tag">기록 기준' in HTML, '')

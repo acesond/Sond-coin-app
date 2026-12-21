@@ -25,6 +25,11 @@
 
   종료 코드: 0 정상, 2 접속/서명 실패(차단·키 오류), 3 스냅샷을 만들지 못함, 4 시트 전송 실패
   ※ fapi.binance.com 은 미국 IP 에서 HTTP 451 로 막힙니다. 한국 IP(집 PC)에서 실행하세요.
+
+binance.env 에 더 넣을 수 있는 줄 (2026-12-22)
+  SYNC_KEY=…            시트 동기화 열쇠(Apps Script setupSyncKey 실행 로그). 시트가 열쇠를 요구하면 꼭 필요합니다.
+  GH_DISPATCH_TOKEN=…   GitHub 토큰(이 저장소 Actions 읽기·쓰기만). 있으면 실행할 때마다 coin-alert 알림 점검을
+                        바로 깨웁니다 — GitHub 예약 실행은 15분 간격이어도 실제로는 수십 분씩 밀리거나 빠지기 때문입니다.
 """
 import argparse
 import hashlib
@@ -44,6 +49,10 @@ SPOT = "https://api.binance.com"
 
 UA = "sond-coin-app/binance-sync (python)"
 REPORT_VERSION = 1
+
+# 알림 점검(coin-alert) 깨우기 — GH_DISPATCH_TOKEN 이 있을 때만
+ALERT_REPO = "acesond/Sond-coin-app"
+ALERT_WORKFLOW = "coin-alert.yml"
 
 # 동기화 대상 기간·건수 (체결 내역)
 DEFAULT_DAYS = 14
@@ -442,10 +451,18 @@ def build_snapshot(bn, now_ms=None, days=DEFAULT_DAYS, errors=None):
     return snap
 
 
-def push_snapshot(snap, url, http=None, timeout=30.0, retries=2):
-    """Apps Script 웹앱 action=binance 로 스냅샷을 POST 합니다 (CORS 프리플라이트 회피: text/plain)."""
+class SheetAuthError(BinanceError):
+    """시트가 동기화 열쇠를 요구하는데 없거나 틀림 — 다시 보내도 소용없으므로 재시도하지 않습니다."""
+
+
+def push_snapshot(snap, url, http=None, timeout=30.0, retries=2, sync_key=""):
+    """Apps Script 웹앱 action=binance 로 스냅샷을 POST 합니다 (CORS 프리플라이트 회피: text/plain).
+    sync_key 가 있으면 본문에 key 로 함께 보냅니다(시트 v4 동기화 열쇠)."""
     http = http or Http(timeout=timeout)
-    body = json.dumps({"action": "binance", "snapshot": snap}, ensure_ascii=False)
+    payload = {"action": "binance", "snapshot": snap}
+    if sync_key:
+        payload["key"] = sync_key
+    body = json.dumps(payload, ensure_ascii=False)
     last = None
     for i in range(retries + 1):
         try:
@@ -455,13 +472,30 @@ def push_snapshot(snap, url, http=None, timeout=30.0, retries=2):
             except Exception:  # noqa: BLE001
                 raise BinanceError("시트 응답이 JSON 이 아님: %s" % text[:200], status)
             if not res.get("ok"):
+                if res.get("error") == "auth" or res.get("reason") == "auth":
+                    raise SheetAuthError("시트가 동기화 열쇠를 요구합니다 — binance.env 에 SYNC_KEY=… 줄을 넣으세요"
+                                         if not sync_key else "동기화 열쇠가 틀립니다 — binance.env 의 SYNC_KEY 를 새 열쇠로 바꾸세요",
+                                         status)
                 raise BinanceError("시트 거부: %s" % (res.get("error") or res), status)
             return res
+        except SheetAuthError:
+            raise
         except Exception as e:  # noqa: BLE001
             last = e
             if i < retries:
                 time.sleep(2 + i * 3)
     raise BinanceError("시트 전송 실패: %s" % last, getattr(last, "status", None))
+
+
+def dispatch_alert(token, repo=ALERT_REPO, workflow=ALERT_WORKFLOW, ref="main", http=None, timeout=15.0):
+    """GitHub Actions coin-alert 를 지금 실행시킵니다(workflow_dispatch). 성공 = HTTP 204.
+    집 PC 의 10분 스케줄러가 «시계» 역할을 해서, 밀리기 쉬운 GitHub 예약 실행을 보완합니다."""
+    http = http or Http(timeout=timeout)
+    url = "https://api.github.com/repos/%s/actions/workflows/%s/dispatches" % (repo, workflow)
+    headers = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json"}
+    status, _ = http(url, "POST", headers, json.dumps({"ref": ref}))
+    return status
 
 
 # ───────────────────────── 사람이 보는 요약 ─────────────────────────
@@ -578,6 +612,29 @@ def selftest():
     payload = json.loads(sent["body"])
     assert payload["action"] == "binance" and payload["snapshot"]["version"] == REPORT_VERSION
     assert sent["method"] == "POST"
+    assert "key" not in payload                      # 열쇠가 없으면 보내지 않음
+
+    push_snapshot(snap, "https://example.test/exec", http=fake_http, sync_key="abc123")
+    assert json.loads(sent["body"])["key"] == "abc123"
+
+    def auth_http(url, method="GET", headers=None, body=None):
+        sent["n"] = sent.get("n", 0) + 1
+        return 200, json.dumps({"ok": False, "error": "auth", "reason": "auth"})
+
+    try:
+        push_snapshot(snap, "https://example.test/exec", http=auth_http, sync_key="wrong")
+        raise AssertionError("열쇠 오류인데 성공 처리됨")
+    except SheetAuthError as e:
+        assert "SYNC_KEY" in str(e) and sent["n"] == 1   # 재시도 없이 바로
+
+    def gh_http(url, method="GET", headers=None, body=None):
+        sent["gh"] = (url, method, headers, body)
+        return 204, ""
+
+    assert dispatch_alert("tok", http=gh_http) == 204
+    gh_url, gh_method, gh_headers, gh_body = sent["gh"]
+    assert gh_url.endswith("/repos/acesond/Sond-coin-app/actions/workflows/coin-alert.yml/dispatches")
+    assert gh_method == "POST" and gh_headers["Authorization"] == "Bearer tok" and json.loads(gh_body) == {"ref": "main"}
     print("selftest ok · 총자산 %.2f USDT · 포지션 %d" %
           (snap["totals"]["totalUsdt"], len(snap["positions"])))
     return 0
@@ -603,6 +660,15 @@ def main(argv=None):
         return selftest()
 
     env = load_env(args.env_file)
+    sync_key = (env.get("SYNC_KEY", "") or os.environ.get("SYNC_KEY", "")).strip()
+    gh_token = (env.get("GH_DISPATCH_TOKEN", "") or os.environ.get("GH_DISPATCH_TOKEN", "")).strip()
+    if gh_token and not args.dry_run and not args.dump:
+        try:
+            st_code = dispatch_alert(gh_token)
+            print("알림 점검 깨우기 %s" % ("완료" if st_code == 204 else "응답 %s" % st_code))
+        except Exception as e:  # noqa: BLE001
+            print("알림 점검 깨우기 실패(토큰 권한·만료 확인): %s" % e, file=sys.stderr)
+
     key = args.key or env.get("BINANCE_API_KEY", "")
     secret = args.secret or env.get("BINANCE_API_SECRET", "")
     if not key or not secret:
@@ -633,7 +699,7 @@ def main(argv=None):
     rc = 0
     if args.url and not args.dry_run:
         try:
-            res = push_snapshot(snap, args.url, timeout=max(args.timeout, 25.0))
+            res = push_snapshot(snap, args.url, timeout=max(args.timeout, 25.0), sync_key=sync_key)
             if not args.dump:
                 print("시트 동기화 완료 · 총자산 %.2f USDT · 포지션 %d · 미체결 %d · 체결 %d" %
                       (snap["totals"]["totalUsdt"], len(snap["positions"]),

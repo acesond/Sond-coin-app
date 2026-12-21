@@ -2,9 +2,15 @@ name: coin-alert
 
 # 15분마다 6종목 3중 점검을 다시 계산해 3/3(타점 도달)일 때만 ntfy 푸시를 보냅니다.
 # GitHub Actions 실행이라 피클 일일 사용 한도는 쓰지 않습니다.
+#
+# 실행 시각 (2026-12-22 점검): GitHub 예약 실행은 '최선 노력'이라 15분으로 걸어도 실제로는 평균 47분
+# 간격이었고 7시간 넘게 한 번도 안 돈 적도 있습니다. 그래서
+#   · 정각·15분 단위(모두가 몰리는 시각)를 피해 7·22·37·52분에 걸고
+#   · 집 PC 의 10분 스케줄러(binance_sync.py)가 GH_DISPATCH_TOKEN 이 있으면 매번 workflow_dispatch 로 깨웁니다.
+#   PC 가 꺼져 있으면 예약 실행만 남습니다. 동시에 깨워져도 아래 concurrency 로 한 번에 하나씩만 돕니다.
 on:
   schedule:
-    - cron: '*/15 * * * *'   # UTC 기준 15분 간격 (KST :00·:15·:30·:45 무렵)
+    - cron: '7,22,37,52 * * * *'   # UTC·KST 모두 매시 7·22·37·52분 무렵 (밀릴 수 있음)
   workflow_dispatch:
     inputs:
       test:
@@ -42,7 +48,9 @@ jobs:
 
       - name: 3중 점검 스캔 → 3/3 알림
         env:
-          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}   # 토픽을 비밀번호로 잠글 때만 사용 (없으면 공개 토픽)
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}   # 알림 토픽(비밀값). 없으면 예전 공개 토픽으로 보냄
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}   # 토픽을 비밀번호로 잠글 때만 사용
+          SYNC_KEY: ${{ secrets.SYNC_KEY }}       # 시트 동기화 열쇠(예약주문 감시가 시트를 읽을 때)
         run: |
           mkdir -p .alert-state
           if [ "${{ inputs.test }}" = "true" ]; then

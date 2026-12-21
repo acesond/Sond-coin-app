@@ -43,6 +43,14 @@
  *     관점 감시(ntfy_alert.py)가 수동 가설선과 자동 1 후보를 섞지 않고 각자 기준으로 판정하려면 필요합니다.
  *   · 값이 없는 예전 주문은 빈 문자열로 두고, 감시 쪽이 지정가·손절가를 가설과 비교해 추정합니다.
  *     (이 코드를 다시 배포하지 않아도 감시는 그대로 동작하고, 배포하면 '감시 기준' 칸이 채워집니다.)
+ *
+ * v4 (2026-12-22 추가): 동기화 열쇠 — 주소만 알면 누구나 읽고 지우던 문제를 막습니다
+ *   · 웹앱 주소가 공개 저장소에 있어서, 열쇠 없이는 누구나 매매기록·자산·출금내역을 읽고 지울 수 있었습니다.
+ *   · 편집기에서 setupSyncKey 를 한 번 실행하면 무작위 열쇠를 만들고, 그 지문(SHA-256)만 숨김 시트 _Auth 에 둡니다.
+ *     그때부터 열쇠 없는 읽기(GET)·쓰기(POST)는 모두 { ok:false, error:'auth' } 로 거절합니다(ping 만 예외).
+ *   · 열쇠를 만들기 전에는 예전처럼 동작합니다 — 앱·스크립트가 먼저 열쇠를 보내게 바꿔 두고, 마지막에 켜는 순서입니다.
+ *   · 열쇠를 바꾸려면 setupSyncKey 를 다시 실행(예전 열쇠는 즉시 무효). 급할 때 끄기: disableSyncKey.
+ *   · 새 권한이 필요 없습니다(시트·Utilities 만 씀) — 붙여넣고 '배포 관리 → 수정 → 새 버전'이면 주소도 그대로입니다.
  */
 
 const SCHEMA_VERSION = 2;
@@ -68,6 +76,10 @@ const SHEET_BN_ORD    = '바이낸스주문';
 const SHEET_BN_TRADE  = '체결내역';
 const SHEET_BN_JSON   = '_BinanceJSON';
 
+/* 동기화 열쇠(v4) — 열쇠 자체는 어디에도 저장하지 않고, 지문(SHA-256 hex)만 숨김 시트 _Auth!B1 에 둡니다. */
+const SHEET_AUTH = '_Auth';
+const APP_URL = 'https://acesond.github.io/Sond-coin-app/';
+
 const JOURNAL_HEADERS = [
   '번호', '진입일시(KST)', '청산일시(KST)', '종목', '방향', '레버리지',
   '진입가', '청산가', '증거금(USDT)', '손익(USDT)', 'ROE(%)',
@@ -85,12 +97,24 @@ function doGet(e) {
   const cb = e && e.parameter && e.parameter.callback;
   try {
     const action = (e && e.parameter && e.parameter.action) || 'pull';
-    const st = readState_();
+
+    const key = e && e.parameter && e.parameter.key;
+    const hash = authHash_();                    // '' = 열쇠를 아직 안 만듦(예전처럼 열림)
+    const authed = authMatch_(hash, key);
 
     let payload;
     if (action === 'ping') {
-      payload = { ok: true, schema: SCHEMA_VERSION, updatedAt: st.updatedAt, count: st.journal.length };
+      // 살아 있는지 + 열쇠 검사가 켜져 있는지(auth). 기록 건수·시각은 열쇠가 맞을 때만 알려 줍니다.
+      payload = { ok: true, schema: SCHEMA_VERSION, auth: !!hash };
+      if (authed) {
+        const st0 = readState_();
+        payload.updatedAt = st0.updatedAt;
+        payload.count = st0.journal.length;
+      }
+    } else if (!authed) {
+      payload = { ok: false, error: 'auth', reason: 'auth' };
     } else if (action === 'pull') {
+      const st = readState_();
       payload = {
         ok: true,
         schema: SCHEMA_VERSION,
@@ -107,6 +131,7 @@ function doGet(e) {
       payload = snap ? { ok: true, schema: BINANCE_SCHEMA, snapshot: snap }
                      : { ok: true, schema: BINANCE_SCHEMA, snapshot: null };
     } else if (action === 'orders') {
+      const st = readState_();
       payload = {
         ok: true,
         schema: SCHEMA_VERSION,
@@ -129,12 +154,14 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  // 본문 확인·열쇠 검사는 잠금을 잡기 전에 — 열쇠 없는 요청이 잠금을 붙잡아 진짜 저장을 막지 않게
+  const body = readBody_(e);
+  if (!body) return json_({ ok: false, error: 'JSON 본문을 읽지 못했습니다.' });
+  if (!authOk_(body.key)) return json_({ ok: false, error: 'auth', reason: 'auth' });
+
   const lock = LockService.getScriptLock();
   try {
     if (!lock.tryLock(25000)) return json_({ ok: false, error: 'busy', retry: true });
-
-    const body = readBody_(e);
-    if (!body) return json_({ ok: false, error: 'JSON 본문을 읽지 못했습니다.' });
 
     const action = body.action || 'save';
     const st = readState_();
@@ -273,6 +300,62 @@ function readBody_(e) {
 
 function errText_(err) {
   return String((err && err.message) || err || 'unknown error');
+}
+
+/* ───────────────────────── 동기화 열쇠 (v4) ───────────────────────── */
+
+function sha256Hex_(s) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8);
+  return bytes.map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join('');
+}
+
+/* 저장된 지문 — 없으면 '' (열쇠 검사 꺼짐) */
+function authHash_() {
+  const sh = spreadsheet_().getSheetByName(SHEET_AUTH);
+  if (!sh || sh.getLastRow() < 1) return '';
+  return String(sh.getRange(1, 2, 1, 1).getValues()[0][0] || '').trim().toLowerCase();
+}
+
+function authMatch_(hash, key) {
+  if (!hash) return true;                       // 열쇠를 아직 안 만듦 — 예전처럼 열어 둠
+  const k = String(key == null ? '' : key).trim();
+  if (!k) return false;
+  return sha256Hex_(k) === hash;
+}
+
+function authOk_(key) {
+  return authMatch_(authHash_(), key);
+}
+
+/**
+ * 편집기에서 한 번 실행: 위쪽 함수 목록에서 setupSyncKey 를 고르고 ▶ 실행 → 아래 '실행 로그'에 열쇠가 나옵니다.
+ * 다시 실행하면 새 열쇠로 바뀌고 예전 열쇠는 바로 거절됩니다.
+ */
+function setupSyncKey() {
+  const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
+  const ss = spreadsheet_();
+  const sh = ensureSheet_(ss, SHEET_AUTH, { hidden: true });
+  sh.clearContents();
+  sh.getRange(1, 1, 3, 2).setValues([
+    ['keySha256', sha256Hex_(key)],
+    ['createdAt', fmtTs_(Date.now())],
+    ['note', '열쇠 자체는 저장하지 않습니다. 잃어버리면 setupSyncKey 를 다시 실행하세요.']
+  ]);
+  try { sh.hideSheet(); } catch (_) {}
+  Logger.log('=== 동기화 열쇠를 만들었습니다 — 지금부터 열쇠 없는 읽기·쓰기는 거절됩니다 ===');
+  Logger.log('열쇠: ' + key);
+  Logger.log('① 폰·PC에서 이 링크를 한 번 열기 (그 기기에 열쇠 저장): ' + APP_URL + '#key=' + key);
+  Logger.log('② PC binance.env 에 한 줄 추가:  SYNC_KEY=' + key);
+  Logger.log('③ GitHub 저장소 Settings → Secrets and variables → Actions → New repository secret  이름: SYNC_KEY');
+  Logger.log('④ 피클 예약 작업(check.sh)에도 SYNC_KEY 환경변수로 전달');
+  return key;
+}
+
+/** 급할 때만: 열쇠 검사를 끕니다(주소만 알면 다시 누구나 읽고 쓸 수 있게 됩니다). */
+function disableSyncKey() {
+  const sh = spreadsheet_().getSheetByName(SHEET_AUTH);
+  if (sh) sh.clearContents();
+  Logger.log('동기화 열쇠 검사를 껐습니다. 다시 켜려면 setupSyncKey 를 실행하세요.');
 }
 
 /* ───────────────────────── 원본 읽기/쓰기 ───────────────────────── */

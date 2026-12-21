@@ -35,13 +35,28 @@ import argparse
 import base64
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-TOPIC_URL = "https://ntfy.sh/sond-coin-9842k"
+# 알림 토픽 — GitHub 비밀값 NTFY_TOPIC(토픽 이름 또는 https://… 주소)을 씁니다. (2026-12-22)
+#   공개 저장소에 적힌 토픽은 이름만 알면 누구나 구독하고, 가짜 «타점 도달» 알림도 보낼 수 있습니다.
+#   비밀값이 아직 없으면 예전 토픽으로 보냅니다(새 토픽으로 옮기는 동안 알림이 끊기지 않게).
+_LEGACY_TOPIC = "sond-coin-9842k"
+
+
+def _topic_url():
+    t = (os.environ.get("NTFY_TOPIC") or "").strip()
+    if not t:
+        t = _LEGACY_TOPIC
+    return t if t.startswith("http") else "https://ntfy.sh/" + t
+
+
+TOPIC_URL = _topic_url()
 APP_URL = "https://acesond.github.io/Sond-coin-app/"
 KST = timezone(timedelta(hours=9))
 USER_AGENT = "sond-coin-alert/1.0 (+https://github.com/acesond/Sond-coin-app)"
@@ -2112,6 +2127,45 @@ def rfc2047(s):
     return "=?UTF-8?B?" + base64.b64encode(s.encode("utf-8")).decode("ascii") + "?="
 
 
+# 오래된 가설 경고 — 앱(index.html hypAge)과 같은 기준: 작성 후 36시간이 지나면 «오래된 가설»
+HYP_STALE_H = 36
+
+
+def hyp_age_hours(now=None):
+    """HYP_VERSION(YYYY-MM-DD-HHMM, KST) 기준 경과 시간. 형식이 다르면 None."""
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})$", str(HYP_DATA.get("HYP_VERSION") or ""))
+    if not m:
+        return None
+    at = datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5)), tzinfo=KST)
+    return max(0.0, ((now or now_kst()) - at).total_seconds() / 3600.0)
+
+
+def fmt_age(hrs):
+    """앱과 같은 표기 — 48시간 전까지는 «N.N시간», 그 뒤로는 «D일 H시간»."""
+    if hrs < 1:
+        return f"{round(hrs * 60)}분"
+    if hrs < 48:
+        return f"{round(hrs, 1):g}시간"
+    return f"{int(hrs // 24)}일 {round(hrs % 24)}시간"
+
+
+def stale_note(now=None):
+    """가설이 36시간을 넘었으면 알림 본문 맨 위에 붙일 경고 줄, 아니면 ''.
+    (알림은 수작업 가설 숫자로 판정하므로, 오래된 숫자로 «타점 도달»이 와도 바로 믿지 않게)"""
+    h = hyp_age_hours(now)
+    if h is None or h < HYP_STALE_H:
+        return ""
+    return (f"⚠️ 오래된 가설 — 작성 후 {fmt_age(h)} 지났습니다. "
+            f"진입·손절·목표 숫자가 지금 시장과 맞는지 먼저 확인하세요.\n\n")
+
+
+def with_stale_tag(tags, note):
+    """경고가 있으면 ntfy 태그 맨 앞에 warning(⚠️) — 알림 제목 앞에 아이콘으로 보입니다."""
+    if not note or "warning" in tags.split(","):
+        return tags
+    return "warning," + tags
+
+
 def send_ntfy(title, body, click=APP_URL, priority="high", tags="chart_with_upwards_trend,bell",
               dry_run=False):
     headers = {
@@ -2355,14 +2409,26 @@ def _sym_meta(sym, price=None):
     return {"id": sym, "code": code, "name": code, "dp": dp}
 
 
+def sync_key():
+    """시트 동기화 열쇠(apps-script-sync.gs v4) — GitHub 비밀값·환경변수 SYNC_KEY."""
+    return (os.environ.get("SYNC_KEY") or "").strip()
+
+
 def fetch_pending_orders(url=SYNC_URL, verbose=True):
     """시트에서 미체결 예약주문만 읽습니다(읽기 전용)."""
     out = {"ok": False, "supported": False, "orders": [], "why": "", "ordersUpdatedAt": None}
+    k = sync_key()
     try:
-        q = ("&" if "?" in url else "?") + "action=pull&t=" + str(int(time.time()))
+        q = (("&" if "?" in url else "?") + "action=pull"
+             + (("&key=" + urllib.parse.quote(k, safe="")) if k else "")
+             + "&t=" + str(int(time.time())))
         d = http_json(url + q, timeout=HTTP_TIMEOUT, retries=2)
     except Exception as e:  # noqa: BLE001
         out["why"] = f"시트 읽기 실패: {e}"
+        return out
+    if isinstance(d, dict) and (d.get("error") == "auth" or d.get("reason") == "auth"):
+        out["why"] = ("시트가 동기화 열쇠를 요구합니다 — SYNC_KEY(GitHub 비밀값·환경변수)를 넣으세요" if not k
+                      else "동기화 열쇠가 틀립니다 — SYNC_KEY 를 시트의 새 열쇠로 바꾸세요")
         return out
     if not isinstance(d, dict) or d.get("ok") is not True:
         out["why"] = "시트 응답 형식이 예상과 다릅니다"
@@ -2860,6 +2926,9 @@ def main(argv=None):
 
     st = load_state(args.state)
     now_ts = time.time()
+    note = stale_note()
+    if note:
+        print(f"· 가설 작성 후 {fmt_age(hyp_age_hours())} — 가설 기준 알림에 «오래된 가설» 경고를 붙입니다", flush=True)
     sent, skipped = [], []
     for a in results:
         if not a.get("alertable"):
@@ -2870,10 +2939,11 @@ def main(argv=None):
             skipped.append((key, round(left, 1)))
             print(f"· 쿨다운 {key} — {left:.0f}분 남음, 발송 생략", flush=True)
             continue
-        body = alert_body(a, meta[a["sym"]], a.get("ticker"))
+        body = note + alert_body(a, meta[a["sym"]], a.get("ticker"))
         title = alert_title(a, meta[a["sym"]])
         try:
-            r = send_ntfy(title, body, dry_run=args.dry_run)
+            r = send_ntfy(title, body, dry_run=args.dry_run,
+                          tags=with_stale_tag("chart_with_upwards_trend,bell", note))
         except Exception as e:  # noqa: BLE001
             print(f"!! 알림 발송 실패 {key}: {e}", flush=True)
             continue
@@ -2902,10 +2972,10 @@ def main(argv=None):
             skipped_go.append((key, round(left, 1)))
             print(f"· 1H 마감 진입 쿨다운 {key} — {left:.0f}분 남음, 발송 생략", flush=True)
             continue
-        body = gonow_body(a, meta[a["sym"]], tm, a.get("ticker"))
+        body = note + gonow_body(a, meta[a["sym"]], tm, a.get("ticker"))
         title = gonow_title(a, meta[a["sym"]], tm)
         try:
-            r = send_ntfy(title, body, dry_run=args.dry_run, tags="white_check_mark,bell")
+            r = send_ntfy(title, body, dry_run=args.dry_run, tags=with_stale_tag("white_check_mark,bell", note))
         except Exception as e:  # noqa: BLE001
             print(f"!! 1H 마감 진입 알림 발송 실패 {key}: {e}", flush=True)
             continue
@@ -2969,7 +3039,8 @@ def main(argv=None):
             print(f"· 예약주문 쿨다운 {key} — {left:.0f}분 남음, 발송 생략", flush=True)
             continue
         try:
-            r = send_ntfy(al["title"], al["body"], dry_run=args.dry_run, tags=al.get("tags", "warning,bell"))
+            r = send_ntfy(al["title"], note + al["body"], dry_run=args.dry_run,
+                          tags=with_stale_tag(al.get("tags", "warning,bell"), note))
         except Exception as e:  # noqa: BLE001
             print(f"!! 예약주문 알림 발송 실패 {key}: {e}", flush=True)
             continue

@@ -2793,6 +2793,8 @@ async function lockSubmit(){
   inp.value = '';
   inp.classList.remove('bad');
   try { inp.blur(); } catch (e) {}
+  /* 잠긴 채로 열린 첫 화면이면 여기서 앱을 시작합니다(시트·시세 호출은 이때부터) */
+  if (typeof bootApp === 'function') bootApp();
 }
 function lockInit(){
   const form = $('#lockForm'), inp = $('#lockInput'), eye = $('#lockEye');
@@ -11567,11 +11569,13 @@ function bnRenderLive(){
 /* 시트에서 스냅샷 받기 — 읽기 전용 GET(쓰기 아님). CORS 가 막히면 JSONP 로 한 번 더. */
 async function bnPullOnce(){
   let data = null, first = null;
-  try { data = await syncFetchJson(SYNC_URL + '?action=binance&t=' + Date.now(), { method: 'GET' }, 12000); }
+  try { data = await syncFetchJson(SYNC_URL + '?action=binance' + syncKeyQs() + '&t=' + Date.now(), { method: 'GET' }, 12000); }
   catch (e){ first = e; }
+  if (syncIsAuthErr(data)) throw syncAuthErr();
   if (!data || data.ok !== true){
     try { data = await syncJsonp({ action: 'binance' }); } catch (e2){ throw (first || e2); }
   }
+  if (syncIsAuthErr(data)) throw syncAuthErr();
   if (!data || data.ok !== true) throw new Error((data && (data.error || data.reason)) || 'binance');
   return data;
 }
@@ -12301,8 +12305,10 @@ function updateJournalBadges(){
 }
 
 /* ========================= 구글 시트 자동 동기화 =========================
-   · 앱을 열면 시트에서 최신 상태를 받아(pull) 이 기기 기록과 합친 뒤 올립니다(push).
+   · 앱을 열면 시트에서 최신 상태를 받아(pull) 이 기기 기록과 합치고, 합친 결과가 시트와 다를 때만 올립니다(push).
+     (예전에는 바뀐 게 없어도 열 때마다 전체를 다시 저장해 시트 잠금을 붙잡고 저장이 밀렸습니다 — 2026-12-22)
    · 진입·익절·손절·삭제·메모·자산 수정 때마다 1.2초 모아서 자동으로 올립니다.
+   · 동기화 열쇠(apps-script-sync.gs v4): 시트가 열쇠를 요구하면 읽기·쓰기에 열쇠를 함께 보냅니다.
    · 삭제 동기화: 한 기기에서 지운 id는 deletedIds에 남아 어떤 옛 복사본도 되살리지 못하고,
      지난번에 시트에 있었는데 이번에 사라진 id는 다른 기기가 지운 것으로 보고 이 기기에서도 지웁니다.
    · 배포 테스트 중 섞인 가짜 기록(PURGE_TEST_IDS·'테스트' 메모)은 앱을 여는 순간 자동 삭제됩니다.
@@ -12313,6 +12319,36 @@ const SYNC_TS_KEY = 'maeyo.sync.updatedAt.v1';      /* 마지막으로 서버와
 const ORD_SYNC_TS_KEY = 'maeyo.sync.ordersUpdatedAt.v1'; /* 마지막으로 서버와 맞춘 예약주문 updatedAt */
 const SYNC_STAT_KEY = 'maeyo.sync.stat.v1';         /* 마지막 동기화 시각·상태 */
 const SYNC_SEEN_KEY = 'maeyo.sync.seenIds.v1';      /* 지난번에 시트에서 본 기록 id — 사라진 id = 다른 기기가 지운 기록 */
+/* ---------- 동기화 열쇠 (시트 보호 · apps-script-sync.gs v4) ----------
+   · 시트에서 setupSyncKey 를 실행하면 그때부터 열쇠 없는 읽기·쓰기를 시트가 거절합니다.
+   · 이 기기에 열쇠 넣기: setupSyncKey 실행 로그의 «앱 열기 링크»(…#key=열쇠)를 한 번 열거나,
+     «동기화 열쇠 필요» 배지를 눌러 붙여넣기. 링크로 들어온 열쇠는 주소창·방문 기록에서 곧바로 지웁니다.
+   · 열쇠를 아직 안 만든 시트는 열쇠를 보내도 무시하므로, 앱을 먼저 배포해도 지금처럼 동작합니다. */
+const SYNC_KEY_KEY = 'maeyo.sync.key.v1';
+function syncKey(){ const v = store(SYNC_KEY_KEY); return typeof v === 'string' ? v.trim() : ''; }
+function syncSetKey(v){ const k = String(v == null ? '' : v).replace(/\s+/g, ''); store(SYNC_KEY_KEY, k || null); return k; }
+function syncKeyQs(){ const k = syncKey(); return k ? '&key=' + encodeURIComponent(k) : ''; }
+function syncIsAuthErr(d){ return !!d && d.ok !== true && (d.error === 'auth' || d.reason === 'auth'); }
+function syncAuthErr(){ const e = new Error('동기화 열쇠 필요'); e.auth = true; return e; }
+(function syncKeyFromUrl(){
+  try {
+    const h = String(location.hash || '');
+    const m = /(?:^#|&)key=([^&]*)/.exec(h);
+    if (!m) return;
+    syncSetKey(decodeURIComponent(m[1]));
+    const rest = h.replace(/^#/, '').split('&').filter(p => p && p.indexOf('key=') !== 0).join('&');
+    history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+  } catch (e) {}
+})();
+/* 배지를 눌렀을 때 열쇠 붙여넣기 — 취소하거나 비우면 false */
+function syncAskKey(){
+  let v = null;
+  try {
+    v = window.prompt('구글 시트 «동기화 열쇠»를 붙여넣어 주세요.\n(시트 Apps Script 에서 setupSyncKey 를 실행하면 실행 로그에 나옵니다)', '');
+  } catch (e) { v = null; }
+  if (v == null) return false;
+  return !!syncSetKey(v);
+}
 /* 이 기기에서 방금 바꾼 자산(초기 금액·보정·출금)이 아직 시트에 못 올라간 상태.
    그 사이 시트의 옛 값으로 덮으면 방금 입력한 숫자가 저절로 되돌아가므로,
    이 기기 값이 시트에 올라갈 때까지는 pull이 와도 이 기기 값을 지킵니다. */
@@ -12413,13 +12449,16 @@ function syncRestore(){
   if (v && typeof v === 'object'){
     if (isNum(v.at)) syncState.at = v.at;
     if (v.kind === 'err') syncState.kind = 'err';
+    syncState.auth = v.kind === 'err' && v.auth === true;
   }
 }
-function syncMark(kind, msg){
+/* auth = 시트가 열쇠를 요구했는데 이 기기 열쇠가 없거나 틀림 */
+function syncMark(kind, msg, auth){
   syncState.kind = kind;
   syncState.msg = msg || '';
+  syncState.auth = kind === 'err' && auth === true;
   if (kind === 'ok') syncState.at = Date.now();
-  if (kind === 'ok' || kind === 'err') store(SYNC_STAT_KEY, { at: syncState.at, kind: kind });
+  if (kind === 'ok' || kind === 'err') store(SYNC_STAT_KEY, { at: syncState.at, kind: kind, auth: syncState.auth });
   renderSyncBadge();
 }
 function renderSyncBadge(){
@@ -12427,6 +12466,7 @@ function renderSyncBadge(){
   let kind = syncState.kind, txt;
   if (!syncEnabled()){ kind = 'off'; txt = '시트 동기화 꺼짐'; }
   else if (syncBusy){ kind = 'busy'; txt = '구글 시트 동기화 중…'; }
+  else if (kind === 'err' && syncState.auth){ txt = '동기화 열쇠 필요 · 눌러서 입력'; }
   else if (kind === 'err'){ txt = '시트 연결 실패 · 눌러서 재시도'; }
   else if (syncState.at){ kind = 'ok'; txt = '시트 동기화됨 · ' + syncHhmm(syncState.at); }
   else { kind = 'idle'; txt = '구글 시트 연결 대기 · 눌러서 지금'; }
@@ -12472,7 +12512,10 @@ function syncJsonp(params, ms){
     }
     window[cb] = d => finish(null, d);
     s.onerror = () => finish(new Error('네트워크 오류'));
-    const q = Object.keys(params || {}).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(params[k])).join('&');
+    const p = Object.assign({}, params || {});
+    const key = syncKey();
+    if (key && p.key == null) p.key = key;
+    const q = Object.keys(p).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(p[k])).join('&');
     s.src = SYNC_URL + (SYNC_URL.indexOf('?') >= 0 ? '&' : '?') + (q ? q + '&' : '') + 'callback=' + cb + '&t=' + Date.now();
     document.head.appendChild(s);
   });
@@ -12480,31 +12523,67 @@ function syncJsonp(params, ms){
 /* 서버에서 최신 상태 받기 — fetch가 CORS로 막히면 JSONP로 한 번 더 */
 async function syncPullOnce(){
   let data = null, first = null;
-  try { data = await syncFetchJson(SYNC_URL + '?action=pull&t=' + Date.now(), { method: 'GET' }); }
+  try { data = await syncFetchJson(SYNC_URL + '?action=pull' + syncKeyQs() + '&t=' + Date.now(), { method: 'GET' }); }
   catch (e){ first = e; }
+  if (syncIsAuthErr(data)) throw syncAuthErr();
   if (!data || data.ok !== true){
     try { data = await syncJsonp({ action: 'pull' }); } catch (e2){ throw (first || e2); }
   }
+  if (syncIsAuthErr(data)) throw syncAuthErr();
   if (!data || data.ok !== true) throw new Error((data && (data.error || data.reason)) || 'server');
   return data;
 }
-/* 이 기기 상태 올리기 — 서버 응답 {ok:true,…} 또는 {ok:false,reason:'stale',…} */
-async function syncPushOnce(force){
+/* 시트는 저장 잠금을 최대 25초 기다립니다(apps-script-sync.gs tryLock). 앱이 그보다 먼저 끊으면
+   시트는 아직 저장 중인데 앱은 실패로 보고 no-cors 로 한 번 더 보냈습니다 — 그래서 35초까지 기다립니다. */
+const SYNC_POST_MS = 35000;
+/* 시트에 올릴 내용 — 지운 기록·가짜 기록·검증 흔적은 빼고 */
+function syncPayload(){
   const del = syncDelIds();
   const journal = tradeLog.filter(e => e && e.id && !del.has(String(e.id)) && !isPurgeTestRecord(e));
   const orders = syncOrdersLocal().filter(o => o && o.id && !isOrderTestNoise(o)).map(syncCleanOrder).filter(Boolean);
+  return { journal: journal, asset: { initial: syncEffectiveInit(), withdrawals: assetState.withdrawals }, orders: orders };
+}
+/* 키 순서와 상관없는 JSON — 두 상태가 «같은 내용»인지 비교용 */
+function syncCanon(v){
+  if (Array.isArray(v)) return '[' + v.map(syncCanon).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + syncCanon(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+/* 시트(서버 응답)와 이 기기 올릴 내용을 같은 기준으로 맞춘 지문.
+   서버가 저장하며 바꾸는 것(id 문자열화·side/status 기본값·금액 소수 둘째 자리·출금 메모 40자)은 똑같이 맞춰 비교합니다. */
+function syncSig(p){
+  const r2 = n => Math.round((parseFloat(n) || 0) * 100) / 100;
+  const byId = (a, b) => (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0));
+  const j = JSON.parse(JSON.stringify((p && p.journal) || [])).filter(e => e && e.id).map(e => {
+    e.id = String(e.id);
+    e.side = e.side === 'short' ? 'short' : 'long';
+    e.status = e.status === 'closed' ? 'closed' : 'open';
+    return e;
+  }).sort(byId);
+  const a = (p && p.asset) || {};
+  const ws = (Array.isArray(a.withdrawals) ? a.withdrawals : []).map(w => ({
+    id: String((w && w.id) || ''), at: Number(w && w.at) || 0, usd: r2(w && w.usd), memo: String((w && w.memo) || '').slice(0, 40)
+  })).filter(w => w.usd > 0).sort(byId);
+  const o = ((p && p.orders) || []).map(syncCleanOrder).filter(Boolean)
+    .map(x => Object.assign(x, { margin: r2(x.margin) })).sort(byId);
+  return syncCanon({ j: j, a: { initial: r2(a.initial), ws: ws }, o: o });
+}
+/* 이 기기 상태 올리기 — 서버 응답 {ok:true,…} 또는 {ok:false,reason:'stale',…} */
+async function syncPushOnce(force){
+  const p = syncPayload();
   const ots = store(ORD_SYNC_TS_KEY);
-  const body = JSON.stringify({
-    action: 'save', journal: journal,
-    asset: { initial: syncEffectiveInit(), withdrawals: assetState.withdrawals },
-    orders: orders,
+  const key = syncKey();
+  const body = JSON.stringify(Object.assign({
+    action: 'save', journal: p.journal,
+    asset: p.asset,
+    orders: p.orders,
     baseOrdersUpdatedAt: isNum(ots) ? ots : 0,
     baseUpdatedAt: syncLastTs(), force: !!force
-  });
+  }, key ? { key: key } : {}));
   try {
     return await syncFetchJson(SYNC_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body
-    }, 15000);
+    }, SYNC_POST_MS);
   } catch (e){
     /* 브라우저가 응답을 못 읽는 경우(CORS) — 본문만 조용히 보내고 pull로 실제 저장을 확인 */
     try {
@@ -12512,12 +12591,10 @@ async function syncPushOnce(force){
         headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body });
     } catch (e2){ throw e; }
     let chk = null;
-    try { chk = await syncPullOnce(); } catch (e3){ throw e; }
-    const have = new Set(((chk && chk.journal) || []).map(x => String(x.id)));
-    const okIds = journal.every(x => have.has(String(x.id)));
-    const okAsset = chk && chk.asset && isNum(parseFloat(chk.asset.initial)) &&
-                    Math.abs(parseFloat(chk.asset.initial) - syncEffectiveInit()) < 0.005;
-    if (okIds && okAsset) return { ok: true, updatedAt: chk.updatedAt, journal: chk.journal, asset: chk.asset };
+    try { chk = await syncPullOnce(); } catch (e3){ throw (e3 && e3.auth) ? e3 : e; }
+    /* 시트 내용이 이 기기 올린 내용과 «똑같아졌는지»로 확인합니다.
+       (예전에는 기록 id·초기 금액만 봐서, 청산·메모 수정이 저장되지 않았거나 시트가 바빠 거절해도 성공으로 표시됐습니다) */
+    if (chk && syncSig(p) === syncSig(chk)) return { ok: true, updatedAt: chk.updatedAt, journal: chk.journal, asset: chk.asset };
     return { ok: false, reason: '전송 확인 실패', updatedAt: chk && chk.updatedAt, journal: chk && chk.journal, asset: chk && chk.asset };
   }
 }
@@ -12725,8 +12802,11 @@ function syncPushBodyOk(res){
   syncClearAssetPending();          /* 시트가 이 기기 자산(초기 금액)을 받아들임 */
   return true;
 }
-function syncPushBodyErr(res){ return new Error((res && (res.reason || res.error)) || '저장 실패'); }
-/* 앱 진입·배지 클릭 — 받아서 합치고 올리기 */
+function syncPushBodyErr(res){
+  if (syncIsAuthErr(res)) return syncAuthErr();
+  return new Error((res && (res.reason || res.error)) || '저장 실패');
+}
+/* 앱 진입·배지 클릭 — 받아서 합치고, 시트와 다를 때만 올리기 */
 async function syncNow(){
   if (!syncEnabled()){ syncMark('off'); return; }
   if (syncBusy) return;
@@ -12734,7 +12814,16 @@ async function syncNow(){
   try {
     /* 바이낸스 실시간 스냅샷(?action=binance)은 pull 과 «병렬»로 받습니다 — 서로를 기다리지 않습니다. */
     const bnP = (typeof bnRefresh === 'function') ? bnRefresh() : null;
-    syncApply(await syncPullOnce());
+    const pulled = await syncPullOnce();
+    const remoteSig = syncSig(pulled);   /* 합치기 전에 떠 둠 — 합치는 동안 같은 객체가 고쳐져도 시트 원래 내용으로 비교 */
+    syncApply(pulled);
+    if (syncSig(syncPayload()) === remoteSig){
+      /* 시트가 이미 이 기기와 똑같습니다 — 올리지 않습니다(시트 잠금·다시 그리기 없음). */
+      syncClearAssetPending();
+      if (bnP) await bnP;
+      syncMark('ok');
+      return;
+    }
     let res = await syncPushOnce(false);
     if (res && res.ok === false && res.reason === 'stale'){
       syncApply(res);                 /* 다른 기기가 먼저 저장 — 최신 상태를 합친 뒤 */
@@ -12743,7 +12832,7 @@ async function syncNow(){
     if (!syncPushBodyOk(res)) throw syncPushBodyErr(res);
     if (bnP) await bnP;
     syncMark('ok');
-  } catch (e){ syncMark('err', e && e.message); }
+  } catch (e){ syncMark('err', e && e.message, !!(e && e.auth)); }
   finally { syncBusy = false; renderSyncBadge(); }
 }
 /* 기록·자산이 바뀐 뒤 — 모아서 올리기 */
@@ -12759,7 +12848,7 @@ async function syncPushNow(){
     }
     if (!syncPushBodyOk(res)) throw syncPushBodyErr(res);
     syncMark('ok');
-  } catch (e){ syncMark('err', e && e.message); }
+  } catch (e){ syncMark('err', e && e.message, !!(e && e.auth)); }
   finally { syncBusy = false; renderSyncBadge(); }
 }
 function syncSchedule(){
@@ -12772,7 +12861,12 @@ function syncInit(){
   renderSyncBadge();
   ['#syncPillTop', '#syncPillJournal'].forEach(sel => {
     const el = $(sel);
-    if (el) el.addEventListener('click', () => { clearTimeout(syncTimer); syncNow(); });
+    if (el) el.addEventListener('click', () => {
+      clearTimeout(syncTimer);
+      /* 시트가 열쇠를 요구했으면 열쇠부터 받습니다(취소하면 아무것도 안 함) */
+      if (syncState.kind === 'err' && syncState.auth && !syncAskKey()) return;
+      syncNow();
+    });
   });
   window.addEventListener('online', () => { if (syncEnabled()) syncPushNow(); });
   document.addEventListener('visibilitychange', () => {
@@ -15955,8 +16049,17 @@ function init(){
     if (el){ el.textContent = hypResetNotice; el.style.display = 'block'; }
   }
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-else init();
+/* 앱 시작 — 잠금 화면이면 비밀번호를 맞힐 때까지 기다립니다(lockSubmit 이 다시 부릅니다).
+   예전에는 잠긴 화면 뒤에서도 시트 기록·바이낸스 시세를 모두 받아 왔습니다(2026-12-22 점검에서 확인). */
+let appBooted = false;
+function bootApp(){
+  if (appBooted) return;
+  if (document.documentElement.classList.contains('locked')) return;
+  appBooted = true;
+  init();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootApp);
+else bootApp();
 </script>
 </body>
 </html>
