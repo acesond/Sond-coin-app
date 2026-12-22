@@ -51,7 +51,7 @@ function fmtN(n, d){ if (!isNum(n)) return '—'; return n.toLocaleString('ko-KR
 let __dp = 1;
 function fmtPx(n){ return fmtN(n, __dp); }
 function fmtLv(n){ return isNum(n) ? n.toLocaleString('ko-KR', { maximumFractionDigits:__dp }) : '—'; }
-const ENTRY_HIT_TOL = 0.35;
+const ENTRY_HIT_TOL = 0.2;   /* index.html entryGate 와 같은 값 (2026-12-22 0.35→0.2) */
 const ENTRY_BREAK_TOL = 1.0;
 const ENTRY_NEAR_TOL = 1.0;
 const ENTRY_APPROACH_TOL = 3.0;
@@ -169,7 +169,8 @@ ok('2-10 풀이 문장이 비어 있지 않다 — 모든 용어가 이름·쉬�
 # 숏·롱이 대칭인지 보려고 실제 가설과 같은 모양의 단순한 계획을 씁니다
 PS = {'side': 'short', 'entry': 100, 'stop': 110, 't1': 50, 't2': 40}
 PL = {'side': 'long', 'entry': 100, 'stop': 90, 't1': 150, 't2': 160}
-ok('3-1 진입가 ±0.35% → hit', stage(PS, 100) == 'hit' and stage(PS, 100.3) == 'hit' and stage(PS, 99.7) == 'hit')
+ok('3-1 진입가 ±0.2% → hit (0.3% 떨어지면 아직 아님)', stage(PS, 100) == 'hit' and stage(PS, 100.19) == 'hit' and stage(PS, 99.81) == 'hit'
+   and stage(PS, 99.7) == 'near' and stage(PS, 100.3) == 'passed')
 # 2026-12-17 — «지나친 자리» 는 «도달 전» 과 다릅니다. 숏은 현재가가 진입가 위, 롱은 아래.
 ok('3-2 숏 0.7% 아래(반등 대기) → near · 0.7% 위(지남) → passed',
    stage(PS, 99.3) == 'near' and stage(PS, 100.7) == 'passed')
@@ -185,7 +186,7 @@ ok('3-4c 돌파·이탈(brk) 계획은 선 밖이 정상 — passed 로 만들�
 ok('3-5 숏 손절선 위 → void', stage(PS, 110) == 'void' and stage(PS, 111) == 'void')
 ok('3-6 숏 1차 목표 아래 → expired', stage(PS, 50) == 'expired' and stage(PS, 49) == 'expired')
 ok('3-7 롱도 대칭 — 손절 아래 void · 1차 위 expired · 멀면 far',
-   stage(PL, 90) == 'void' and stage(PL, 150) == 'expired' and stage(PL, 105) == 'far' and stage(PL, 100.2) == 'hit')
+   stage(PL, 90) == 'void' and stage(PL, 150) == 'expired' and stage(PL, 105) == 'far' and stage(PL, 100.15) == 'hit')
 ok('3-7b 롱 진입가 아래로 지나치면 passed(지정가 금지)', stage(PL, 95) == 'passed' and stage(PL, 92) == 'passed')
 ok('3-8 값이 없으면 none', stage({'side': 'short'}, 45600) == 'none' and stage(PS, None) == 'none')
 ok('3-9 실제 가설(BTC 숏) — 진입가 0.6% 아래는 자리 근처',
@@ -253,8 +254,8 @@ ok('5-25 dense(가설 카드)는 지남 문구도 한 문장', a6['head'] == a['
    and a6['text'].endswith('.'), a6['text'])
 a7 = act(stage='near', side='short', entry=1400, stop=1433.9, t1=1348.5, gapPct=0.46, brk=True)
 ok('5-26 돌파·이탈(brk) 계획은 지남 처리하지 않는다', '지정가 금지' not in a7['head'], a7['head'])
-a8 = act(stage='hit', state='go', side='short', entry=1400, stop=1433.9, t1=1348.5, gapPct=0.3)
-ok('5-27 ±0.35% 안(도달)은 지남이 아니다', '지나쳤' not in a8['head'] and '지금 진입' in a8['head'], a8['head'])
+a8 = act(stage='hit', state='go', side='short', entry=1400, stop=1433.9, t1=1348.5, gapPct=0.15)
+ok('5-27 ±0.2% 안(도달)은 지남이 아니다', '지나쳤' not in a8['head'] and '지금 진입' in a8['head'], a8['head'])
 a = act(stage='far', side='short', entry=45600, stop=46360, t1=43950, gapPct='x')
 ok('5-11 거리 값이 없어도 «—» 로 안전', '—' in a['text'] and 'NaN' not in a['text'], a['text'])
 full = act(stage='near', side='short', entry=45600, stop=46360, t1=43950, gapPct=1.4)
@@ -341,7 +342,7 @@ ok('8-3 자동 1 카드의 도표·차트·게이트도 그대로',
 ok('8-4 가설 카드의 손익비·이 값으로 계산 버튼도 그대로',
    "data-load=" in SCN_MOD and 'calcPlan(p)' in SCN_MOD and 'def.why' in SCN_MOD)
 ok('8-5 진입 판정·알림 코드는 손대지 않았다',
-   'function entryGate(side, price, sym, cs1h)' in HTML and 'const ENTRY_HIT_TOL = 0.35;' in HTML
+   'function entryGate(side, price, sym, cs1h)' in HTML and 'const ENTRY_HIT_TOL = 0.2;' in HTML
    and 'function entryTiming(a, c1h)' in HTML and 'function auto1Verdict(' in HTML)
 ok('8-6 진입 설명은 HYP·설명문(why)을 쓰지 않는다 (읽기·계산만)',
    'HYP[' not in GUIDE_MOD and '.why =' not in GUIDE_MOD and 'h.why =' not in GUIDE_MOD)

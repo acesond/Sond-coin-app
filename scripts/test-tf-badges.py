@@ -26,7 +26,10 @@ def block(start, end, label):
 
 
 HYP_MOD = block('const HYP = {', '/* 구간 판정 기준', '가설 데이터')
-TF_MOD = block("const HYP_ORDER = ['h1', 'h2', 'br'];", '/* 판정 카드 상단 진입 타이밍 박스', '가설 헬퍼')
+# EM_TOL = ENTRY_HIT_TOL (2026-12-22) — 도달 폭은 entryGate 한 곳에서만 정합니다. 그 줄을 index.html 에서 그대로 가져옵니다
+import re as _re
+TOL_LINE = _re.search(r'^const ENTRY_HIT_TOL = [0-9.]+;', HTML, _re.M).group(0)
+TF_MOD = TOL_LINE + '\n' + block("const HYP_ORDER = ['h1', 'h2', 'br'];", '/* 판정 카드 상단 진입 타이밍 박스', '가설 헬퍼')
 
 PRELUDE = r"""
 globalThis.window = globalThis;

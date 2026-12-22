@@ -14,7 +14,7 @@
    3) auto1ChartLevels() — 네 선의 역할·색·태그, 가격이 없으면 그 선만 빠짐, 판정이 없으면 빈 배열.
    4) auto1Timing() — 판정값(v.inZone·v.confOk·v.rrOk·v.reason)에 따라 go/wait/hold,
       언제나 «필요 조건»과 «직전 1H 마감» 두 줄을 함께 돌려준다.
-   5) auto1GateRows() — 4개 게이트(3중 근거·진입가 ±0.35%·손익비 3:1·1H 확인봉)의 통과/미달.
+   5) auto1GateRows() — 4개 게이트(3중 근거·진입가 ±0.2%·손익비 3:1·1H 확인봉)의 통과/미달.
    6) 카드 내용 — 1차·2차 목표에 진입가 대비 변동률(pctE1·pctE2)과 «4H 파동 → 1H 확인봉» 기준을 적는다.
    7) 큰 차트 «자동1선» 예상 경로 — 진입→1차→2차 점선(화살촉·경유점)과 FUT,
       auto1PathPts()·auto1PathColor() 의 순서·건너뛰기·색(롱=청록 · 숏=분홍).
@@ -90,7 +90,7 @@ ok('3-3 판정이 없으면 타이밍 박스를 숨긴다', "renderVTiming(null,
 ok('3-4 1차·2차 목표에 진입가 대비 변동률을 붙인다', 'pctTag(v.pctE1)' in RENDER_MOD and 'pctTag(v.pctE2)' in RENDER_MOD)
 ok('3-5 확인봉 기준 «4H 파동 → 1H 확인봉» 문구', '4H 파동 ' in RENDER_MOD and '→ 1H 확인봉</b>' in RENDER_MOD)
 ok('3-6 진입 게이트는 auto1GateRows 하나로 그린다', 'const rows = auto1GateRows(v);' in HTML)
-ok('3-7 게이트 4개 이름', all(x in A1_MOD for x in ["name:'3중 근거'", "name:'진입가 ±0.35%'", "name:'손익비 3:1'", "name:'1H 확인봉'"]))
+ok('3-7 게이트 4개 이름', all(x in A1_MOD for x in ["name:'3중 근거'", "name:'진입가 ±0.2%'", "name:'손익비 3:1'", "name:'1H 확인봉'"]))
 ok('3-8 차트에 진입 방식 배지를 붙인다',
    'const m = entryMethodOf(v.h, { side:v.side, entry:h.entry, stop:h.stop }, price);' in CHART_MOD)
 
@@ -198,7 +198,7 @@ globalThis.__run = function(){
   rows = auto1GateRows(V({ n:2, checks:[{ ok:true, name:'자리' }, { ok:false, name:'라인' }, { ok:true, name:'다이버전스' }] }));
   ok('5-4 근거 2/3 이면 ① ✗ + 모자란 이름', rows[0].ok === false && /라인/.test(rows[0].text), rows[0].text);
   rows = auto1GateRows(V({ inZone:false, absGap:0.8, gapPct:0.8, checks:[{ ok:false, name:'자리' }, { ok:true }, { ok:true }] }));
-  ok('5-5 진입가 밖이면 ② ✗ + «±0.35% 전»', rows[1].ok === false && /±0.35% 전/.test(rows[1].text), rows[1].text);
+  ok('5-5 진입가 밖이면 ② ✗ + «±0.2% 전»', rows[1].ok === false && /±0.2% 전/.test(rows[1].text), rows[1].text);
   rows = auto1GateRows(V({ rrOk:false, rrN2:1.2 }));
   ok('5-6 손익비 미달이면 ③ ✗ + «3:1 미달»', rows[2].ok === false && /3:1 미달/.test(rows[2].text), rows[2].text);
   rows = auto1GateRows(V({ confOk:false, divOk:false, last1:{ t:1764400000, o:100, h:101, l:99.5, c:99.8 } }));

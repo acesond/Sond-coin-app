@@ -34,7 +34,10 @@ def block(start, end, label):
 HYP_MOD = block('const HYP = {', '/* 구간 판정 기준', '가설 데이터')
 ORDER_MOD = block('function openTradesByRecency()', '/* 지금 그려진 탭 순서', '정렬·후보 손익비')
 FEE_MOD = block('const FEE_RATES = { taker: 0.001, maker: 0.0004 };', '/* 가설 카드 미니 차트', '손익비 계산')
-HYP_HELP = block("const HYP_ORDER = ['h1', 'h2', 'br'];", '/* 판정 카드 상단 진입 타이밍 박스', '가설 헬퍼')
+# EM_TOL = ENTRY_HIT_TOL (2026-12-22) — 도달 폭은 entryGate 한 곳에서만 정합니다. 그 줄을 index.html 에서 그대로 가져옵니다
+import re as _re
+TOL_LINE = _re.search(r'^const ENTRY_HIT_TOL = [0-9.]+;', HTML, _re.M).group(0)
+HYP_HELP = TOL_LINE + '\n' + block("const HYP_ORDER = ['h1', 'h2', 'br'];", '/* 판정 카드 상단 진입 타이밍 박스', '가설 헬퍼')
 
 PRELUDE = r"""
 if (!globalThis.console) globalThis.console = { warn(){}, log(){} };

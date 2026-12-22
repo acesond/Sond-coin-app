@@ -36,7 +36,10 @@ def block(start, end, label):
     return HTML[i:j]
 
 
-EM_MOD = block('const EM_TOL', '/* ---------- 가설별 «확인 봉»', 'entryMethodOf')
+# EM_TOL = ENTRY_HIT_TOL (2026-12-22) — 도달 폭은 entryGate 한 곳에서만 정합니다. 그 줄을 index.html 에서 그대로 가져옵니다
+import re as _re
+TOL_LINE = _re.search(r'^const ENTRY_HIT_TOL = [0-9.]+;', HTML, _re.M).group(0)
+EM_MOD = TOL_LINE + '\n' + block('const EM_TOL', '/* ---------- 가설별 «확인 봉»', 'entryMethodOf')
 HYP_MOD = block('const HYP = {', '/* 구간 판정 기준', '가설 데이터')
 
 PRELUDE = r"""
@@ -112,8 +115,8 @@ ok('1-3 눌림목 — 확인봉(1H 아래꼬리 양봉) 문구', '1H 아래꼬�
 ok('1-4 눌림목 — 현재가·진입가가 «≈»로 같다',
    '현재가 %s ≈ 진입 %s' % (f0(L['entry']), f0(L['entry'])) in r['sub'], r['sub'])
 
-r = m(slot(L, 'h2'), None, round(L['entry'] * 1.002))          # 진입가 +0.20%
-ok('1-5 ±0.35% 안이면 여전히 눌림목', r['key'] == 'pullback', r['sub'])
+r = m(slot(L, 'h2'), None, round(L['entry'] * 1.0015))         # 진입가 +0.15%
+ok('1-5 ±0.2% 안이면 여전히 눌림목', r['key'] == 'pullback', r['sub'])
 
 UP = round(L['entry'] * 1.014)             # 진입가보다 위(1.4%)
 r = m(slot(L, 'h2'), None, UP)
@@ -181,7 +184,7 @@ ok('4-2 현재가를 모르면 방식 이름만 (숏 → 저항 숏)', r['badge'
 ok('4-3 가설도 계획도 없으면 null', m(None, None, 100) is None)
 
 # 계획값(내 수정값)이 들어와도 그 값으로 판정
-r = m(slot(L, 'h2'), {'entry': 48000, 'stop': 47500, 'side': 'long'}, 48100)
+r = m(slot(L, 'h2'), {'entry': 48000, 'stop': 47500, 'side': 'long'}, 48080)   # 0.17% — 도달 폭(±0.2%) 안
 ok('4-4 내 수정값 진입가 기준으로 판정', r['key'] == 'pullback' and '진입 48,000' in r['sub'], r['sub'])
 
 # ------------------------------------------------------------------ 5) 데이터 18개
@@ -259,7 +262,7 @@ ok('8-8 CSS — 진입 방식 줄·배지 4색·멀티 카드 머리',
    and '.em-b.warn' in HTML and '.em-b.neutral' in HTML and '.tf-em{' in HTML
    and '#vMethod:empty{display:none}' in HTML)
 ok('8-9 진입 판정·알림 코드는 건드리지 않는다(entryGate 그대로)',
-   'function entryGate(side, price, sym, cs1h)' in HTML and 'const ENTRY_HIT_TOL = 0.35;' in HTML)
+   'function entryGate(side, price, sym, cs1h)' in HTML and 'const ENTRY_HIT_TOL = 0.2;' in HTML)
 
 # ------------------------------------------------------------------ 출력
 badn = 0

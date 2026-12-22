@@ -9,7 +9,7 @@
    곳에서도 ‘타점 도달’. 방향도 가리지 않아 롱 지지 1% 위, 숏 1% 아래에서도 떴습니다.
 
    확인하는 것
-   A) entryGate — 진입가 ±0.35% 안에 실제로 닿았을 때만 hit (기존 ±1.0% 자리는 ‘근접’)
+   A) entryGate — 진입가 ±0.2% 안에 실제로 닿았을 때만 hit (2026-12-22 0.35%→0.2% · 기존 ±1.0% 자리는 ‘근접’)
    B) 계획 유효 — 손절선 이탈(void) · 1차 목표 통과(expired)는 타점 아님
    C) 돌파·이탈 가설(br) — 진입선을 넘어선 쪽 1.0%까지 인정하되 1H 확정 종가가 선 밖에서
       마감해야 hit (아니면 confirm ‘종가 확인 대기’)
@@ -34,7 +34,7 @@ def block(start, end, label):
     return HTML[i:j]
 
 
-GATE_MOD = block('const ENTRY_HIT_TOL = 0.35;', 'function buildAnalysis(c){', 'entryGate')
+GATE_MOD = block('const ENTRY_HIT_TOL = 0.2;', 'function buildAnalysis(c){', 'entryGate')
 STATUS_MOD = block('function statusOfAnalysis(a){', "/* 자동 1 판정이 «타점 도달»", 'statusOfAnalysis')
 
 # 계약(구조) 확인 — 고친 자리가 실제로 그 자리에 있는지
@@ -78,10 +78,12 @@ globalThis.__run = function(){
   setup('short', 'h1', 58000, 58650, 57036.4, 55250);
   let g = run('short', 58000);
   ok('A-1 진입가에 닿으면 타점 도달', g.stage === 'hit' && g.hit === true, g.stage + ' · ' + g.text);
-  g = run('short', 57790);
-  ok('A-2 진입가 아래 0.36% — 아직 근접(타점 아님)', g.stage === 'near' && g.hit === false, g.stage + ' · ' + g.text);
+  g = run('short', 57880);
+  ok('A-2 진입가 아래 0.21% — 아직 근접(타점 아님)', g.stage === 'near' && g.hit === false, g.stage + ' · ' + g.text);
+  g = run('short', 57890);
+  ok('A-3 진입가 아래 0.2% 안(57,890)은 도달', g.stage === 'hit' && g.hit === true, g.stage + ' · ' + g.text);
   g = run('short', 57798);
-  ok('A-3 진입가 아래 0.35% 안(57,798)은 도달', g.stage === 'hit' && g.hit === true, g.stage + ' · ' + g.text);
+  ok('A-3b 예전 기준 0.35% 안(57,798)은 이제 근접 — 0.2% 밖', g.stage === 'near' && g.hit === false, g.stage + ' · ' + g.text);
   g = run('short', 57420);
   ok('A-4 기존 ±1.0% 자리(57,420)는 이제 근접 — 너무 빨리 뜨지 않음', g.stage === 'near' && g.hit === false, g.stage);
   g = run('short', 58600);

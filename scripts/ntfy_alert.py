@@ -1619,14 +1619,14 @@ def hyp_zone_match(side, price, sym):
 # 나왔을 때 나타내줘」.
 #   기존: 근거 3/3 + 진입가 ±1.0% → 진입가에서 1H ATR의 약 1배 떨어진 곳에서도 ‘타점 도달’.
 #   개선: 아래를 모두 갖춰야 hit(타점 도달)입니다.
-#     · 진입가 도달 — 현재가가 가설 진입가 ±0.35% 안
+#     · 진입가 도달 — 현재가가 가설 진입가 ±0.2% 안
 #       돌파·이탈 가설(br)은 진입선을 넘어선 쪽 1.0%까지 인정하되 1H 확정 종가가 선 밖에서 마감해야 함
 #     · 계획 유효 — 손절선 이전 (숏: 현재가 < 손절, 롱: 현재가 > 손절)
 #     · 목표 여유 — 아직 1차 목표를 지나지 않음
 #   그 전 단계는 near(근접 ±1.0%) · approach(접근중 ±3.0%) · far/stretch(대기·지나감) ·
 #   void(무효) · expired(만료) · confirm(종가 확인 대기)로 나눕니다.
 #   손익비는 웹앱 판정 카드에서 ✓/✗로 보여 주고, 알림은 ‘타점 도달’일 때만 보냅니다.
-ENTRY_HIT_TOL = 0.35      # 진입가 도달 폭 ±0.35%
+ENTRY_HIT_TOL = 0.2       # 진입가 도달 폭 ±0.2% (2026-12-22 0.35% → 0.2%, index.html 과 같은 값)
 ENTRY_BREAK_TOL = 1.0     # 돌파·이탈 가설이 진입선을 넘어선 뒤 종가 확인으로 인정하는 폭
 ENTRY_NEAR_TOL = 1.0      # 근접 — 기존 ‘타점’ 기준, 이제는 도달 전 단계
 ENTRY_APPROACH_TOL = 3.0  # 접근중
@@ -2025,7 +2025,7 @@ def build_analysis(sym, price, candles):
 
     best = ev_of(side)                       # 판정 방향의 근거 개수 (반대 방향은 참고)
     gate = entry_gate(side, price, sym, candles)
-    # 이슈 #108 — ‘타점 도달’은 진입가에 실제로 닿았을 때만 (±0.35% · 손절 이전 · 목표 이전)
+    # 이슈 #108 — ‘타점 도달’은 진입가에 실제로 닿았을 때만 (±0.2% · 손절 이전 · 목표 이전)
     zone_hit = bool(best >= 3 and gate.get("hit"))
     # 참고 정보 — 판정을 깎지 않습니다.
     # 3/3이면 폐기·이탈이 아닌 한 ‘타점 도달’(매억남 기본)이고, NEoWave·1D 역추세는 본문 참고 줄로만.
@@ -2254,7 +2254,7 @@ def alert_body(a, sym_meta, tk):
     lines.append(f"③ 다이버전스 {mark(chk['div'])} — " + ("1H·4H " + ("하락" if a["side"] == "short" else "상승") + " 다이버전스" if chk["div"] else "1H·4H 다이버전스 없음"))
     g = a.get("gate") or {}
     if g.get("ok"):
-        lines.append(f"진입 자리 {mark(g.get('hit'))} — {g.get('text')} (±0.35% 안에 실제 도달해야 타점)")
+        lines.append(f"진입 자리 {mark(g.get('hit'))} — {g.get('text')} (±0.2% 안에 실제 도달해야 타점)")
     lines.append("")
     if hyp:
         lines.append(f"기준 가설 · {hyp['title']} ({hyp['tag']})")

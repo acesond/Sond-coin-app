@@ -46,7 +46,7 @@ assert 'v.lineRef || v.extRef || v.ownRef' not in HTML, '② 라인 그림이 �
 PRELUDE = r"""
 globalThis.window = globalThis;
 if (!globalThis.console) globalThis.console = { warn(){}, log(){} };
-const ENTRY_HIT_TOL = 0.35;   /* 이슈 #108 — 진입가 도달 폭 (index.html entryGate와 같은 값) */
+const ENTRY_HIT_TOL = 0.2;    /* 이슈 #108 — 진입가 도달 폭 (index.html entryGate와 같은 값 · 2026-12-22 0.35→0.2) */
 function isNum(v){ return typeof v === 'number' && isFinite(v); }
 function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
 function fmtPx(n){ return isNum(n) ? (Math.round(n * 100) / 100).toFixed(2) : '—'; }
