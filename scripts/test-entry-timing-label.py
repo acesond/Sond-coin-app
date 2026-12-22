@@ -37,6 +37,10 @@ def block(start, end, label):
 TIMING_MOD = block('function nextHourInfo(){', '/* ------------------------- render: live / chips / legend',
                    'nextHourInfo+candleShape+entryTiming')
 ZONE_MOD = block('const ZONE_DEF = {', '/* 감시선', 'ZONE_DEF')
+# 진입 구간(채널) 도우미 — 2026-12-22. 블록만 떼어 돌리는 테스트도 index.html 의 같은 함수를 씁니다
+ZONE_FN = block('/* ── 진입 구간(채널) — 2026-12-22', '/* 같은 방향 가설 중', '진입 구간 도우미')
+import re as _re2
+TOL_LINE2 = _re2.search(r'^const ENTRY_HIT_TOL = [0-9.]+;', HTML, _re2.M).group(0)
 HYP_MOD = block('const HYP = {', '/* 구간 판정 기준', 'HYP')
 BOX_MOD = block('function renderVTiming(tm, host){', '/* 완전 진입 조건', 'renderVTiming')
 # 이 박스는 판정 카드(#vTiming)와 자동 1 카드(#a1Timing)가 같은 함수로 함께 그립니다(2026-12-14).
@@ -116,6 +120,8 @@ ctx = quickjs.Context()
 ctx.eval(PRELUDE)
 ctx.eval(ZONE_MOD)
 ctx.eval(HYP_MOD)
+ctx.eval(TOL_LINE2)
+ctx.eval(ZONE_FN)
 ctx.eval(TIMING_MOD)
 ctx.eval(DRIVER)
 

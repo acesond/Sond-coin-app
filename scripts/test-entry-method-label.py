@@ -41,6 +41,8 @@ import re as _re
 TOL_LINE = _re.search(r'^const ENTRY_HIT_TOL = [0-9.]+;', HTML, _re.M).group(0)
 EM_MOD = TOL_LINE + '\n' + block('const EM_TOL', '/* ---------- 가설별 «확인 봉»', 'entryMethodOf')
 HYP_MOD = block('const HYP = {', '/* 구간 판정 기준', '가설 데이터')
+# 진입 구간(채널) 도우미 — 2026-12-22. 블록만 떼어 돌리는 테스트도 index.html 의 같은 함수를 씁니다
+ZONE_FN = block('/* ── 진입 구간(채널) — 2026-12-22', '/* 같은 방향 가설 중', '진입 구간 도우미')
 
 PRELUDE = r"""
 globalThis.window = globalThis;
@@ -74,6 +76,7 @@ globalThis.__badge = function(h, p, price){
 ctx = quickjs.Context()
 ctx.eval(PRELUDE)
 ctx.eval(HYP_MOD)
+ctx.eval(ZONE_FN)
 ctx.eval(EM_MOD)
 ctx.eval(DRIVER)
 

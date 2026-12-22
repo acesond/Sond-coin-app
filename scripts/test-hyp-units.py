@@ -83,7 +83,7 @@ for key in ('LEVELS', 'ZONE_DEF', 'WATCH_DEF', 'DEFAULT_PLANS'):
                 detail = ' — %s' % sym
     ok(same, '%s 값 6종목 완전 일치%s' % (key, detail))
 
-SHARED = ('id', 'kind', 'title', 'tag', 'entry', 'stop', 't1', 't2')
+SHARED = ('id', 'kind', 'title', 'tag', 'entry', 'stop', 't1', 't2', 'zone')   # zone = 진입 구간(2026-12-22, 없으면 None)
 hyp_bad = []
 for sym in JS['HYP']:
     for slot in ('h1', 'h2', 'br'):
@@ -123,6 +123,14 @@ for sym, hyps in JS['HYP'].items():
         else:
             good = h['stop'] < h['entry'] <= h['t1'] and h['t1'] < h['t2']
         ok(good, '%s %s %s 손절·목표 방향' % (sym, slot, h['kind']))
+        # 진입 구간(피클이 적은 zone) — 있으면 아래 끝 < 위 끝, 진입가가 구간 안, 손절·1차 목표가 구간 밖
+        zn = h.get('zone')
+        if zn is not None:
+            zok = (isinstance(zn, list) and len(zn) == 2 and all(isinstance(v, (int, float)) for v in zn)
+                   and 0 < zn[0] < zn[1] and zn[0] <= h['entry'] <= zn[1]
+                   and ((h['stop'] < zn[0] and h['t1'] > zn[1]) if h['kind'] == 'long'
+                        else (h['stop'] > zn[1] and h['t1'] < zn[0])))
+            ok(zok, '%s %s 진입 구간 %s — 진입가 안 · 손절·1차 목표 밖' % (sym, slot, zn))
     # ZONE_DEF·DEFAULT_PLANS 가 가설 1과 같은 좌표인지
     z, p = JS['ZONE_DEF'][sym], JS['DEFAULT_PLANS'][sym]
     h1 = hyps['h1']

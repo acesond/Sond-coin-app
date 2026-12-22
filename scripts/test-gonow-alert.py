@@ -47,6 +47,10 @@ TIMING_MOD = block('function nextHourInfo(){', '/* ------------------------- ren
                    'nextHourInfo+candleShape+entryTiming')
 HYP_MOD = block('const HYP = {', '/* 구간 판정 기준', 'HYP')
 ZONE_MOD = block('const ZONE_DEF = {', '/* 감시선', 'ZONE_DEF')
+# 진입 구간(채널) 도우미 — 2026-12-22. 블록만 떼어 돌리는 테스트도 index.html 의 같은 함수를 씁니다
+ZONE_FN = block('/* ── 진입 구간(채널) — 2026-12-22', '/* 같은 방향 가설 중', '진입 구간 도우미')
+import re as _re2
+TOL_LINE2 = _re2.search(r'^const ENTRY_HIT_TOL = [0-9.]+;', HTML, _re2.M).group(0)
 
 # 계약(구조) 확인 — 웹앱의 goNow 세 문구가 그대로 남아 있는지
 assert "goNow('✅ 지금 진입 가능 (직전 1H 저항 마감 확인)'" in HTML, '웹앱 숏 goNow 문구가 없습니다'
@@ -279,6 +283,8 @@ ctx = quickjs.Context()
 ctx.eval(PRELUDE)
 ctx.eval(ZONE_MOD)
 ctx.eval(HYP_MOD)
+ctx.eval(TOL_LINE2)
+ctx.eval(ZONE_FN)
 ctx.eval(TIMING_MOD)
 ctx.eval(DRIVER)
 ok("A-1 웹앱 entryTiming · 알림 entry_timing 이 모두 있다",

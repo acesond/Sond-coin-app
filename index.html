@@ -967,6 +967,10 @@ body.sheet-open{overflow:hidden}
 .sh-row.sh-hint.ok .sh-v b{color:#a7f3c4}
 .sh-lbl{display:block; margin:10px 0 4px; font-size:11px; font-weight:700; color:var(--dim2)}
 .sh-inp{width:100%; border:1px solid var(--line2); background:#0a1220; color:#e6eefb; font-family:inherit; font-size:12px; padding:9px 10px; border-radius:10px; outline:none}
+.sh-inp:disabled{opacity:.45}
+/* 예약주문 — 진입 구간 양 끝 나눠 걸기 (2026-12-22) */
+.sh-chk{display:flex; gap:8px; align-items:flex-start; margin:8px 0 2px; font-size:12px; line-height:1.5; color:var(--dim); cursor:pointer}
+.sh-chk input{flex:none; width:18px; height:18px; margin:1px 0 0; accent-color:#3b82f6}
 .sh-inp:focus{border-color:#3a62a8}
 .sh-opts{margin-top:9px; display:flex; flex-direction:column; gap:6px}
 .sh-opt{display:flex; align-items:center; gap:8px; width:100%; text-align:left; border:1px solid var(--line2); background:#0b1320; border-radius:12px; padding:9px 10px; font-family:inherit; cursor:pointer; transition:.13s}
@@ -1328,6 +1332,9 @@ body.sheet-open{overflow:hidden}
 .scn-cell b{font-size:13px; font-variant-numeric:tabular-nums; letter-spacing:-.2px}
 .scn-cell .eta{display:block; margin-top:2px; font-size:11px; line-height:1.35; color:#8fa3bd; font-variant-numeric:tabular-nums; letter-spacing:-.1px}
 .scn-cell .eta.na{color:#7c8ba0}
+/* 진입 구간(채널) — 2026-12-22 · 구간 기준가·폭 / ±0.2% 띠 한 줄, 손익비 기준 표시 */
+.scn-cell .zn-sub{display:block; margin-top:2px; font-size:11px; line-height:1.35; color:#9fb2c9; font-variant-numeric:tabular-nums; letter-spacing:-.1px}
+.zn-rr{display:inline-block; margin-left:6px; font-size:11px; color:var(--dim2); vertical-align:1px}
 .scn-cell .eta-note{display:block; margin-top:1px; font-size:9.5px; color:#6b7a8f; letter-spacing:0}
 .eta-cap{font-size:11.5px; color:var(--dim2); line-height:1.5; margin:0 3px 9px}
 .scn-foot{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:9px; flex-wrap:wrap}
@@ -2581,10 +2588,13 @@ function hypPlanForSym(sym, slot){
 /* sym 종목이 지금 후보인지 + 그 후보의 손익비. st=statusOfAnalysis 결과, a=그 종목 분석, v=자동 1 판정 */
 function candRROf(sym, st, a, v){
   if (!st || !(st.level >= 2 || st.a1)) return null;
-  let r1 = NaN, r2 = NaN, p1 = NaN, p2 = NaN, src = '', slot = '', title = '';
+  let r1 = NaN, r2 = NaN, p1 = NaN, p2 = NaN, src = '', slot = '', title = '', zn = null;
   if (st.level >= 2 && a){
     const p = hypPrimaryFor(a, sym);
-    const pl = p ? hypPlanForSym(sym, p.slot) : null;
+    const pl0 = p ? hypPlanForSym(sym, p.slot) : null;
+    /* 진입 구간(피클)이면 3:1 규칙과 같게 불리한 끝 기준으로 계산합니다 (2026-12-22) */
+    zn = pl0 ? hypZoneFor(sym, p.slot, pl0) : null;
+    const pl = zoneRrPlan(pl0, zn);
     const c = pl ? calcPlan(pl) : null;
     if (c && (isNum(c.r1) || isNum(c.r2))){
       r1 = c.r1; r2 = c.r2;
@@ -2597,6 +2607,7 @@ function candRROf(sym, st, a, v){
     }
   }
   if (!isNum(r1) && !isNum(r2) && v && v.ok){
+    zn = null;
     r1 = v.rrE1; r2 = v.rrE2; src = '자동 1';
     p1 = v.pctE1; p2 = v.pctE2;                 /* 자동 1 판정이 같은 식으로 만든 예상 수익률 */
     if (v.h) title = v.h.title || '';
@@ -2608,7 +2619,7 @@ function candRROf(sym, st, a, v){
   const pct = useR2 ? p2 : p1;
   return { r1:r1, r2:r2, rr:Math.max.apply(null, vals),
            pct1:p1, pct2:p2, pct:isNum(pct) ? pct : NaN, tgt:useR2 ? '2차' : '1차',
-           src:src, slot:slot, title:title };
+           src:src, slot:slot, title:title, zone:zn };
 }
 /* 칩 아래 알약 — 후보가 아니면 빈 문자열이라 아무것도 그리지 않습니다.
    두 줄: «손익비 3.45:1» / «예상 +2.88%»  (칩이 좁아 옆으로 붙이지 않고 줄을 나눕니다 · CSS white-space:pre-line) */
@@ -2623,7 +2634,8 @@ function candRrTitle(c){
   const pct = (isNum(c.pct) && c.pct > 0)
     ? ' · 예상 ' + fmtPct(c.pct) + ' (' + (c.tgt || '1차') + ' 목표까지 1배 변동률 · 레버리지 미반영)'
     : '';
-  return '손익비 1차 ' + one('r1') + ' · 2차 ' + one('r2') + ' — 대표 ' + c.rr.toFixed(2) + ':1 (' + (c.src || '가설') + ' 기준)' + pct;
+  return '손익비 1차 ' + one('r1') + ' · 2차 ' + one('r2') + ' — 대표 ' + c.rr.toFixed(2) + ':1 (' + (c.src || '가설') + ' 기준' +
+    (c.zone ? ' · 진입 구간 불리한 끝 ' + fmtLv(c.zone.worst) + ' 기준' : '') + ')' + pct;
 }
 function candRR(id){
   const st = state.statusMap && state.statusMap[id];
@@ -3876,9 +3888,9 @@ function hypZoneMatch(side, price, sym){
   const s = sym || state.sym;
   if (!isNum(price) || price <= 0) return { inZone:false, entry:null, slot:null, gapPct:NaN };
   let pick = null;
-  const consider = (entry, slot) => {
+  const consider = (entry, slot, z) => {
     if (!isNum(entry) || entry <= 0) return;
-    const gapPct = (price - entry) / entry * 100;
+    const gapPct = entryGapPct(price, entry, z || null);   /* 진입 구간이면 가까운 끝까지 (2026-12-22) */
     const inZone = Math.abs(gapPct) <= ZONE_MATCH_TOL;
     const cand = { inZone:inZone, entry:entry, slot:slot, gapPct:gapPct };
     if (!pick){ pick = cand; return; }
@@ -3888,7 +3900,7 @@ function hypZoneMatch(side, price, sym){
   };
   hypByKind(side, s).forEach(h => {
     const p = (s === state.sym) ? hypPlan(h.slot) : h;
-    consider(p.entry, h.slot);
+    consider(p.entry, h.slot, entryZoneOf(h, p));
   });
   return pick || { inZone:false, entry:null, slot:null, gapPct:NaN };
 }
@@ -3918,6 +3930,69 @@ const ENTRY_NEAR_TOL = 1.0;        /* 근접 — 기존 ‘타점’ 기준, 이
 const ENTRY_APPROACH_TOL = 3.0;    /* 접근중 */
 const ENTRY_RR_MIN = 3;            /* 손익비 표시 기준 (실행 게이트는 타이밍 박스·자동 1) */
 
+/* ── 진입 구간(채널) — 2026-12-22 ───────────────────────────────────────────────
+   성훈님 요청: 「진입가격을 딱 정해진 점이 아니라 어떤 가격과 가격 사이의 채널 같은 걸로」
+   · 가설마다 피클이 zone:[아래 끝, 위 끝] 을 적으면 그 구간이 진입 자리입니다.
+       예) entry:45727, zone:[45650, 45800], stop:46150, t1:44639, t2:43810
+     - 도달 = 현재가가 구간 안 (구간에는 ±0.2% 여유를 따로 더하지 않습니다)
+     - 거리 = 가까운 끝까지 · 지남 = 먼 끝을 넘어 손절 쪽 (롱은 아래 끝 밑, 숏은 위 끝 위)
+     - 손익비 3:1 규칙 = 구간의 불리한 끝으로 판정 (롱 = 위 끝, 숏 = 아래 끝) — 구간 어디서 체결돼도 그 이상
+     - 예약주문 = 구간 양 끝에 증거금 절반씩 2건 (가까운 끝 · 먼 끝)
+     - 돌파·이탈(br)은 지금처럼 돌파 쪽으로 1.0%(ENTRY_BREAK_TOL)까지 + 1H 종가 확인
+   · zone 이 없으면 지금처럼 진입가 ±0.2%(ENTRY_HIT_TOL) 띠 — 숫자·판정·손익비가 그대로입니다.
+   · zone 이 잘못됐으면(아래 끝 ≥ 위 끝, 진입가가 구간 밖, 손절·1차 목표가 구간에 걸림) 쓰지 않고
+     ±0.2% 띠로 돌아갑니다. 계산기에서 진입가를 구간 밖으로 고쳐 저장한 경우도 같습니다(고친 진입가 기준). */
+function entryZoneOf(def, plan){
+  const raw = def && Array.isArray(def.zone) ? def.zone : null;
+  if (!raw || raw.length !== 2) return null;
+  const p = plan || def;
+  const lo = raw[0], hi = raw[1];
+  if (!isNum(lo) || !isNum(hi) || !(lo > 0) || !(hi > lo)) return null;
+  const long = ((plan && plan.side) || def.kind) === 'long';
+  const entry = p ? p.entry : NaN;
+  if (!isNum(entry) || entry < lo || entry > hi) return null;
+  if (isNum(p.stop) && (long ? p.stop >= lo : p.stop <= hi)) return null;
+  if (isNum(p.t1) && (long ? p.t1 <= hi : p.t1 >= lo)) return null;
+  return { lo:lo, hi:hi, entry:entry, long:long,
+           near: long ? hi : lo,     /* 먼저 닿는 끝 — 롱은 위에서 내려오며 위 끝, 숏은 아래에서 올라오며 아래 끝 */
+           far:  long ? lo : hi,     /* 나중에 닿는 끝 — 이 끝을 넘으면 «지남» */
+           worst: long ? hi : lo,    /* 손익비가 가장 나쁜 끝 (= 가까운 끝) */
+           widthPct: (hi - lo) / entry * 100 };
+}
+/* 현재가 → 진입 자리까지 % (+ = 현재가가 위). 구간이면 가까운 끝까지(안이면 0), 아니면 진입가까지 */
+function entryGapPct(price, entry, z){
+  if (!isNum(price) || !(price > 0)) return NaN;
+  if (z){
+    if (price > z.hi) return (price - z.hi) / z.hi * 100;
+    if (price < z.lo) return (price - z.lo) / z.lo * 100;
+    return 0;
+  }
+  return (isNum(entry) && entry > 0) ? (price - entry) / entry * 100 : NaN;
+}
+/* 도달 폭 — 구간이면 0(구간 안이어야 도달), 아니면 ±0.2% */
+function entryHitTol(z){ return z ? 0 : ENTRY_HIT_TOL; }
+/* 화면 문구의 자리 이름 — «진입 구간 45,650~45,800» / «진입가 45,727» */
+function entryPlaceTxt(entry, z, fx){
+  const f = fx || fmtPx;
+  return z ? '진입 구간 ' + f(z.lo) + '~' + f(z.hi) : '진입가 ' + f(entry);
+}
+/* 도달 기준 한마디 — «진입 구간 안» / «진입가 ±0.2% 안» */
+function entryHitRuleTxt(z){ return z ? '진입 구간 안' : '진입가 ±' + ENTRY_HIT_TOL + '% 안'; }
+/* 손익비를 볼 계획 — 구간이면 진입가 대신 불리한 끝 (3:1 규칙) */
+function zoneRrPlan(p, z){ return (z && p) ? Object.assign({}, p, { entry: z.worst }) : p; }
+/* 차트·카드에 칠할 띠 — 구간이면 그 구간, 아니면 진입가 ±0.2% */
+function entryBandOf(entry, z){
+  if (z) return { lo:z.lo, hi:z.hi, src:'zone' };
+  if (!isNum(entry) || !(entry > 0)) return null;
+  return { lo: entry * (1 - ENTRY_HIT_TOL / 100), hi: entry * (1 + ENTRY_HIT_TOL / 100), src:'band' };
+}
+/* 가설 슬롯의 진입 구간 — HYP 원본 + 이 기기에 저장한 계획값(내 수정값) 기준 */
+function hypZoneFor(sym, slot, plan){
+  const def = (HYP[sym] || {})[slot];
+  if (!def) return null;
+  return entryZoneOf(def, plan || hypPlanForSym(sym, slot));
+}
+
 /* 같은 방향 가설 중 ‘지금 살아 있는’(손절·1차 목표 이전) 것 가운데 진입가가 가장 가까운 가설.
    살아 있는 가설이 없으면 가장 가까운 가설을 골라 그 무효·만료 이유를 그대로 보여 줍니다. */
 function gatePlanPick(side, price, s){
@@ -3926,8 +4001,9 @@ function gatePlanPick(side, price, s){
   hypByKind(side, s).forEach(h => {
     const p = hypPlanForSym(s, h.slot) || {};
     if (!isNum(p.entry) || p.entry <= 0) return;
-    cs.push({ slot:h.slot, entry:p.entry, stop:p.stop, t1:p.t1, t2:p.t2,
-      gapPct:(price - p.entry) / p.entry * 100,
+    const z = entryZoneOf(h, p);                 /* 진입 구간(피클) — 없으면 null = 진입가 ±0.2% */
+    cs.push({ slot:h.slot, entry:p.entry, stop:p.stop, t1:p.t1, t2:p.t2, zone:z,
+      gapPct:entryGapPct(price, p.entry, z),
       voided: !!(isNum(p.stop) && (long ? price <= p.stop : price >= p.stop)),
       expired: !!(isNum(p.t1) && (long ? price >= p.t1 : price <= p.t1)) });
   });
@@ -3947,6 +4023,8 @@ function entryGate(side, price, sym, cs1h){
     arrived:false, near:false, entry:null, slot:null, stop:null, t1:null, t2:null,
     gapPct:NaN, absGap:NaN, rr1:NaN, rr2:NaN, rrBest:NaN, rrOk:false,
     brk:false, brkConfirmed:false, confirmOk:false, candle:null, candleAt:null,
+    zone:null, band:null, place:'', placeShort:'', hitRule:entryHitRuleTxt(null),
+    rrW1:NaN, rrW2:NaN, rrWorst:NaN, rrBasis:'now', rrBasisTxt:'현재가 기준',
     label:'대기', text:'', detail:'' };
   if (!pick){
     g.stage = 'none'; g.label = '대기'; g.text = '가설·시세 대기'; g.detail = '가설 진입가나 현재가가 없어 진입 자리를 계산하지 못했습니다.';
@@ -3955,6 +4033,10 @@ function entryGate(side, price, sym, cs1h){
   g.ok = true; g.entry = pick.entry; g.slot = pick.slot; g.gapPct = pick.gapPct; g.absGap = Math.abs(pick.gapPct);
   g.brk = pick.slot === 'br';
   g.stop = pick.stop; g.t1 = pick.t1; g.t2 = pick.t2;
+  const zn = pick.zone || null;
+  g.zone = zn;
+  g.band = entryBandOf(g.entry, zn);
+  g.hitRule = entryHitRuleTxt(zn);
 
   /* 1H 확정봉 — 확인봉(표시용) + 돌파·이탈 가설의 종가 확인 */
   let last = null;
@@ -3968,10 +4050,20 @@ function entryGate(side, price, sym, cs1h){
 
   const voided = !!pick.voided;
   const expired = !!pick.expired;
-  const hitLo = (g.brk && !long) ? -ENTRY_BREAK_TOL : -ENTRY_HIT_TOL;
-  const hitHi = (g.brk && long) ? ENTRY_BREAK_TOL : ENTRY_HIT_TOL;
+  /* 도달 폭 — 진입 구간이 있으면 구간 안(여유 0), 없으면 진입가 ±0.2%.
+     돌파·이탈(br)은 돌파 쪽으로 1.0%까지 인정합니다(구간이면 구간 끝에서 1.0%). */
+  const tol = entryHitTol(zn);
+  const hitLo = (g.brk && !long) ? -ENTRY_BREAK_TOL : -tol;
+  const hitHi = (g.brk && long) ? ENTRY_BREAK_TOL : tol;
   g.arrived = g.gapPct >= hitLo && g.gapPct <= hitHi;
   g.near = g.absGap <= ENTRY_NEAR_TOL;
+
+  /* 종목마다 소수 자릿수가 달라 fmtPx(현재 종목 기준) 대신 그 종목 dp로 찍습니다 —
+     다른 종목 칩·카드에도 같은 gate 값을 쓰기 때문입니다. */
+  const fx = n => fmtN(n, symOf(s).dp);
+  const px = fx(g.entry);
+  g.place = entryPlaceTxt(g.entry, zn, fx);                 /* «진입 구간 lo~hi» / «진입가 X» */
+  g.placeShort = zn ? fx(zn.lo) + '~' + fx(zn.hi) : px;
 
   /* 현재가 기준 손익비 — 1·2차 중 높은 값 (타이밍 박스·자동 1과 같은 기준) */
   const riskNow = isNum(g.stop) ? (long ? price - g.stop : g.stop - price) : NaN;
@@ -3980,13 +4072,24 @@ function entryGate(side, price, sym, cs1h){
   const vals = [g.rr1, g.rr2].filter(v => isNum(v) && v > 0);
   g.rrBest = vals.length ? Math.max.apply(null, vals) : NaN;
   g.rrOk = isNum(g.rrBest) && g.rrBest >= ENTRY_RR_MIN;
+  /* 진입 구간이면 3:1 규칙은 구간의 불리한 끝(롱 = 위 끝, 숏 = 아래 끝)으로 봅니다 —
+     구간 어디서 체결돼도 그 손익비 이상이라는 뜻입니다. 현재가 기준 값(rr1·rr2·rrBest)은 그대로 둡니다. */
+  g.rrRule1 = g.rr1; g.rrRule2 = g.rr2; g.rrRuleBest = g.rrBest;
+  if (zn){
+    const we = zn.worst;
+    const riskW = isNum(g.stop) ? (long ? we - g.stop : g.stop - we) : NaN;
+    const rwW = t => (isNum(t) && riskW > 0) ? (long ? t - we : we - t) / riskW : NaN;
+    g.rrW1 = rwW(g.t1); g.rrW2 = rwW(g.t2);
+    const wv = [g.rrW1, g.rrW2].filter(v => isNum(v) && v > 0);
+    g.rrWorst = wv.length ? Math.max.apply(null, wv) : NaN;
+    g.rrBasis = 'worst'; g.rrBasisTxt = '구간 불리한 끝 ' + fx(we) + ' 기준';
+    g.rrRule1 = g.rrW1; g.rrRule2 = g.rrW2; g.rrRuleBest = g.rrWorst;
+    g.rrOk = isNum(g.rrWorst) && g.rrWorst >= ENTRY_RR_MIN;
+  }
 
-  /* 종목마다 소수 자릿수가 달라 fmtPx(현재 종목 기준) 대신 그 종목 dp로 찍습니다 —
-     다른 종목 칩·카드에도 같은 gate 값을 쓰기 때문입니다. */
-  const fx = n => fmtN(n, symOf(s).dp);
-  const px = fx(g.entry);
   const dist = g.absGap.toFixed(2) + '%';
   const above = g.gapPct > 0;
+  const at = g.place + (above ? ' 위 ' : ' 아래 ') + dist;   /* «진입가 X 위 0.52%» / «진입 구간 lo~hi 아래 0.52%» */
   if (voided){
     g.stage = 'void'; g.label = '무효';
     g.text = (long ? '롱 손절선 ' : '숏 손절선 ') + fx(g.stop) + (long ? ' 이탈 — 가설 무효' : ' 넘음 — 가설 무효');
@@ -3996,34 +4099,35 @@ function entryGate(side, price, sym, cs1h){
   } else if (g.arrived){
     if (g.brk && !g.brkConfirmed){
       g.stage = 'confirm'; g.label = '종가 확인 대기';
-      g.text = '진입선 ' + px + ' 도달 — 1H 확정 종가가 선 밖에서 마감해야 인정';
+      g.text = (zn ? g.place + ' · 진입선 ' + px : '진입선 ' + px) + ' 도달 — 1H 확정 종가가 선 밖에서 마감해야 인정';
     } else {
       g.stage = 'hit'; g.hit = true; g.label = '도달';
-      g.text = '진입가 ' + px + ' 도달 (' + dist + ' 차)' + (g.confirmOk ? ' · 1H 확인봉 완료' : ' · 1H 마감 확인 전');
+      g.text = (zn ? (g.absGap > 0 ? at + ' — 도달' : g.place + ' 안 — 도달') : '진입가 ' + px + ' 도달 (' + dist + ' 차)')
+        + (g.confirmOk ? ' · 1H 확인봉 완료' : ' · 1H 마감 확인 전');
     }
-  } else if (!g.brk && g.absGap > ENTRY_HIT_TOL && (long ? g.gapPct < 0 : g.gapPct > 0)){
-    /* 진입가를 이미 지나친 자리 — 지정가를 걸면 바로 시장가로 체결됩니다 (2026-12-17) */
+  } else if (!g.brk && g.absGap > tol && (long ? g.gapPct < 0 : g.gapPct > 0)){
+    /* 진입가(구간이면 먼 끝)를 이미 지나친 자리 — 지정가를 걸면 바로 시장가로 체결됩니다 (2026-12-17) */
     g.stage = 'passed'; g.label = '지남';
-    g.text = '진입가 ' + px + (above ? ' 위 ' : ' 아래 ') + dist + ' — 이미 지나친 자리 · 지정가 금지·되돌림 대기';
+    g.text = at + ' — 이미 지나친 자리 · 지정가 금지·되돌림 대기';
   } else if (g.near){
     g.stage = 'near'; g.label = '근접';
-    g.text = '진입가 ' + px + (above ? ' 위 ' : ' 아래 ') + dist +
+    g.text = at +
       (long ? (above ? ' — 눌림 대기' : ' — 지지 이탈 쪽') : (above ? ' — 손절 쪽' : ' — 반등 대기'));
   } else if (g.absGap <= ENTRY_APPROACH_TOL){
     g.stage = 'approach'; g.label = '접근중';
-    g.text = '진입가 ' + px + (above ? ' 위 ' : ' 아래 ') + dist + ' — 접근중';
+    g.text = at + ' — 접근중';
   } else if (long ? above : !above){
     g.stage = 'far'; g.label = '대기';
-    g.text = '진입가 ' + px + (above ? ' 위 ' : ' 아래 ') + dist + ' — 아직 멀다';
+    g.text = at + ' — 아직 멀다';
   } else {
     g.stage = 'stretch'; g.label = '지나감';
-    g.text = '진입가 ' + px + (above ? ' 위 ' : ' 아래 ') + dist + ' — 손절선 쪽, 추격 금지';
+    g.text = at + ' — 손절선 쪽, 추격 금지';
   }
 
-  const rrTxt = '손익비 현재가 기준 1차 ' + (isNum(g.rr1) && g.rr1 > 0 ? g.rr1.toFixed(2) : '—') + ':1 · 2차 '
-    + (isNum(g.rr2) && g.rr2 > 0 ? g.rr2.toFixed(2) : '—') + ':1' + (g.rrOk ? '' : ' (3:1 미달)');
+  const rrTxt = '손익비 ' + g.rrBasisTxt + ' 1차 ' + (isNum(g.rrRule1) && g.rrRule1 > 0 ? g.rrRule1.toFixed(2) : '—') + ':1 · 2차 '
+    + (isNum(g.rrRule2) && g.rrRule2 > 0 ? g.rrRule2.toFixed(2) : '—') + ':1' + (g.rrOk ? '' : ' (3:1 미달)');
   const cfg = g.slot === 'br' ? '이탈·돌파' : '리테스트';
-  g.detail = sideKr + ' ' + cfg + ' 가설 진입가 ' + px + ' · 현재가 ' + fx(price) + ' (' + dist + (above ? ' 위' : ' 아래') + ') — '
+  g.detail = sideKr + ' ' + cfg + ' 가설 ' + g.place + ' · 현재가 ' + fx(price) + ' (' + dist + (above ? ' 위' : ' 아래') + ') — '
     + g.text + '. ' + rrTxt + '.'
     + (g.stage === 'hit' ? (isNum(g.stop) ? ' 손절 ' + fx(g.stop) + ' 이전 · 목표 ' + fx(g.t1) + ' 이전이라 계획이 살아 있습니다.' : '') : '');
   return g;
@@ -4116,7 +4220,8 @@ function buildAnalysis(c){
   const gatePx = isNum(gate.entry) ? fmtN(gate.entry, symOf(sym).dp) : '—';
   if (zoneHit) {
     vLabel = '타점 도달'; vCls = side === 'short' ? 'bad' : 'long';
-    vTitle = sideKrT + ' 타점 도달 — 근거 3/3 · 진입가 ' + gatePx + ' 도달 (' + (isNum(gapAbs) ? gapAbs.toFixed(2) : '0.00') + '% 차)'
+    vTitle = sideKrT + ' 타점 도달 — 근거 3/3 · ' + (gate.zone ? gate.place + ' 도달'
+      : '진입가 ' + gatePx + ' 도달 (' + (isNum(gapAbs) ? gapAbs.toFixed(2) : '0.00') + '% 차)')
       + (gate.confirmOk ? '' : ' · 1H 마감 확인 전');
   } else if (best >= 3) {
     /* 근거 3/3이어도 ‘완전히 들어갈 자리’가 아니면 타점 도달로 승격하지 않습니다 (이슈 #108) */
@@ -4133,20 +4238,20 @@ function buildAnalysis(c){
       vTitle = sideKrT + ' 종가 확인 대기 — 진입선 ' + gatePx + '에 닿았고, 1H 확정 종가가 선 밖에서 마감해야 타점 도달입니다';
     } else if (gate.stage === 'near'){
       vLabel = sideKrT + ' 근접';
-      vTitle = sideKrT + ' 근접 — 근거 3/3 · 진입가 ' + gatePx + '까지 ' + gTxt + ' (아직 타점 아님)';
+      vTitle = sideKrT + ' 근접 — 근거 3/3 · ' + gate.place + '까지 ' + gTxt + ' (아직 타점 아님)';
     } else if (gate.stage === 'approach'){
       vLabel = sideKrT + ' 접근중';
-      vTitle = sideKrT + ' 접근중 — 근거 3/3 · 진입가 ' + gatePx + '까지 ' + gTxt + ' (아직 타점 아님)';
+      vTitle = sideKrT + ' 접근중 — 근거 3/3 · ' + gate.place + '까지 ' + gTxt + ' (아직 타점 아님)';
     } else if (gate.stage === 'passed'){
       /* 진입가를 이미 지나친 자리 — 지정가를 걸면 바로 시장가로 체결됩니다 (2026-12-17) */
       vLabel = sideKrT + ' 지남';
-      vTitle = sideKrT + ' 진입가 지남 — 근거 3/3이지만 진입가 ' + gatePx + '보다 ' + gTxt + ' 지나쳤습니다 (지정가 금지·되돌림 대기)';
+      vTitle = sideKrT + (gate.zone ? ' 구간 지남' : ' 진입가 지남') + ' — 근거 3/3이지만 ' + gate.place + '보다 ' + gTxt + ' 지나쳤습니다 (지정가 금지·되돌림 대기)';
     } else if (gate.stage === 'stretch'){
       vLabel = sideKrT + ' 대기';
       vTitle = sideKrT + ' 대기 — 근거 3/3이지만 가격이 진입가를 지나 손절선 쪽입니다 (' + gTxt + ')';
     } else {
       vLabel = sideKrT + ' 대기';
-      vTitle = sideKrT + ' 대기 — 근거 3/3 · 진입가 ' + gatePx + '까지 ' + gTxt + ' (아직 타점 아님)';
+      vTitle = sideKrT + ' 대기 — 근거 3/3 · ' + gate.place + '까지 ' + gTxt + ' (아직 타점 아님)';
     }
   } else if (best === 2) {
     vCls = side === 'short' ? 'bad' : 'long';
@@ -4427,21 +4532,38 @@ function entryTiming(a, c1h){
     const r1 = risk > 0 ? (sg > 0 ? slot.t1 - price : price - slot.t1) / risk : null;
     const r2 = (risk > 0 && isNum(slot.t2)) ? (sg > 0 ? slot.t2 - price : price - slot.t2) / risk : null;
     const re = f(slot.t1, slot.entry), re2 = isNum(slot.t2) ? f(slot.t2, slot.entry) : null;
-    return { risk: Math.abs(risk), rew1: Math.abs(slot.t1 - price), entry: slot.entry, r1, r2,
+    /* 진입 구간(피클)이면 3:1 규칙은 구간의 불리한 끝으로 봅니다 (롱 = 위 끝, 숏 = 아래 끝) */
+    const zt = entryZoneOf(slot, null);
+    const w1 = zt ? f(slot.t1, zt.worst) : null, w2 = (zt && isNum(slot.t2)) ? f(slot.t2, zt.worst) : null;
+    return { risk: Math.abs(risk), rew1: Math.abs(slot.t1 - price), entry: slot.entry, stop: slot.stop, r1, r2,
       best: Math.max(r1 == null ? -9 : r1, r2 == null ? -9 : r2),
-      rrEntry: (Math.max(re || 0, re2 || 0)).toFixed(1) };
+      rrEntry: (Math.max(re || 0, re2 || 0)).toFixed(1),
+      zone: zt, w1: w1, w2: w2, wBest: zt ? Math.max(w1 == null ? -9 : w1, w2 == null ? -9 : w2) : null };
   })();
-  const rrBlocked = () => !!(rr && rr.best < 3);
-  const rrTxt = () => rr ? '1차 ' + (rr.r1 == null ? '–' : rr.r1.toFixed(1)) + ':1 · 2차 ' + (rr.r2 == null ? '–' : rr.r2.toFixed(1)) + ':1' : '';
+  const rrBlocked = () => !!(rr && (rr.zone ? rr.wBest < 3 : rr.best < 3));
+  const rrTxtOf = (a1, a2) => '1차 ' + (a1 == null ? '–' : a1.toFixed(1)) + ':1 · 2차 ' + (a2 == null ? '–' : a2.toFixed(1)) + ':1';
+  const rrTxt = () => rr ? (rr.zone ? rrTxtOf(rr.w1, rr.w2) : rrTxtOf(rr.r1, rr.r2)) : '';
+  const rrBasis = () => rr && rr.zone ? '구간 불리한 끝 ' + fx(rr.zone.worst) + ' 기준' : '현재가 기준';
   base.rrTxt = rr ? rrTxt() : '';
   base.rrOk = rr ? !rrBlocked() : null;
-  base.rrNow = rr ? '현재가 ' + fx(price) + ' 기준 손익비 ' + rrTxt() + (rrBlocked() ? ' — 3:1 미달' : ' — 3:1 이상') + ' · 진입가 ' + fx(rr.entry) + '에서는 ' + rr.rrEntry + ':1' : '';
+  base.rrNow = !rr ? '' : rr.zone
+    ? rrBasis() + ' 손익비 ' + rrTxt() + (rrBlocked() ? ' — 3:1 미달' : ' — 3:1 이상') + ' · 현재가 ' + fx(price) + '에서는 ' + rrTxtOf(rr.r1, rr.r2)
+    : '현재가 ' + fx(price) + ' 기준 손익비 ' + rrTxt() + (rrBlocked() ? ' — 3:1 미달' : ' — 3:1 이상') + ' · 진입가 ' + fx(rr.entry) + '에서는 ' + rr.rrEntry + ':1';
+  /* 손익비 미달 안내 — 구간이면 가격이 움직여도 바뀌지 않는 계획 값이라 «되돌림 대기»가 아니라 «이 구간은 건너뜀» */
+  const rrNeed = () => rr && rr.zone
+    ? '확인 캔들은 유지 · 구간의 불리한 끝 ' + fx(rr.zone.worst) + '에서도 3:1이 나와야 합니다 — 이 구간으로는 진입하지 않고 다음 가설을 기다립니다'
+    : '확인 캔들은 유지 · 현재가 기준 손익비 3:1 회복(진입가 ' + fx(rr.entry) + '까지 되돌림)이 남았습니다';
+  const rrWhy = () => rr && rr.zone
+    ? '손절 ' + fx(rr.stop) + '까지 거리에 비해 목표가 가깝습니다 — 구간 ' + fx(rr.zone.lo) + '~' + fx(rr.zone.hi) + ' 어디서 체결돼도 3:1을 넘어야 들어갑니다.'
+    : '손절까지 ' + fx(rr.risk) + ' · 1차까지 ' + fx(rr.rew1) + '뿐 — 진입가 ' + fx(rr.entry) + '에서는 ' + rr.rrEntry + ':1입니다.';
 
   /* ── 근거 3/3이어도 ‘완전히 들어갈 자리’가 아니면 타점 아님 — 단계·이유를 그대로 말한다 (이슈 #108) ── */
   if (best >= 3 && a.zoneHit === false){
     const g = a.gate || null;
     const gap = g && isNum(g.absGap) ? g.absGap.toFixed(2) + '%' : (isNum(a.zoneGap) ? Math.abs(a.zoneGap).toFixed(2) + '%' : '1% 이상');
     const goalTxt = g && isNum(g.entry) ? fx(g.entry) : (isNum(a.zoneEntry) ? fx(a.zoneEntry) : '진입 구간');
+    const zoned = !!(g && g.zone);
+    const placeTxt = (g && g.place) ? g.place : '진입가 ' + goalTxt;   /* «진입 구간 lo~hi» / «진입가 X» */
     const st = g ? g.stage : 'near';
     if (st === 'void')
       return finish({ state:'hold', cls:'hold', branch:'none', branchKr:sideKr + ' 무효', short:'진입 금지',
@@ -4457,14 +4579,14 @@ function entryTiming(a, c1h){
         g.text, '⏳ 종가 확인 대기');
     if (st === 'passed')
       return finish({ state:'wait', cls:'wait', branch:'none', branchKr:sideKr + ' 지남', short:'지정가 금지',
-        compact:'⏸ ' + sideKr + ' 진입가 지남 · 지정가 금지',
-        label:'⏸ 진입가를 이미 지나쳤습니다 — 지정가 금지, 되돌림 대기' },
-        sideKr + ' 진입가 ' + goalTxt + '를 현재가가 ' + gap + ' 지나쳤습니다 — 지금 지정가를 걸면 바로 시장가로 체결됩니다 · 진입가로 되돌아와 1H 마감 확인이 남았습니다',
+        compact:'⏸ ' + sideKr + (zoned ? ' 구간 지남' : ' 진입가 지남') + ' · 지정가 금지',
+        label:'⏸ ' + (zoned ? '진입 구간을' : '진입가를') + ' 이미 지나쳤습니다 — 지정가 금지, 되돌림 대기' },
+        sideKr + ' ' + placeTxt + (zoned ? '을' : '를') + ' 현재가가 ' + gap + ' 지나쳤습니다 — 지금 지정가를 걸면 바로 시장가로 체결됩니다 · ' + (zoned ? '구간으로' : '진입가로') + ' 되돌아와 1H 마감 확인이 남았습니다',
         '추격하거나 지정가를 걸지 말고 되돌림을 기다립니다.');
     return finish({ state:'wait', cls:'wait', branch:'none', branchKr:sideKr + ' ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기'), short:'진입가 대기',
-      compact:'⏳ ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기') + ' · 진입가까지 ' + gap,
+      compact:'⏳ ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기') + (zoned ? ' · 구간까지 ' : ' · 진입가까지 ') + gap,
       label:'⏳ ' + (st === 'near' ? '근접' : st === 'approach' ? '접근중' : '대기') + ' — 아직 타점 아님' },
-      sideKr + ' 진입가 ' + goalTxt + '까지 ' + gap + ' — 진입가 ±0.2% 도달이 남았습니다',
+      sideKr + ' ' + placeTxt + '까지 ' + gap + (zoned ? ' — 구간 안에 들어와야 도달입니다' : ' — 진입가 ±' + ENTRY_HIT_TOL + '% 도달이 남았습니다'),
       '근거는 3/3이지만 완전히 들어갈 자리가 아니라 타점 도달이 아닙니다.');
   }
 
@@ -4511,9 +4633,7 @@ function entryTiming(a, c1h){
         '다음 1H 봉이 저항에서 다시 밀려 마감해야 확인 재성립 · ' + nh.at + ' 마감까지 ' + nh.mins + '분',
         '확인봉 고가 ' + fx(last.h) + '를 현재가 ' + fx(price) + '가 넘어 그 음봉·윗꼬리는 더 이상 확인이 아닙니다.', '⛔ 확인 무효');
     if (shortConf && rrBlocked())
-      return waitAt('📉 손익비 미달 — 현재가 기준 ' + rrTxt() + ' (최소 3:1)',
-        '확인 캔들은 유지 · 현재가 기준 손익비 3:1 회복(진입가 ' + fx(rr.entry) + '까지 되돌림)이 남았습니다',
-        '손절까지 ' + fx(rr.risk) + ' · 1차까지 ' + fx(rr.rew1) + '뿐 — 진입가 ' + fx(rr.entry) + '에서는 ' + rr.rrEntry + ':1입니다.', '📉 손익비 미달');
+      return waitAt('📉 손익비 미달 — ' + rrBasis() + ' ' + rrTxt() + ' (최소 3:1)', rrNeed(), rrWhy(), '📉 손익비 미달');
     if (shortConf)
       return goNow('✅ 지금 진입 가능 (직전 1H 저항 마감 확인)',
         '추가 조건 없음 — 지금 들어가도 됩니다',
@@ -4534,9 +4654,7 @@ function entryTiming(a, c1h){
       '다음 1H 봉이 지지에서 다시 받아 마감해야 확인 재성립 · ' + nh.at + ' 마감까지 ' + nh.mins + '분',
       '확인봉 저가 ' + fx(last.l) + '를 현재가 ' + fx(price) + '가 깨 그 양봉·아래꼬리는 더 이상 확인이 아닙니다.', '⛔ 확인 무효');
   if (longConf && price > z.warnL && rrBlocked())
-    return waitAt('📉 손익비 미달 — 현재가 기준 ' + rrTxt() + ' (최소 3:1)',
-      '확인 캔들은 유지 · 현재가 기준 손익비 3:1 회복(진입가 ' + fx(rr.entry) + '까지 되돌림)이 남았습니다',
-      '손절까지 ' + fx(rr.risk) + ' · 1차까지 ' + fx(rr.rew1) + '뿐 — 진입가 ' + fx(rr.entry) + '에서는 ' + rr.rrEntry + ':1입니다.', '📉 손익비 미달');
+    return waitAt('📉 손익비 미달 — ' + rrBasis() + ' ' + rrTxt() + ' (최소 3:1)', rrNeed(), rrWhy(), '📉 손익비 미달');
   if (longConf && price > z.warnL)
     return goNow('✅ 지금 진입 가능 (직전 1H 지지 마감 확인)',
       '추가 조건 없음 — 지금 들어가도 됩니다',
@@ -4797,13 +4915,13 @@ function statusOfAnalysis(a){
   const hit = best >= 3 && a.zoneHit !== false;
   const level = (voided || best < 2) ? 0 : (hit ? 3 : 2);              /* 3=빨강 · 2=주황 · 0=기본 */
   const sideKr = a.side === 'short' ? '숏' : '롱';
-  const gapTxt = isNum(a.zoneGap) ? ' (진입가 ' + Math.abs(a.zoneGap).toFixed(2) + '% 차)' : '';
+  const gapTxt = isNum(a.zoneGap) ? ' (' + (g && g.zone ? '구간까지 ' : '진입가 ') + Math.abs(a.zoneGap).toFixed(2) + '% 차)' : '';
   const stageTxt = (function(){
     if (!g) return '대기';
     if (g.stage === 'void') return '무효';
     if (g.stage === 'expired') return '만료';
     if (g.stage === 'confirm') return '종가 확인 대기';
-    if (g.stage === 'passed') return '진입가 지남';
+    if (g.stage === 'passed') return g.zone ? '구간 지남' : '진입가 지남';
     if (g.stage === 'near') return '근접';
     if (g.stage === 'approach') return '접근중';
     if (g.stage === 'stretch') return '지나감';
@@ -5825,13 +5943,19 @@ function entryMethodOf(h, p, price){
   const entry = isNum(pl.entry) ? pl.entry : NaN;
   const stop = isNum(pl.stop) ? pl.stop : NaN;
   const px = isNum(price) ? price : NaN;
-  const gap = (isNum(entry) && entry > 0 && isNum(px) && px > 0) ? (px - entry) / entry * 100 : NaN;
-  const near = isNum(gap) && Math.abs(gap) <= EM_TOL;
-  const below = isNum(gap) && gap < -EM_TOL;
-  const above = isNum(gap) && gap > EM_TOL;
+  /* 진입 구간(피클)이 있으면 «구간 안» 이 진입 자리이고 위·아래는 구간 끝 기준입니다 (2026-12-22) */
+  const zn = (h && isNum(entry)) ? entryZoneOf(h, { side:kind, entry:entry, stop:pl.stop, t1:pl.t1 }) : null;
+  const gap = zn ? entryGapPct(px, entry, zn)
+    : (isNum(entry) && entry > 0 && isNum(px) && px > 0) ? (px - entry) / entry * 100 : NaN;
+  const tolM = zn ? 0 : EM_TOL;
+  const near = isNum(gap) && Math.abs(gap) <= tolM;
+  const below = isNum(gap) && gap < -tolM;
+  const above = isNum(gap) && gap > tolM;
   const f = v => isNum(v) ? fmtLv(v) : '—';   /* 자연 자릿수 — 47,610.00 대신 47,610 */
   const where = (isNum(px) && isNum(entry))
-    ? '현재가 ' + f(px) + (below ? ' 아래' : above ? ' 위' : ' ≈') + ' 진입 ' + f(entry)
+    ? (zn ? (near ? '현재가 ' + f(px) + ' · 진입 구간 ' + f(zn.lo) + '~' + f(zn.hi) + ' 안'
+                  : '현재가 ' + f(px) + (below ? ' 아래' : ' 위') + ' 진입 구간 ' + f(zn.lo) + '~' + f(zn.hi))
+          : '현재가 ' + f(px) + (below ? ' 아래' : above ? ' 위' : ' ≈') + ' 진입 ' + f(entry))
     : '현재가 확인 중';
 
   /* ③ 이탈 숏 · 돌파 롱 — 진입선 밖에서 1H 종가가 마감해야 진입 */
@@ -5953,10 +6077,12 @@ const EDIT_BADGE = ' <span class="badge neutral" style="font-size:9.5px;padding:
 function hypNums(h){
   if (!h) return '';
   const p = hypPlan(h.slot);
-  const c = calcPlan({ side:p.side, entry:p.entry, stop:p.stop, t1:p.t1, t2:p.t2, lev:p.lev, margin:p.margin });
-  return '진입 <b>' + fmtPx(p.entry) + '</b> · 손절 <b>' + fmtPx(p.stop) + '</b>' +
+  const zn = entryZoneOf(h, p);   /* 진입 구간(피클) — 손익비는 불리한 끝 기준 (2026-12-22) */
+  const c = calcPlan({ side:p.side, entry:zn ? zn.worst : p.entry, stop:p.stop, t1:p.t1, t2:p.t2, lev:p.lev, margin:p.margin });
+  return (zn ? '진입 구간 <b>' + fmtPx(zn.lo) + '~' + fmtPx(zn.hi) + '</b>' : '진입 <b>' + fmtPx(p.entry) + '</b>') +
+    ' · 손절 <b>' + fmtPx(p.stop) + '</b>' +
     ' · 1차 <b>' + fmtPx(p.t1) + '</b> · 2차 <b>' + fmtPx(p.t2) + '</b>' +
-    (isNum(c.r1) ? ' · 손익비 <b>' + c.r1.toFixed(2) + ':1</b>' : '') +
+    (isNum(c.r1) ? ' · 손익비 <b>' + c.r1.toFixed(2) + ':1</b>' + (zn ? '(불리한 끝)' : '') : '') +
     (p.edited ? EDIT_BADGE : '');
 }
 function hypShort(h){
@@ -6017,6 +6143,8 @@ function hypBindHtml(a){
       (a.gate && a.gate.stage === 'void' ? '현재가가 이 가설의 손절선을 넘어 가설이 무효입니다(진입 금지).'
        : a.gate && a.gate.stage === 'expired' ? '1차 목표를 이미 지나 지금은 진입 자리가 아닙니다.'
        : a.gate && a.gate.stage === 'confirm' ? '돌파·이탈 가설이라 1H 확정 종가가 진입선 밖에서 마감해야 타점 도달입니다.'
+       : (a.gate && a.gate.zone)
+         ? '완전히 들어갈 자리(' + a.gate.place + ')가 아직 아닙니다. 구간까지 ' + Math.abs(a.zoneGap).toFixed(2) + '% — 구간 안에 들어와야 타점 도달.'
        : '완전히 들어갈 자리(진입가 ±0.2%)가 아직 아닙니다. ' +
          (isNum(a.zoneEntry) ? '진입가 ' + fmtPx(a.zoneEntry) + '까지 ' + Math.abs(a.zoneGap).toFixed(2) + '% — 닿아야 타점 도달.' : ''))
     : '지금 «' + a.vLabel + ' · 근거 ' + best + '/3» 판정이 이 가설 기준 — 진입·손절·목표도 ' + valSrc + '입니다.';
@@ -6083,18 +6211,22 @@ function renderEvGate(a){
   if (!g || !g.ok || !isNum(g.entry)){ el.innerHTML = ''; return; }
   const head = '<div style="font-size:12px;color:var(--dim2);margin:9px 0 4px">완전 진입 조건 — 아래 4개가 모두 ✓여야 ‘타점 도달’입니다 · 지금 단계: <b>' + g.label + '</b>' +
     (g.brk ? ' (돌파·이탈 가설 — 1H 종가 확인 필수)' : '') + '</div>';
-  const rrTxt = isNum(g.rrBest) ? g.rrBest.toFixed(2) + ':1' : '—';
-  const rrOne = isNum(g.rr1) && g.rr1 > 0 ? g.rr1.toFixed(2) + ':1' : '—';
-  const rrTwo = isNum(g.rr2) && g.rr2 > 0 ? g.rr2.toFixed(2) + ':1' : '—';
+  /* 손익비 — 진입 구간이면 불리한 끝 기준(3:1 규칙), 아니면 현재가 기준 */
+  const rrTxt = isNum(g.rrRuleBest) ? g.rrRuleBest.toFixed(2) + ':1' : '—';
+  const rrOne = isNum(g.rrRule1) && g.rrRule1 > 0 ? g.rrRule1.toFixed(2) + ':1' : '—';
+  const rrTwo = isNum(g.rrRule2) && g.rrRule2 > 0 ? g.rrRule2.toFixed(2) + ':1' : '—';
   const planOk = g.stage !== 'void' && g.stage !== 'expired';
   const distTxt = isNum(g.absGap) ? g.absGap.toFixed(2) + '%' : '—';
   const sideWord = isNum(g.gapPct) && g.gapPct > 0 ? ' 위 ' : ' 아래 ';
   const rows = [
-    { ok:g.arrived, name:'진입가 도달', text: '진입가 ' + fmtPx(g.entry) + ' · 현재가 ' + fmtPx(a.price) + ' — '
+    g.zone
+      ? { ok:g.arrived, name:'진입 구간 도달', text: g.place + ' · 현재가 ' + fmtPx(a.price) + ' — '
+          + (g.arrived ? (g.absGap > 0 ? '도달 (구간 밖 ' + distTxt + ' · 돌파 쪽)' : '구간 안 — 도달') : '현재가가 구간' + sideWord + distTxt + ' (구간 안에 들어와야 도달)') }
+      : { ok:g.arrived, name:'진입가 도달', text: '진입가 ' + fmtPx(g.entry) + ' · 현재가 ' + fmtPx(a.price) + ' — '
         + (g.arrived ? '도달 (' + distTxt + ' 차)' : distTxt + sideWord + '(도달 기준 ±0.2% 전)') },
     { ok:planOk, name:'계획 유효', text: (g.stage === 'void' || g.stage === 'expired') ? g.text
         : '손절 ' + fmtPx(g.stop) + ' 이전 · 1차 목표 ' + fmtPx(g.t1) + ' 이전 — 가설이 살아 있음' },
-    { ok:g.rrOk, name:'손익비', text: '현재가 기준 1차 ' + rrOne + ' · 2차 ' + rrTwo + ' → 최고 ' + rrTxt +
+    { ok:g.rrOk, name:'손익비', text: g.rrBasisTxt + ' 1차 ' + rrOne + ' · 2차 ' + rrTwo + ' → 최고 ' + rrTxt +
         (g.rrOk ? ' — 3:1 이상' : ' — 3:1 미달, 진입 보류') },
     { ok:g.confirmOk, name:'1H 마감', text: g.candle
         ? '직전 확정봉 ' + kst(g.candleAt) + ' ' + g.candle.text + (g.confirmOk ? ' — 확인봉 방향 일치' : ' — 방향 확인 전')
@@ -6161,12 +6293,14 @@ function egStageOfPlan(p, price, opt){
   const long = (p.side || 'short') === 'long';
   if (isNum(p.stop) && (long ? price <= p.stop : price >= p.stop)) return 'void';
   if (isNum(p.t1) && (long ? price >= p.t1 : price <= p.t1)) return 'expired';
-  const gap = (price - p.entry) / p.entry * 100;
+  /* 진입 구간(opt.zone)이 있으면 가까운 끝까지의 거리 · 도달 = 구간 안 (2026-12-22) */
+  const gap = entryGapPct(price, p.entry, o.zone || null);
   const agap = Math.abs(gap);
+  const tol = entryHitTol(o.zone || null);
   /* 진입가를 이미 지나친 자리 — 숏은 현재가가 진입가 «위», 롱은 «아래» (2026-12-17)
      그 자리에서 진입가에 지정가를 걸면 지정가가 아니라 바로 시장가로 체결되므로 «도달»과 구분합니다. */
-  if (!o.brk && agap > ENTRY_HIT_TOL && (long ? gap < 0 : gap > 0)) return 'passed';
-  if (agap <= ENTRY_HIT_TOL) return 'hit';
+  if (!o.brk && agap > tol && (long ? gap < 0 : gap > 0)) return 'passed';
+  if (agap <= tol) return 'hit';
   if (agap <= ENTRY_NEAR_TOL) return 'near';
   if (agap <= ENTRY_APPROACH_TOL) return 'approach';
   return 'far';
@@ -6175,9 +6309,9 @@ function egStageOfPlan(p, price, opt){
    gapPct = (현재가 − 진입가) / 진입가 × 100.
    ±0.2%(ENTRY_HIT_TOL) 안은 «도달(hit)» 이라 지나침이 아니고,
    돌파·이탈(brk) 계획은 진입선 밖에서 기다리는 것이 정상이라 지나침으로 보지 않습니다. */
-function egPastEntry(side, gapPct, brk){
+function egPastEntry(side, gapPct, brk, tol){
   if (brk || !isNum(gapPct)) return false;
-  if (Math.abs(gapPct) <= ENTRY_HIT_TOL) return false;
+  if (Math.abs(gapPct) <= (isNum(tol) ? tol : ENTRY_HIT_TOL)) return false;
   return side === 'long' ? gapPct < 0 : gapPct > 0;
 }
 /* 현재가 기준 손익비(1·2차 중 높은 값) — entryGate 와 같은 식 */
@@ -6227,15 +6361,21 @@ function egActionOf(o){
   const atTxt = o.nextAt ? ' 다음 1H 마감은 ' + o.nextAt + '.' : '';
   const confShape = long ? '양봉·아래꼬리' : '음봉·윗꼬리';
   const keep = (out) => { if (o.dense) out.text = egFirstSentence(out.text); return out; };
+  /* 진입 구간(피클) — 자리 이름·지정가 안내가 «구간» 으로 바뀝니다 (2026-12-22) */
+  const zn = o.zone || null;
+  const place = zn ? '진입 구간 ' + f(zn.lo) + '~' + f(zn.hi) : '진입가 ' + f(o.entry);
+  const limitTxt = zn
+    ? '지정가를 구간 양 끝 ' + f(zn.near) + '·' + f(zn.far) + '에 절반씩 나눠 걸어 두면'
+    : '지정가를 ' + f(o.entry) + '에 걸어 두면';
 
   /* ⏸ 진입가를 이미 지나친 자리 (성훈님 제보, 2026-12-17) —
      숏인데 현재가가 진입가 위 / 롱인데 현재가가 진입가 아래. 이 자리에서 진입가에 지정가를 걸면
      지정가가 아니라 곧바로 시장가로 체결되므로 «지정가로 걸어두라» 고 안내하면 안 됩니다.
      어느 단계(near·approach·far·stretch)로 들어와도 이 문구 하나로 바꿉니다. */
   if (o.stage !== 'void' && o.stage !== 'expired' && o.stage !== 'confirm'
-      && egPastEntry(long ? 'long' : 'short', o.gapPct, !!o.brk))
-    return keep({ cls:'hold', icon:'⏸', head:'진입가를 이미 지나쳤습니다 — 지정가 금지',
-      text:'현재가가 진입가 ' + f(o.entry) + '보다 ' + gapTxt + ' ' + dirTxt + '에 있어, 지금 지정가를 걸면 지정가가 아니라 바로 시장가로 체결됩니다. 추격하거나 지정가를 걸지 말고, 진입가 쪽으로 다시 되돌아와 1H 확인봉이 나올 때를 보거나 다음 타점을 기다립니다.' +
+      && egPastEntry(long ? 'long' : 'short', o.gapPct, !!o.brk, entryHitTol(zn)))
+    return keep({ cls:'hold', icon:'⏸', head:(zn ? '진입 구간을' : '진입가를') + ' 이미 지나쳤습니다 — 지정가 금지',
+      text:'현재가가 ' + place + '보다 ' + gapTxt + ' ' + dirTxt + '에 있어, 지금 지정가를 걸면 지정가가 아니라 바로 시장가로 체결됩니다. 추격하거나 지정가를 걸지 말고, ' + (zn ? '구간' : '진입가') + ' 쪽으로 다시 되돌아와 1H 확인봉이 나올 때를 보거나 다음 타점을 기다립니다.' +
         (rrTxt && o.rrNow < ENTRY_RR_MIN ? ' 지금 쫓으면 손익비도 ' + rrTxt + '로 3:1에 못 미칩니다.' : '') });
 
   if (o.stage === 'void')
@@ -6250,18 +6390,18 @@ function egActionOf(o){
   if (o.stage === 'hit'){
     if (o.state === 'go')
       return keep({ cls:'go', icon:'✅', head:'지금 진입할 수 있는 자리입니다',
-        text:'진입가 ' + f(o.entry) + ' ±0.2% 안이고 1H 확인봉(' + confShape + ')도 나왔습니다 — 한 번에 다 들어가지 말고 정찰병 10~30%부터. 손절 ' + f(o.stop) + ' · 1차 ' + f(o.t1) + '을 미리 걸어 두고, ' + (long ? '확인봉 저가' : '확인봉 고가') + '가 깨지면 바로 정리합니다.' });
+        text:(zn ? place + ' 안' : '진입가 ' + f(o.entry) + ' ±' + ENTRY_HIT_TOL + '% 안') + '이고 1H 확인봉(' + confShape + ')도 나왔습니다 — 한 번에 다 들어가지 말고 정찰병 10~30%부터. 손절 ' + f(o.stop) + ' · 1차 ' + f(o.t1) + '을 미리 걸어 두고, ' + (long ? '확인봉 저가' : '확인봉 고가') + '가 깨지면 바로 정리합니다.' });
     return keep({ cls:'wait', icon:'⏳', head:'자리는 닿았고 확인봉만 남았습니다',
       text:'다음 1H 봉이 ' + confShape + '로 마감하는지 보고 들어갑니다.' + atTxt + ' 지정가로 미리 걸어 두면 마감 전에 체결돼 확인 없이 들어가는 셈이니, 급하면 정찰병만 두고 나머지는 마감 뒤에 더합니다.' });
   }
   if (o.stage === 'near')
     return keep({ cls:'wait', icon:'⏳', head:'지정가로 걸어두고 기다리는 자리입니다',
-      text:'진입가 ' + f(o.entry) + '까지 ' + gapTxt + ' 남았습니다(지금 가격은 그 자리 ' + dirTxt + '). 지정가를 ' + f(o.entry) + '에 걸어 두면 리테스트 때 잡히고, 체결되면 1H 확인봉을 봅니다. ' + (rrTxt && o.rrNow < ENTRY_RR_MIN ? '지금 시장가로 쫓으면 손익비가 ' + rrTxt + '로 3:1에 못 미칩니다.' : '지금 시장가로 쫓지 않습니다 — 계획한 자리에서만 들어갑니다.') });  if (o.stage === 'approach' || o.stage === 'far')
+      text:place + '까지 ' + gapTxt + ' 남았습니다(지금 가격은 그 자리 ' + dirTxt + '). ' + limitTxt + ' 리테스트 때 잡히고, 체결되면 1H 확인봉을 봅니다. ' + (rrTxt && o.rrNow < ENTRY_RR_MIN ? '지금 시장가로 쫓으면 손익비가 ' + rrTxt + '로 3:1에 못 미칩니다.' : '지금 시장가로 쫓지 않습니다 — 계획한 자리에서만 들어갑니다.') });  if (o.stage === 'approach' || o.stage === 'far')
     return keep({ cls:'hold', icon:'⏸', head:'아직 자리가 아닙니다 — 기다리는 편이 낫습니다',
-      text:'진입가 ' + f(o.entry) + '까지 ' + gapTxt + ' 남았습니다(지금 가격은 그 자리 ' + dirTxt + '). ' + (o.brk ? '1H 봉이 ' + (long ? '돌파선 위' : '이탈선 아래') + '에서 마감해야 진입입니다. ' : '') + '지정가를 걸어 두고 가까워지는지 보거나, 그냥 지켜봅니다.' + (o.stage === 'approach' && rrTxt && o.rrNow < ENTRY_RR_MIN ? ' 지금 들어가면 손익비가 ' + rrTxt + '로 3:1에 못 미쳐 쫓는 매매가 됩니다.' : '') });
+      text:place + '까지 ' + gapTxt + ' 남았습니다(지금 가격은 그 자리 ' + dirTxt + '). ' + (o.brk ? '1H 봉이 ' + (long ? '돌파선 위' : '이탈선 아래') + '에서 마감해야 진입입니다. ' : '') + '지정가를 걸어 두고 가까워지는지 보거나, 그냥 지켜봅니다.' + (o.stage === 'approach' && rrTxt && o.rrNow < ENTRY_RR_MIN ? ' 지금 들어가면 손익비가 ' + rrTxt + '로 3:1에 못 미쳐 쫓는 매매가 됩니다.' : '') });
   if (o.stage === 'stretch')
     return keep({ cls:'hold', icon:'⏸', head:'추격하지 않습니다',
-      text:'가격이 진입가를 지나 손절선 쪽으로 ' + gapTxt + ' 벗어났습니다 — 여기서 따라 들어가면 잃는 폭만 커집니다. 되돌림이 와야 다시 봅니다.' });
+      text:'가격이 ' + (zn ? '진입 구간을' : '진입가를') + ' 지나 손절선 쪽으로 ' + gapTxt + ' 벗어났습니다 — 여기서 따라 들어가면 잃는 폭만 커집니다. 되돌림이 와야 다시 봅니다.' });
   return keep({ cls:'hold', icon:'⏸', head:'아직 판단할 값이 없습니다',
     text:'진입가와 현재가가 들어오면 지금 할 일을 알려 드립니다.' });
 }
@@ -6272,7 +6412,11 @@ function egRiskRows(p, opt){
   if (!p || !isNum(p.entry)) return [];
   const long = (p.side || 'short') === 'long';
   const f = n => (isNum(n) ? fmtPx(n) : '—');
-  const pct = x => (isNum(x) && p.entry > 0) ? (x - p.entry) / p.entry * 100 : NaN;
+  /* 진입 구간이면 손절·목표 %와 손익비를 구간의 불리한 끝 기준으로 — 3:1 규칙과 같은 기준 (2026-12-22) */
+  const zn = opt.zone || null;
+  const base = zn ? zn.worst : p.entry;
+  const baseKr = zn ? '불리한 끝' : '진입가';
+  const pct = x => (isNum(x) && base > 0) ? (x - base) / base * 100 : NaN;
   const lev = isNum(p.lev) && p.lev > 0 ? p.lev : 0;
   const sign = v => isNum(v) ? (v > 0 ? '+' : '-') + Math.abs(v).toFixed(2) : '—';
   const rows = [];
@@ -6283,26 +6427,27 @@ function egRiskRows(p, opt){
     : (long ? '1H 봉이 이 아래에서 마감하면 지지가 깨진 것이라 롱 계획을 접습니다.'
             : '1H 봉이 이 위에서 마감하면 반등이 예상보다 깊어진 것이라 숏 계획을 접습니다.');
   rows.push({ k:'손절', cls:'sl', text:'<b>' + f(p.stop) + '</b>' +
-    (isNum(sp) ? ' (진입가 ' + sign(sp) + '%)' : '') + ' — ' +
+    (isNum(sp) ? ' (' + baseKr + ' ' + sign(sp) + '%)' : '') + ' — ' +
     (dense ? '여기서 가설 폐기' + (isNum(sp) ? ' · 가격 ' + Math.abs(sp).toFixed(2) + '% 손실' : '') + '.'
            : stopWhy +
              (isNum(sp) ? ' 여기서 정리하면 가격 ' + Math.abs(sp).toFixed(2) + '% 손실' +
                (lev ? ' · 레버리지 ' + lev + '배면 ROE ' + (-Math.abs(sp) * lev).toFixed(1) + '%' : '') + '입니다.' : '')) });
   const t1p = pct(p.t1);
   rows.push({ k:'1차', cls:'t', text:'<b>' + f(p.t1) + '</b>' +
-    (isNum(t1p) ? ' (진입가 ' + sign(t1p) + '%)' : '') + ' — ' +
+    (isNum(t1p) ? ' (' + baseKr + ' ' + sign(t1p) + '%)' : '') + ' — ' +
     (dense ? '절반 익절, 남은 절반은 본절로.'
            : '절반을 익절하는 첫 목표입니다. 여기 닿으면 남은 절반의 손절을 진입가(본절)로 올려, 그 뒤로는 잃지 않는 자리로 만듭니다.') });
   const t2p = pct(p.t2);
   if (isNum(p.t2)) rows.push({ k:'2차', cls:'t', text:'<b>' + f(p.t2) + '</b>' +
-    (isNum(t2p) ? ' (진입가 ' + sign(t2p) + '%)' : '') + ' — ' +
+    (isNum(t2p) ? ' (' + baseKr + ' ' + sign(t2p) + '%)' : '') + ' — ' +
     (dense ? '남은 절반 정리.' : '남은 절반을 모두 정리하는 마지막 목표입니다.') });
-  const risk = Math.abs(p.entry - p.stop);
-  const r1 = (risk > 0 && isNum(p.t1)) ? Math.abs(p.t1 - p.entry) / risk : NaN;
-  const r2 = (risk > 0 && isNum(p.t2)) ? Math.abs(p.t2 - p.entry) / risk : NaN;
+  const risk = Math.abs(base - p.stop);
+  const r1 = (risk > 0 && isNum(p.t1)) ? Math.abs(p.t1 - base) / risk : NaN;
+  const r2 = (risk > 0 && isNum(p.t2)) ? Math.abs(p.t2 - base) / risk : NaN;
   if (isNum(r1) || isNum(r2))
     rows.push({ k:'손익비', cls:'rr', text:'1차 <b>' + (isNum(r1) ? r1.toFixed(2) : '—') + ':1</b>' +
       (isNum(r2) ? ' · 2차 <b>' + r2.toFixed(2) + ':1</b>' : '') +
+      (zn ? ' (구간 불리한 끝 ' + f(zn.worst) + ' 기준)' : '') +
       (dense ? (isNum(r2) && r2 >= ENTRY_RR_MIN ? ' — 3:1 넘음' : ' — 3:1 미달')
              : ' — 1만큼 잃을 때 ' +
                (isNum(r2) ? '1차는 ' + r1.toFixed(1) + '배, 2차는 ' + r2.toFixed(1) + '배' : '1차는 ' + r1.toFixed(1) + '배') +
@@ -6318,8 +6463,10 @@ function entryGuideHtml(h, p, price, opt){
   const side = ((p.side || (h && h.kind) || 'short') === 'long') ? 'long' : 'short';
   const f = n => (isNum(n) ? fmtPx(n) : '—');
   const terms = (opt.terms && opt.terms.length) ? opt.terms : egTermsOf((h && h.title) || '');
-  const gapPct = (isNum(price) && p.entry > 0) ? (price - p.entry) / p.entry * 100 : NaN;
-  const stageV = opt.stage || egStageOfPlan(p, price);
+  /* 진입 구간(피클) — opt.zone 이 있으면 거리·단계·지정가 안내·손익비가 구간 기준 (2026-12-22) */
+  const zn = opt.zone || null;
+  const gapPct = entryGapPct(price, p.entry, zn);
+  const stageV = opt.stage || egStageOfPlan(p, price, { zone: zn });
   const shownTerms = dense ? terms.slice(0, 2) : terms;
   const act = egActionOf({
     stage: stageV,
@@ -6327,17 +6474,18 @@ function entryGuideHtml(h, p, price, opt){
     side: side, entry: p.entry, stop: p.stop, t1: p.t1, t2: p.t2,
     gapPct: gapPct,
     rrNow: isNum(opt.rrNow) ? opt.rrNow : egRrNow(p, price),
-    nextAt: opt.nextAt, brk: !!opt.brk, dense: dense
+    nextAt: opt.nextAt, brk: !!opt.brk, dense: dense, zone: zn
   });
-  const risk = egRiskRows(p, { brk: !!opt.brk, dense: dense });
+  const risk = egRiskRows(p, { brk: !!opt.brk, dense: dense, zone: zn });
 
   const whyBits = [];
+  const placeB = zn ? '진입 구간 <b>' + f(zn.lo) + '~' + f(zn.hi) + '</b>' : '진입가 <b>' + f(p.entry) + '</b>';
   if (shownTerms.length)
-    whyBits.push('진입가 <b>' + f(p.entry) + '</b> — ' + shownTerms.map(t => '«' + escHtml(t.t) + '»').join(' · ') +
+    whyBits.push(placeB + ' — ' + shownTerms.map(t => '«' + escHtml(t.t) + '»').join(' · ') +
       egJosa(shownTerms[shownTerms.length - 1].t, '이', '가') + ' 겹치는 자리입니다.');
   else {
     const tail = (h && h.title) ? String(h.title).split(' · ').pop() : '가설 자리';
-    whyBits.push('진입가 <b>' + f(p.entry) + '</b> — ' + escHtml(tail) + ' 자리입니다.');
+    whyBits.push(placeB + ' — ' + escHtml(tail) + ' 자리입니다.');
   }
   if (opt.hint) whyBits.push(escHtml(String(opt.hint)));
   if (!dense) whyBits.push(opt.brk
@@ -6347,7 +6495,9 @@ function entryGuideHtml(h, p, price, opt){
                        : '그래서 이 자리까지 반등이 오면 다시 밀리는 것을 보고 숏을 잡는 계획입니다.'));
   /* 무효·만료는 «얼마나 떨어졌나»보다 «들어가지 않는다»가 중요합니다 — 바로 아래 「지금 할 일」이 설명합니다. */
   if (isNum(gapPct) && stageV !== 'void' && stageV !== 'expired')
-    whyBits.push(Math.abs(gapPct) <= ENTRY_HIT_TOL
+    whyBits.push(zn && gapPct === 0
+      ? '지금 가격 ' + f(price) + ' — 구간 안에 들어와 있습니다.'
+      : Math.abs(gapPct) <= entryHitTol(zn)
       ? '지금 가격 ' + f(price) + ' — 그 자리에 거의 닿아 있습니다(' + Math.abs(gapPct).toFixed(2) + '% 차).'
       : '지금 가격 ' + f(price) + ' — 그 자리보다 ' + Math.abs(gapPct).toFixed(2) + '% ' + (gapPct > 0 ? '위' : '아래') + '입니다.');
 
@@ -6398,6 +6548,7 @@ function renderAnalysis(a){
     const gHyp = gSlot ? (hypAll().find(x => x.slot === gSlot) || hp) : hp;
     const gPlan = gSlot ? hypPlan(gSlot) : primPlan;
     vGuide.innerHTML = (gHyp && gPlan) ? entryGuideHtml(gHyp, gPlan, a.price, {
+      zone: entryZoneOf(gHyp, gPlan),            /* 진입 구간(피클) — 게이트와 같은 구간 */
       stage: (a.gate && a.gate.ok) ? a.gate.stage : 'none',
       state: a.timing ? a.timing.state : null,
       nextAt: a.timing ? a.timing.at : null,
@@ -6488,15 +6639,18 @@ function verdictEasy(a){
     if (g && g.stage === 'void') t = '근거는 3/3이지만 현재가가 ' + side + ' 가설의 손절선을 넘어 가설이 무효입니다 — 진입 금지.';
     else if (g && g.stage === 'expired') t = '근거는 3/3이지만 1차 목표를 이미 지났습니다 — 지금은 진입 자리가 아닙니다(추격 금지).';
     else if (g && g.stage === 'confirm') t = '진입선 ' + fmtPx(g.entry) + '에 닿았습니다. 다만 돌파·이탈 가설이라 1H 확정 종가가 선 밖에서 마감해야 타점 도달입니다.';
+    /* 진입 구간(피클)이 있으면 «진입가 ±0.2%» 대신 «진입 구간 lo~hi» 로 말합니다 (2026-12-22) */
+    else if (g && g.zone && (g.stage === 'near' || g.stage === 'approach' || g.stage === 'far'))
+      t = '근거는 3/3이지만 지금 가격은 ' + side + ' ' + g.place + '에서 ' + gapTxt + ' 떨어져 있습니다 — 판정은 <b>' + (g.stage === 'near' ? '근접' : g.stage === 'approach' ? '접근중' : '대기') + '</b>. 가격이 <b>구간 안</b>에 들어와야 타점 도달입니다' + (g.stage === 'near' ? '(지금은 추격 금지).' : '.');
     else if (g && g.stage === 'near') t = '근거는 3/3이지만 지금 가격은 ' + side + ' 진입가에서 ' + gapTxt + ' 떨어져 있습니다 — 판정은 <b>근접</b>. 진입가 <b>±0.2%</b> 안까지 들어와야 타점 도달입니다(지금은 추격 금지).';
     else if (g && g.stage === 'approach') t = '근거는 3/3이지만 지금 가격은 ' + side + ' 진입가에서 ' + gapTxt + ' 떨어져 있습니다 — 판정은 <b>접근중</b>. 진입가 <b>±0.2%</b> 안까지 들어와야 타점 도달입니다.';
-    else if (g && g.stage === 'passed') t = '근거는 3/3이지만 가격이 ' + side + ' 진입가 ' + fmtPx(g.entry) + '를 ' + gapTxt + ' 지나쳤습니다 — 지금 지정가를 걸면 바로 시장가로 체결되니, 진입가로 되돌아와 1H 확인봉이 나올 때를 보세요(추격 금지).';
-    else if (g && g.stage === 'stretch') t = '근거는 3/3이지만 가격이 진입가를 지나 손절선 쪽으로 ' + gapTxt + ' 벗어났습니다 — 추격 금지, 되돌림 대기.';
+    else if (g && g.stage === 'passed') t = '근거는 3/3이지만 가격이 ' + side + ' ' + (g.place || ('진입가 ' + fmtPx(g.entry))) + (g.zone ? '을 ' : '를 ') + gapTxt + ' 지나쳤습니다 — 지금 지정가를 걸면 바로 시장가로 체결되니, ' + (g.zone ? '구간으로' : '진입가로') + ' 되돌아와 1H 확인봉이 나올 때를 보세요(추격 금지).';
+    else if (g && g.stage === 'stretch') t = '근거는 3/3이지만 가격이 ' + (g.zone ? '진입 구간을' : '진입가를') + ' 지나 손절선 쪽으로 ' + gapTxt + ' 벗어났습니다 — 추격 금지, 되돌림 대기.';
     else t = '근거는 3/3이지만 지금 가격이 ' + side + ' 진입가에서 ' + gapTxt + ' 떨어져 있습니다 — 판정은 <b>대기</b>. 가격이 진입가 ±0.2% 안에 들어와야 타점 도달입니다.';
   }
   else if (n >= 3){
-    t = '자리·라인·다이버전스가 모두 겹쳤고 현재가가 진입가에 도달했습니다(매억남 기준 타점).';
-    if (g && !g.rrOk && isNum(g.rrBest)) t += ' 다만 현재가 기준 손익비가 ' + g.rrBest.toFixed(1) + ':1 — 3:1 미달이라 진입은 보류하세요.';
+    t = '자리·라인·다이버전스가 모두 겹쳤고 현재가가 ' + (g && g.zone ? g.place + ' 안에 들어왔습니다' : '진입가에 도달했습니다') + '(매억남 기준 타점).';
+    if (g && !g.rrOk && isNum(g.rrRuleBest)) t += ' 다만 ' + g.rrBasisTxt + ' 손익비가 ' + g.rrRuleBest.toFixed(1) + ':1 — 3:1 미달이라 진입은 보류하세요.';
     else t += ' 1H 봉 마감(음봉·윗꼬리 / 양봉·아래꼬리)까지 확인하고 들어갑니다.';
   }
   /* 2/3이어도 계획이 끝난 자리면 «기다리는 자리»라고 하지 않습니다 — 맨 위 판정(만료·무효)과 같은 말 (2026-12-22) */
@@ -6707,6 +6861,8 @@ function miniChartSVG(slot){
   const cs = (state.mtf['1H'] || []).slice(-20);
   if (cs.length < 6) return '<div class="scn-mini"><div class="mini-cap"><span>1H 봉 불러오는 중…</span></div></div>';
   const p = planFor(slot);
+  const zn = entryZoneOf(h, p);                  /* 진입 구간(피클) — 없으면 진입가 ±0.2% 띠 */
+  const band = entryBandOf(p.entry, zn);
   const W = 340, H = 78, padL = 3, padR = 46, padT = 13, padB = 8;
   const innerW = W - padL - padR;
   const cPW = innerW * 0.63;
@@ -6714,7 +6870,7 @@ function miniChartSVG(slot){
   const yTop = padT, yBot = H - padB;
   let mn = Infinity, mx = -Infinity;
   cs.forEach(c => { if (c.l < mn) mn = c.l; if (c.h > mx) mx = c.h; });
-  [p.entry, p.t1, p.t2].forEach(v => { if (isNum(v) && v > 0) { if (v < mn) mn = v; if (v > mx) mx = v; } });
+  [p.entry, p.t1, p.t2, band && band.lo, band && band.hi].forEach(v => { if (isNum(v) && v > 0) { if (v < mn) mn = v; if (v > mx) mx = v; } });
   const pad = (mx - mn) * 0.10 || Math.abs(mx) * 0.004 || 1;
   mn -= pad; mx += pad;
   const Y = v => yTop + (mx - v) / (mx - mn) * (yBot - yTop);
@@ -6727,6 +6883,12 @@ function miniChartSVG(slot){
   const parts = [];
   parts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="최근 1H 봉과 예상 경로">');
   parts.push('<defs><marker id="arw-' + uid + '" viewBox="0 0 8 8" refX="6.4" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0.7 L7,4 L0,7.3 z" fill="' + col + '"/></marker></defs>');
+  if (band){
+    /* 구간이 얇아도 보이게 — 최소 2.4px, 피클 구간은 위·아래 끝에 가는 점선 */
+    const by1 = Y(band.hi), by2 = Y(band.lo), bh = Math.max(2.4, by2 - by1), bym = (by1 + by2) / 2;
+    parts.push('<rect class="mini-zone" x="' + padL + '" y="' + fl(bym - bh / 2) + '" width="' + fl(W - padR - padL) + '" height="' + fl(bh) + '" fill="' + col + '" fill-opacity="' + (zn ? '0.26' : '0.11') + '"/>');
+    if (zn) [bym - bh / 2, bym + bh / 2].forEach(yy => parts.push('<line x1="' + padL + '" y1="' + fl(yy) + '" x2="' + fl(W - padR) + '" y2="' + fl(yy) + '" stroke="' + col + '" stroke-opacity="0.6" stroke-width="0.6" stroke-dasharray="2 2"/>'));
+  }
   cs.forEach((c, i) => {
     const x = X(i), up = c.c >= c.o;
     const cc = up ? 'rgba(34,197,94,.75)' : 'rgba(244,63,94,.75)';
@@ -6754,7 +6916,7 @@ function miniChartSVG(slot){
       parts.push('<text x="' + fl(x) + '" y="' + fl(by) + '" fill="' + soft + '" font-size="8.2" font-family="ui-monospace,Menlo,sans-serif" text-anchor="' + anchor + '" stroke="#0b1422" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">' + txt + '</text>');
     };
     const eY = Y(p.entry), eUp = h.kind !== 'long';
-    lab(pts[1][0] + (eUp ? -2 : 3), eY + (eUp ? -4.5 : 9.5), '진입 ' + fmtLv(p.entry), eUp ? 'end' : 'start');
+    lab(pts[1][0] + (eUp ? -2 : 3), eY + (eUp ? -4.5 : 9.5), zn ? '구간 ' + fmtLv(zn.lo) + '~' + fmtLv(zn.hi) : '진입 ' + fmtLv(p.entry), eUp ? 'end' : 'start');
     const t1Y = Y(p.t1), t2Y = Y(p.t2);
     const tight = Math.abs(t1Y - t2Y) < 14;
     /* 라벨은 경로 바깥쪽에 — 1차는 숏이면 위, 롱이면 아래. 바닥에 걸리면 반대로 뒤집는다 */
@@ -6798,9 +6960,23 @@ function renderScenarios(){
   host.innerHTML = hypAgeBannerHtml() + etaCap + slots.map(slot => {
     const def = hypOf(slot);
     const p = planFor(slot);
-    const c = calcPlan(p);
+    /* 진입 구간(피클) — 있으면 거리는 가까운 끝까지, 손익비 3:1 은 불리한 끝 기준 (2026-12-22) */
+    const zn = entryZoneOf(def, p);
+    const c = calcPlan(zoneRrPlan(p, zn));
     const pEdit = hypPlan(slot).edited ? EDIT_BADGE : '';
-    const d = p.entry ? (p.entry - price) / price * 100 : NaN;
+    const zg = zn ? entryGapPct(price, p.entry, zn) : NaN;
+    const d = zn ? (zg === 0 ? 0 : (zg > 0 ? (zn.hi - price) / price * 100 : (zn.lo - price) / price * 100))
+      : p.entry ? (p.entry - price) / price * 100 : NaN;
+    const band = entryBandOf(p.entry, zn);
+    const distHtml = (zn && zg === 0)
+      ? '<div class="scn-dist"><b style="color:var(--warn)">구간 안</b></div>'
+      : '<div class="scn-dist">' + (zn ? '구간까지' : '진입까지') + ' <b style="color:' + (d >= 0 ? 'var(--up)' : 'var(--down)') + '">' + fmtPct(d) + '</b></div>';
+    const entryCell = zn
+      ? '<div class="scn-cell"><label>진입 구간</label><b>' + fmtPx(zn.lo) + '~' + fmtPx(zn.hi) + '</b>' +
+          '<div class="zn-sub">기준 ' + fmtPx(p.entry) + ' · 폭 ' + zn.widthPct.toFixed(2) + '%</div>' + etaCellHtml(zn.near, null, etaCtx, price) + '</div>'
+      : '<div class="scn-cell"><label>진입</label><b>' + fmtPx(p.entry) + '</b>' +
+          (band ? '<div class="zn-sub">도달 ±' + ENTRY_HIT_TOL + '% · ' + fmtPx(band.lo) + '~' + fmtPx(band.hi) + '</div>' : '') +
+          etaCellHtml(p.entry, null, etaCtx, price) + '</div>';
     const stCls = c.status.cls === 'ok' ? 'long' : c.status.cls === 'warn' ? 'warn' : 'short';
     const kindBadge = def.kind === 'short' ? 'short' : 'long';
     const dead = !!(an && prim && prim.slot === slot && an.zone && an.zone.code === 'void');
@@ -6812,22 +6988,23 @@ function renderScenarios(){
     const flash = (HOP.slot === slot && Date.now() - HOP.at < 1600) ? ' flash' : '';
     return '<div class="scn ' + def.cls + flash + '" data-slot="' + slot + '">' +
       '<div class="scn-top"><div class="scn-title">' + def.title + ' <span class="badge ' + kindBadge + '">' + (def.kind === 'short' ? '숏' : '롱') + '</span>' + tagBadge + pEdit + '</div>' +
-        '<div class="scn-dist">진입까지 <b style="color:' + (d >= 0 ? 'var(--up)' : 'var(--down)') + '">' + fmtPct(d) + '</b></div></div>' +
+        distHtml + '</div>' +
       emLineHtml(entryMethodOf(def, p, price)) +
       '<div class="scn-tf">' + tfChipsHtml(hypTfOf(def)) + '</div>' +
       miniChartSVG(slot) +
       '<div class="scn-grid">' +
-        '<div class="scn-cell"><label>진입</label><b>' + fmtPx(p.entry) + '</b>' + etaCellHtml(p.entry, null, etaCtx, price) + '</div>' +
+        entryCell +
         '<div class="scn-cell"><label>손절 · 근거 무효화</label><b>' + fmtPx(p.stop) + '</b></div>' +
         '<div class="scn-cell"><label>1차 목표</label><b>' + fmtPx(p.t1) + '</b>' + etaCellHtml(p.t1, def.kind, etaCtx, price) + '</div>' +
         '<div class="scn-cell"><label>2차 목표</label><b>' + fmtPx(p.t2) + '</b>' + etaCellHtml(p.t2, def.kind, etaCtx, price) + '</div>' +
       '</div>' +
       '<div class="scn-foot"><div class="rr"><span>손익비</span><b class="num">' +
         (isNum(c.r1) ? c.r1.toFixed(2) : '—') + ':1</b><span>/</span><b class="num">' + (isNum(c.r2) ? c.r2.toFixed(2) : '—') + ':1</b>' +
-        ' <span class="badge ' + stCls + '">' + c.status.big + '</span></div>' +
+        ' <span class="badge ' + stCls + '">' + c.status.big + '</span>' +
+        (zn ? '<span class="zn-rr">불리한 끝 ' + fmtPx(zn.worst) + ' 기준</span>' : '') + '</div>' +
         '<button class="btn" data-load="' + slot + '">이 값으로 계산</button></div>' +
-      entryGuideHtml(def, p, price, { dense:true, brk: slot === 'br',
-        stage: egStageOfPlan(p, price, { brk: slot === 'br' }),
+      entryGuideHtml(def, p, price, { dense:true, brk: slot === 'br', zone: zn,
+        stage: egStageOfPlan(p, price, { brk: slot === 'br', zone: zn }),
         state: (an && prim && prim.slot === slot && an.timing) ? an.timing.state : null,
         rrNow: egRrNow(p, price), lev: p.lev }) +
       '<div class="why">' + def.why + '</div>' +
@@ -9733,6 +9910,10 @@ function drawChart(){
     if (l.p < min) min = l.p;
     if (l.p > max) max = l.p;
   });
+  if (bound && state.showLines){
+    const bz0 = entryZoneOf(bound.h, bound.plan);          /* 진입 구간도 세로 범위에 (2026-12-22) */
+    if (bz0){ if (bz0.lo < min) min = bz0.lo; if (bz0.hi > max) max = bz0.hi; }
+  }
   /* 물타기 단·합산 평단·예약주문 지정가도 세로 범위에 넣습니다(멀리 있는 값은 그리지 않음) */
   const extraLv = state.showLines ? extraChartLevels() : [];
   extraLv.forEach(l => {
@@ -10006,6 +10187,22 @@ function drawChart(){
 
   /* 가설선 — 판정이 가리키는 가설의 4개 선(진입·손절·1차·2차)만 */
   if (state.showLines && bound){
+    /* 진입 구간(채널) — 피클이 정한 구간, 없으면 진입가 ±0.2% 띠를 옅게 칠합니다 (2026-12-22) */
+    const bz = entryZoneOf(bound.h, bound.plan);
+    const bb = entryBandOf(bound.plan.entry, bz);
+    if (bb && bb.hi >= min && bb.lo <= max){
+      const zy1 = Y(Math.min(bb.hi, max)), zy2 = Y(Math.max(bb.lo, min));
+      const zh = Math.max(3, zy2 - zy1), zym = (zy1 + zy2) / 2;   /* 얇아도 3px 은 보이게 */
+      const zl = bound.plan.side === 'long';
+      ctx.fillStyle = zl ? (bz ? 'rgba(34,197,94,.20)' : 'rgba(34,197,94,.09)') : (bz ? 'rgba(244,63,94,.20)' : 'rgba(244,63,94,.09)');
+      ctx.fillRect(padL, zym - zh / 2, areaW, zh);
+      if (bz){   /* 피클 구간은 위·아래 끝을 가는 점선으로 */
+        ctx.strokeStyle = zl ? 'rgba(34,197,94,.55)' : 'rgba(244,63,94,.55)';
+        ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+        [zym - zh / 2, zym + zh / 2].forEach(yy => { ctx.beginPath(); ctx.moveTo(padL, yy + .5); ctx.lineTo(padL + areaW, yy + .5); ctx.stroke(); });
+        ctx.setLineDash([]);
+      }
+    }
     const lv = drawLevels.slice().sort((a, b) => Y(a.p) - Y(b.p));
     const offTop = [], offBot = [];
     const priceY = Y(cs[lastIdx].c);   /* 현재가 표가 차지하는 자리 — 그 자리에 선 가설선은 이름표 대신 점으로 */
@@ -10098,7 +10295,9 @@ function drawChart(){
 
   /* 물타기·예약주문 선 — 오른쪽 안쪽에 짧은 이름표 */
   if (state.showLines && extraLv.length){
-    extraLv.forEach(l => {
+    /* 이름표끼리 겹치지 않게 — 진입 구간 양 끝 예약주문 2건처럼 가까운 선은 아래 이름표를 한 칸 내립니다 (2026-12-22) */
+    const exLabYs = [];
+    extraLv.slice().sort((a, b) => Y(a.p) - Y(b.p)).forEach(l => {
       const y = Y(l.p);
       if (y < yP + 2 || y > yP + hPrice - 2) return;
       ctx.strokeStyle = l.col;
@@ -10108,12 +10307,16 @@ function drawChart(){
       ctx.beginPath(); ctx.moveTo(padL, y + .5); ctx.lineTo(padL + areaW, y + .5); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 1;
       const lab = l.tag + ' ' + fmtN(l.p, d);
+      let ly = y;
+      for (let k = 0; k < 4 && exLabYs.some(u => Math.abs(u - ly) < 11.5); k++) ly += 11.5;
+      if (exLabYs.some(u => Math.abs(u - ly) < 11.5) || ly > yP + hPrice - 6) return;   /* 자리가 없으면 선만 */
+      exLabYs.push(ly);
       ctx.font = 'bold 8px ui-monospace, SFMono-Regular, Menlo, monospace';
       const tw = ctx.measureText(lab).width;
       ctx.fillStyle = 'rgba(9,14,22,.90)';
-      roundRect(ctx, padL + areaW - tw - 9, y - 5.5, tw + 7, 11, 3); ctx.fill();
+      roundRect(ctx, padL + areaW - tw - 9, ly - 5.5, tw + 7, 11, 3); ctx.fill();
       ctx.fillStyle = l.col; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillText(lab, padL + areaW - 6, y);
+      ctx.fillText(lab, padL + areaW - 6, ly);
     });
   }
 
@@ -11082,6 +11285,11 @@ function openOrderSheet(kindArg){
   const lev = plan.lev;
   const sideKr = plan.side === 'long' ? '롱' : '숏';
   const mgDef = isNum(plan.margin) && plan.margin > 0 ? Math.round(plan.margin * 100) / 100 : defaultMargin();
+  /* 진입 구간(피클) — 구간 양 끝에 증거금 절반씩 2건으로 나눠 겁니다 (2026-12-22 성훈님 선택).
+     돌파·이탈(br)은 1H 종가 확인 뒤 들어가는 자리라 나누지 않고, 계산기 진입가가 구간 밖이면 한 건입니다. */
+  const slotNow = state.activeSlot;
+  const defNow = (slotNow === 'h1' || slotNow === 'h2') ? hypOf(slotNow) : null;
+  const zn = defNow ? entryZoneOf(defNow, plan) : null;
   openSheet(
     '<div class="sh-grip"></div>' +
     '<div class="sh-t">⏳ ' + symOf(state.sym).code + ' ' + sideKr + ' 지정가 예약주문</div>' +
@@ -11091,7 +11299,9 @@ function openOrderSheet(kindArg){
       '<div class="sh-row"><span class="sh-k">TP / SL</span><span class="sh-v">1차 <b>' + fmtPx(plan.t1) + '</b> · 2차 <b>' + fmtPx(plan.t2) + '</b> · SL <b>' + fmtPx(plan.stop) + '</b></span></div>' +
     '</div>' +
     '<label class="sh-lbl" for="shLimit">지정가 (계산기 진입가 — 그 자리에 걸어 둘 가격)</label>' +
-    '<input class="sh-inp" id="shLimit" type="number" inputmode="decimal" step="any" min="0" value="' + plan.entry + '">' +
+    '<input class="sh-inp" id="shLimit" type="number" inputmode="decimal" step="any" min="0" value="' + plan.entry + '"' + (zn ? ' disabled' : '') + '>' +
+    (zn ? '<label class="sh-chk" for="shSplit"><input type="checkbox" id="shSplit" checked><span>진입 구간 <b>' + fmtPx(zn.lo) + '~' + fmtPx(zn.hi) + '</b> 양 끝에 2번 나눠 걸기 — ' +
+          '<b>' + fmtPx(zn.near) + '</b>(가까운 끝) · <b>' + fmtPx(zn.far) + '</b>(먼 끝), 증거금 절반씩</span></label>' : '') +
     '<label class="sh-lbl" for="shOMargin">증거금 (USDT)</label>' +
     '<input class="sh-inp" id="shOMargin" type="number" inputmode="decimal" step="any" min="0" value="' + mgDef + '">' +
     '<div id="shOPrev" style="font-size:11.5px;line-height:1.5;color:var(--dim2);margin:-2px 0 8px"></div>' +
@@ -11103,20 +11313,59 @@ function openOrderSheet(kindArg){
     const el = $('#shOPrev');
     if (!el) return;
     const px = parseFloat(($('#shLimit') || {}).value), mg = parseFloat(($('#shOMargin') || {}).value);
+    const split = !!(zn && $('#shSplit') && $('#shSplit').checked);
+    const li = $('#shLimit');
+    if (li) li.disabled = split;
+    if (split){
+      const half = Math.round(mg / 2 * 100) / 100;
+      el.innerHTML = isNum(mg) && mg > 0
+        ? '예약주문 <b>2건</b> — ' + fmtPx(zn.near) + '에 ' + half + ' U · ' + fmtPx(zn.far) + '에 ' + half + ' U (각 ' + lev + '배, 주문금액 합계 ' +
+          (Math.round(half * 2 * lev * 100) / 100).toLocaleString('en-US') + ' USDT) · 손익비 3:1은 불리한 끝 ' + fmtPx(zn.worst) + ' 기준입니다.'
+        : '증거금을 넣으면 두 건으로 나눠 계산합니다.';
+      return;
+    }
     el.innerHTML = isNum(px) && px > 0 && isNum(mg) && mg > 0
       ? '주문금액 <b>' + (Math.round(mg * lev * 100) / 100).toLocaleString('en-US') + ' USDT</b> = 증거금 ' + (Math.round(mg * 100) / 100) + ' × ' + lev + '배 · 손익비는 계산기 값을 그대로 씁니다.'
       : '지정가와 증거금을 넣으면 주문금액을 계산합니다.';
   };
   ['#shLimit', '#shOMargin'].forEach(sel => { const el = $(sel); if (el) el.addEventListener('input', prev); });
+  const spEl = $('#shSplit');
+  if (spEl) spEl.addEventListener('change', prev);
   prev();
   $('#sheetBd').onclick = closeSheet;
   $('#shCancel').addEventListener('click', closeSheet);
   $('#shOk').addEventListener('click', () => {
     const px = parseFloat(($('#shLimit') || {}).value);
     const mg = parseFloat(($('#shOMargin') || {}).value);
-    if (!isNum(px) || px <= 0){ toast('지정가 확인', '0보다 큰 지정가를 넣어 주세요.'); return; }
+    const split = !!(zn && $('#shSplit') && $('#shSplit').checked);
+    if (!split && (!isNum(px) || px <= 0)){ toast('지정가 확인', '0보다 큰 지정가를 넣어 주세요.'); return; }
     if (!isNum(mg) || mg <= 0){ toast('증거금 확인', '0보다 큰 증거금을 넣어 주세요.'); return; }
     const note = (((($('#shONote') || {}).value) || '')).trim().slice(0, 80);
+    if (split){
+      /* 구간 양 끝 2건 — 가까운 끝(먼저 닿음) · 먼 끝, 증거금 절반씩 */
+      const sideV = plan.side === 'long' ? 'long' : 'short';
+      const half = Math.round(mg / 2 * 100) / 100;
+      const legs = [{ px: ordRound(zn.near, state.sym), n: 1, kr: '가까운 끝' }, { px: ordRound(zn.far, state.sym), n: 2, kr: '먼 끝' }];
+      const isDup = L => pendingOrders(state.sym).some(x => x.side === sideV && x.kind === 'entry' && Math.abs(x.price - L.px) / Math.max(1e-9, L.px) < 0.00002);
+      const todo = legs.filter(L => !isDup(L));
+      if (!todo.length){ toast('이미 같은 예약주문', '진입 구간 ' + fmtPx(zn.lo) + '~' + fmtPx(zn.hi) + ' 양 끝 예약주문이 이미 대기 중입니다.'); return; }
+      closeSheet();
+      todo.forEach(L => {
+        addOrder({
+          id: orderIdNew(), sym: state.sym, code: symOf(state.sym).code,
+          side: sideV, kind: 'entry',
+          price: L.px, margin: half, lev: lev,
+          stop: plan.stop, t1: plan.t1, t2: plan.t2, feeMode: 'maker',
+          source: planSourceTag(),
+          at: Date.now(), note: ((note ? note + ' · ' : '') + '진입 구간 ' + L.n + '/2 ' + L.kr).slice(0, 80),
+          status: 'pending', hitAt: 0
+        });
+      });
+      renderPosition();
+      toast('⏳ 예약주문 ' + todo.length + '건 등록', symOf(state.sym).code + ' ' + orderTypeKr({ side: plan.side }) + ' 진입 구간 ' + fmtPx(zn.lo) + '~' + fmtPx(zn.hi) +
+        ' 양 끝 · 증거금 ' + half + ' U씩' + (todo.length < legs.length ? ' (한 건은 이미 대기 중)' : '') + ' — 매매기록 탭 ⏳ 예약주문에서 체결·취소할 수 있습니다.');
+      return;
+    }
     const dup = pendingOrders(state.sym).some(x => x.side === (plan.side === 'long' ? 'long' : 'short') && x.kind === 'entry' && Math.abs(x.price - px) / Math.max(1e-9, px) < 0.00002);
     if (dup){ toast('이미 같은 예약주문', fmtPx(px) + ' 지정가 ' + (plan.side === 'long' ? '롱' : '숏') + ' 예약주문이 이미 대기 중입니다.'); return; }
     closeSheet();

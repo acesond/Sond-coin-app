@@ -1583,6 +1583,56 @@ def auto1_refs(candles, price):
 
 # ---------------------------------------------------------------- 3중 점검
 
+# ---------------------------------------------------------------- 진입 구간(채널) — 2026-12-22
+# 성훈님 요청: 「진입가격을 딱 정해진 점이 아니라 어떤 가격과 가격 사이의 채널 같은 걸로」
+# 웹앱 entryZoneOf()와 같은 규칙입니다. 가설에 "zone": [아래 끝, 위 끝] 이 있으면(피클이 가설마다 씀)
+#   · 도달 = 현재가가 구간 안 (구간에는 ±0.2% 여유를 더하지 않음)
+#   · 거리 = 가까운 끝까지 · 근접(1%)·접근중(3%)도 구간 끝 기준
+#   · 손익비 3:1 규칙 = 구간의 불리한 끝 (롱 = 위 끝, 숏 = 아래 끝)
+#   · 돌파·이탈(br)은 지금처럼 돌파 쪽으로 1.0%까지 + 1H 종가 확인
+# zone 이 없거나 잘못됐으면(아래 ≥ 위, 진입가가 구간 밖, 손절·1차 목표가 구간에 걸림) 진입가 ±0.2% 띠 — 지금과 같음.
+def entry_zone_of(hy):
+    if not hy:
+        return None
+    raw = hy.get("zone")
+    if not isinstance(raw, (list, tuple)) or len(raw) != 2:
+        return None
+    lo, hi = raw[0], raw[1]
+    if not is_num(lo) or not is_num(hi) or not (lo > 0) or not (hi > lo):
+        return None
+    entry = hy.get("entry")
+    if not is_num(entry) or entry < lo or entry > hi:
+        return None
+    long = hy.get("kind") == "long"
+    stop, t1 = hy.get("stop"), hy.get("t1")
+    if is_num(stop) and ((stop >= lo) if long else (stop <= hi)):
+        return None
+    if is_num(t1) and ((t1 <= hi) if long else (t1 >= lo)):
+        return None
+    return {"lo": lo, "hi": hi, "entry": entry, "long": long,
+            "near": hi if long else lo,      # 먼저 닿는 끝
+            "far": lo if long else hi,       # 이 끝을 넘으면 «지남»
+            "worst": hi if long else lo,     # 손익비가 가장 나쁜 끝
+            "widthPct": (hi - lo) / entry * 100}
+
+
+def entry_gap_pct(price, entry, z):
+    """현재가 → 진입 자리까지 % (+ = 현재가가 위). 구간이면 가까운 끝까지(안이면 0), 아니면 진입가까지."""
+    if not is_num(price) or price <= 0:
+        return None
+    if z:
+        if price > z["hi"]:
+            return (price - z["hi"]) / z["hi"] * 100
+        if price < z["lo"]:
+            return (price - z["lo"]) / z["lo"] * 100
+        return 0.0
+    return (price - entry) / entry * 100 if (is_num(entry) and entry > 0) else None
+
+
+def zone_txt(z, dp):
+    return fmt_px(z["lo"], dp) + "~" + fmt_px(z["hi"], dp)
+
+
 # 가설 진입 구간 실제 일치 — 현재가가 그 방향 가설의 진입가 근처인가.
 # 요청(2026-11-26): 「타점 도달(3/3)」은 근거가 겹쳐도 현재가가 그 가설의 진입 구간에
 # 실제로 들어와 있을 때만 성립합니다.
@@ -1603,7 +1653,7 @@ def hyp_zone_match(side, price, sym):
         entry = hy.get("entry")
         if not is_num(entry) or entry <= 0:
             continue
-        gap_pct = (price - entry) / entry * 100
+        gap_pct = entry_gap_pct(price, entry, entry_zone_of(hy))   # 진입 구간이면 가까운 끝까지
         in_zone = abs(gap_pct) <= ZONE_MATCH_TOL
         cand = {"inZone": in_zone, "entry": entry, "slot": slot, "gapPct": gap_pct}
         if pick is None:
@@ -1646,8 +1696,9 @@ def gate_plan_pick(side, price, sym):
         if not is_num(entry) or entry <= 0:
             continue
         stop, t1 = hy.get("stop"), hy.get("t1")
-        cs.append({"slot": slot, "entry": entry, "stop": stop, "t1": t1, "t2": hy.get("t2"),
-                   "gapPct": (price - entry) / entry * 100,
+        z = entry_zone_of(hy)
+        cs.append({"slot": slot, "entry": entry, "stop": stop, "t1": t1, "t2": hy.get("t2"), "zone": z,
+                   "gapPct": entry_gap_pct(price, entry, z),
                    "voided": bool(is_num(stop) and ((price <= stop) if long else (price >= stop))),
                    "expired": bool(is_num(t1) and ((price >= t1) if long else (price <= t1)))})
     if not cs:
@@ -1664,7 +1715,7 @@ def entry_gate(side, price, sym, candles=None):
     g = {"ok": False, "side": side, "stage": "none", "hit": False, "arrived": False,
          "entry": None, "slot": None, "stop": None, "t1": None, "t2": None,
          "gapPct": None, "absGap": None, "brk": False, "brkConfirmed": False,
-         "label": "대기", "text": ""}
+         "zone": None, "place": "", "label": "대기", "text": ""}
     if not pick:
         g["text"] = "가설·시세 대기"
         return g
@@ -1678,11 +1729,16 @@ def entry_gate(side, price, sym, candles=None):
         g["brkConfirmed"] = bool((last["c"] >= g["entry"]) if long else (last["c"] <= g["entry"]))
     voided = bool(pick["voided"])
     expired = bool(pick["expired"])
-    lo = -ENTRY_BREAK_TOL if (g["brk"] and not long) else -ENTRY_HIT_TOL
-    hi = ENTRY_BREAK_TOL if (g["brk"] and long) else ENTRY_HIT_TOL
-    g["arrived"] = bool(lo <= g["gapPct"] <= hi)
+    z = pick.get("zone")
+    tol = 0.0 if z else ENTRY_HIT_TOL               # 진입 구간이면 구간 안이어야 도달
+    hit_lo = -ENTRY_BREAK_TOL if (g["brk"] and not long) else -tol
+    hit_hi = ENTRY_BREAK_TOL if (g["brk"] and long) else tol
+    g["arrived"] = bool(hit_lo <= g["gapPct"] <= hit_hi)
     dp = (SYM_BY_ID.get(sym) or {}).get("dp", 2)   # 종목별 소수 자릿수 (DOGE 5 · BTC 1)
     px = fmt_px(g["entry"], dp)
+    place = ("진입 구간 " + zone_txt(z, dp)) if z else ("진입가 " + px)
+    g["zone"] = z
+    g["place"] = place
     if voided:
         g.update({"stage": "void", "label": "무효",
                   "text": ("롱 손절선 " if long else "숏 손절선 ") + fmt_px(g["stop"], dp) + (" 이탈" if long else " 넘음") + " — 가설 무효"})
@@ -1692,19 +1748,23 @@ def entry_gate(side, price, sym, candles=None):
     elif g["arrived"]:
         if g["brk"] and not g["brkConfirmed"]:
             g.update({"stage": "confirm", "label": "종가 확인 대기",
-                      "text": "진입선 " + px + " 도달 — 1H 확정 종가가 선 밖에서 마감해야 인정"})
+                      "text": ((place + " · ") if z else "") + "진입선 " + px + " 도달 — 1H 확정 종가가 선 밖에서 마감해야 인정"})
+        elif z:
+            g.update({"stage": "hit", "hit": True, "label": "도달",
+                      "text": (place + " 안 — 도달") if g["absGap"] == 0
+                              else (place + (" 위 " if g["gapPct"] > 0 else " 아래 ") + f"{g['absGap']:.2f}% — 도달")})
         else:
             g.update({"stage": "hit", "hit": True, "label": "도달",
                       "text": "진입가 " + px + " 도달 (" + f"{g['absGap']:.2f}% 차)"})
     elif g["absGap"] <= ENTRY_NEAR_TOL:
         g.update({"stage": "near", "label": "근접",
-                  "text": "진입가 " + px + "까지 " + f"{g['absGap']:.2f}%"})
+                  "text": place + "까지 " + f"{g['absGap']:.2f}%"})
     elif g["absGap"] <= ENTRY_APPROACH_TOL:
         g.update({"stage": "approach", "label": "접근중",
-                  "text": "진입가 " + px + "까지 " + f"{g['absGap']:.2f}%"})
+                  "text": place + "까지 " + f"{g['absGap']:.2f}%"})
     else:
         g.update({"stage": "far", "label": "대기",
-                  "text": "진입가 " + px + "까지 " + f"{g['absGap']:.2f}%"})
+                  "text": place + "까지 " + f"{g['absGap']:.2f}%"})
     return g
 
 
@@ -1772,11 +1832,17 @@ def timing_rr(sym, side, branch, price):
     r1 = (((t1 - price) if sg > 0 else (price - t1)) / risk) if risk > 0 else None
     r2 = ((((t2 - price) if sg > 0 else (price - t2)) / risk) if (risk > 0 and is_num(t2)) else None)
     re1, re2 = ratio(t1, entry), ratio(t2, entry)
+    # 진입 구간(피클)이면 3:1 규칙은 구간의 불리한 끝으로 봅니다 (웹앱 entryTiming 과 같음)
+    zt = entry_zone_of(slot)
+    w1 = ratio(t1, zt["worst"]) if zt else None
+    w2 = ratio(t2, zt["worst"]) if zt else None
     return {"slot": slot.get("id"), "title": slot.get("title"), "tag": slot.get("tag"),
             "entry": entry, "stop": stop, "t1": t1, "t2": t2,
             "risk": abs(risk), "rew1": abs(t1 - price), "r1": r1, "r2": r2,
             "best": max(r1 if r1 is not None else -9, r2 if r2 is not None else -9),
-            "rrEntry": "%.1f" % max(re1 or 0, re2 or 0)}
+            "rrEntry": "%.1f" % max(re1 or 0, re2 or 0),
+            "zone": zt, "w1": w1, "w2": w2,
+            "wBest": max(w1 if w1 is not None else -9, w2 if w2 is not None else -9) if zt else None}
 
 
 def break_targets(sym):
@@ -1847,11 +1913,13 @@ def entry_timing(a, cs1):
             goal = fmt_lv(g.get("entry"), dp) if is_num(g.get("entry")) else "진입 구간"
             # 웹앱과 같게 — ‘종가 확인 대기(confirm)’만 분기를 남기고 근접·접근중·대기는 branch:'none'
             br_keep = branch if st == "confirm" else "none"
+            # gate 문구에 이미 «진입가(또는 진입 구간) …까지 x%» 가 들어 있어 그대로 씁니다 (2026-12-22 —
+            # 예전에는 같은 거리를 한 번 더 붙이면서 «%%» 가 그대로 찍혔습니다)
+            dist_txt = g.get("text") or ((g.get("place") or ("진입가 " + goal))
+                                         + (("까지 " + ("%.2f" % gap) + "%") if is_num(gap) else ""))
             out.update({"state": "wait", "branch": br_keep,
                         "label": "⏳ " + side_kr + " " + (g.get("label") or "대기") + " — 아직 타점 아님",
-                        "detail": (g.get("text") or "") + " — 진입가 " + goal
-                                  + (("까지 " + ("%.2f" % gap) + "%%") if is_num(gap) else "")
-                                  + ". " + last_txt + cur_txt + "."})
+                        "detail": dist_txt + ". " + last_txt + cur_txt + "."})
         return out
 
     # 근거 2/3 — 한 개 더 + 정각 마감 대기
@@ -1871,9 +1939,18 @@ def entry_timing(a, cs1):
 
     rr = timing_rr(sym, a.get("side"), branch, price)
     out["rr"] = rr
-    rr_txt = (lambda r: "1차 " + ("–" if r["r1"] is None else "%.1f" % r["r1"])
-              + ":1 · 2차 " + ("–" if r["r2"] is None else "%.1f" % r["r2"]) + ":1")(rr) if rr else ""
-    rr_blocked = bool(rr and rr["best"] < 3)
+    rr_pair = (lambda x, y: "1차 " + ("–" if x is None else "%.1f" % x) + ":1 · 2차 " + ("–" if y is None else "%.1f" % y) + ":1")
+    rr_zone = bool(rr and rr.get("zone"))
+    rr_txt = (rr_pair(rr["w1"], rr["w2"]) if rr_zone else rr_pair(rr["r1"], rr["r2"])) if rr else ""
+    rr_basis = ("구간 불리한 끝 " + fx(rr["zone"]["worst"]) + " 기준") if rr_zone else "현재가 기준"
+    rr_blocked = bool(rr and ((rr["wBest"] < 3) if rr_zone else (rr["best"] < 3)))
+    rr_detail = (lambda: ("확인 캔들은 있지만 진입 구간 " + fx(rr["zone"]["lo"]) + "~" + fx(rr["zone"]["hi"])
+                          + "의 불리한 끝 " + fx(rr["zone"]["worst"]) + "에서 손익비가 " + rr_txt
+                          + " — 구간 어디서 체결돼도 3:1을 넘어야 들어갑니다. 이 구간은 건너뛰세요.")
+                 if rr_zone else
+                 ("확인 캔들은 있지만 지금 가격(" + fx(price) + ")으로 들어가면 손절까지 "
+                  + fx(rr["risk"]) + " · 1차까지 " + fx(rr["rew1"]) + "뿐입니다. 진입가 "
+                  + fx(rr["entry"]) + "까지 되돌려 주거나(그 자리 손익비 " + rr["rrEntry"] + ":1) 건너뛰세요."))
 
     if branch == "br":
         if last and is_num(last["c"]) and last["c"] >= z["brkup"]:
@@ -1908,10 +1985,8 @@ def entry_timing(a, cs1):
                                   + fx(price) + "가 넘었습니다 — 그 음봉·윗꼬리는 더 이상 확인이 아닙니다. 다음 1H 봉이 다시 밀려 마감하는지 기다리세요."})
             return out
         if (bear_at_zone or wick_at_zone) and rr_blocked:
-            out.update({"state": "wait", "label": "📉 손익비 미달 — 현재가 기준 " + rr_txt + " (최소 3:1)",
-                        "detail": "확인 캔들은 있지만 지금 가격(" + fx(price) + ")으로 들어가면 손절까지 "
-                                  + fx(rr["risk"]) + " · 1차까지 " + fx(rr["rew1"]) + "뿐입니다. 진입가 "
-                                  + fx(rr["entry"]) + "까지 되돌려 주거나(그 자리 손익비 " + rr["rrEntry"] + ":1) 건너뛰세요."})
+            out.update({"state": "wait", "label": "📉 손익비 미달 — " + rr_basis + " " + rr_txt + " (최소 3:1)",
+                        "detail": rr_detail()})
             return out
         if bear_at_zone or wick_at_zone:
             out.update({"state": "go", "gonow": True, "label": GONOW_LABEL["short"],
@@ -1942,10 +2017,8 @@ def entry_timing(a, cs1):
                               + fx(price) + "가 깼습니다 — 그 양봉·아래꼬리는 더 이상 확인이 아닙니다. 다음 1H 봉이 다시 받쳐 마감하는지 기다리세요."})
         return out
     if (bull_at_zone or low_wick) and price > z["warnL"] and rr_blocked:
-        out.update({"state": "wait", "label": "📉 손익비 미달 — 현재가 기준 " + rr_txt + " (최소 3:1)",
-                    "detail": "확인 캔들은 있지만 지금 가격(" + fx(price) + ")으로 들어가면 손절까지 "
-                              + fx(rr["risk"]) + " · 1차까지 " + fx(rr["rew1"]) + "뿐입니다. 진입가 "
-                              + fx(rr["entry"]) + "까지 되돌려 주거나(그 자리 손익비 " + rr["rrEntry"] + ":1) 건너뛰세요."})
+        out.update({"state": "wait", "label": "📉 손익비 미달 — " + rr_basis + " " + rr_txt + " (최소 3:1)",
+                    "detail": rr_detail()})
         return out
     if (bull_at_zone or low_wick) and price > z["warnL"]:
         out.update({"state": "go", "gonow": True, "label": GONOW_LABEL["long"],
@@ -2211,9 +2284,11 @@ def alert_body(a, sym_meta, tk):
             if hyp is None or abs(h[k]["entry"] - a["price"]) < abs(hyp["entry"] - a["price"]):
                 hyp = h[k]
     rr = ""
+    hz = entry_zone_of(hyp) if hyp else None      # 진입 구간이면 손익비는 불리한 끝 기준
     if hyp:
-        risk = abs(hyp["entry"] - hyp["stop"])
-        rr = f" · 손익비 {abs(hyp['t1'] - hyp['entry']) / risk:.2f}:1" if risk else ""
+        base = hz["worst"] if hz else hyp["entry"]
+        risk = abs(base - hyp["stop"])
+        rr = (f" · 손익비 {abs(hyp['t1'] - base) / risk:.2f}:1" + ("(불리한 끝)" if hz else "")) if risk else ""
 
     lines = []
     lines.append(f"{sym_meta['code']} {sym_meta['name']} · {side_kr} 근거 {a['best']}/3 — {a['label']}")
@@ -2254,11 +2329,13 @@ def alert_body(a, sym_meta, tk):
     lines.append(f"③ 다이버전스 {mark(chk['div'])} — " + ("1H·4H " + ("하락" if a["side"] == "short" else "상승") + " 다이버전스" if chk["div"] else "1H·4H 다이버전스 없음"))
     g = a.get("gate") or {}
     if g.get("ok"):
-        lines.append(f"진입 자리 {mark(g.get('hit'))} — {g.get('text')} (±0.2% 안에 실제 도달해야 타점)")
+        rule = "구간 안에 들어와야 타점" if g.get("zone") else f"±{ENTRY_HIT_TOL:g}% 안에 실제 도달해야 타점"
+        lines.append(f"진입 자리 {mark(g.get('hit'))} — {g.get('text')} ({rule})")
     lines.append("")
     if hyp:
         lines.append(f"기준 가설 · {hyp['title']} ({hyp['tag']})")
-        lines.append(f"진입 {p(hyp['entry'])} · 손절 {p(hyp['stop'])} · 1차 {p(hyp['t1'])} · 2차 {p(hyp['t2'])}{rr}")
+        ent = (f"진입 구간 {p(hz['lo'])}~{p(hz['hi'])}") if hz else f"진입 {p(hyp['entry'])}"
+        lines.append(f"{ent} · 손절 {p(hyp['stop'])} · 1차 {p(hyp['t1'])} · 2차 {p(hyp['t2'])}{rr}")
     rsi = a["rsi"]
     lines.append("RSI 1D {0:.1f} · 4H {1:.1f} · 1H {2:.1f}".format(rsi["1D"], rsi["4H"], rsi["1H"]))
     lines.append("자리 — " + a["zone"]["text"])
@@ -2377,10 +2454,17 @@ def gonow_body(a, sym_meta, tm, tk):
         lines.append(f"목표 — 1차 {p(l1 if l1 is not None else z['ext'])} · 2차 {p(l2) if l2 is not None else '—'}")
     elif rr:
         lines.append(f"기준 가설 — {rr.get('title', '')} ({rr.get('tag', '')})")
-        lines.append(f"진입 {p(rr['entry'])} · 손절 {p(rr['stop'])} · 1차 {p(rr['t1'])} · 2차 {p(rr['t2'])}")
+        zr = rr.get("zone")
+        ent = (f"진입 구간 {p(zr['lo'])}~{p(zr['hi'])}") if zr else f"진입 {p(rr['entry'])}"
+        lines.append(f"{ent} · 손절 {p(rr['stop'])} · 1차 {p(rr['t1'])} · 2차 {p(rr['t2'])}")
         r1 = "–" if rr.get("r1") is None else "%.1f" % rr["r1"]
         r2 = "–" if rr.get("r2") is None else "%.1f" % rr["r2"]
-        lines.append(f"현재가 기준 손익비 1차 {r1}:1 · 2차 {r2}:1 (3:1 이상 확인 · 진입가 기준 {rr.get('rrEntry', '–')}:1)")
+        if zr:
+            w1 = "–" if rr.get("w1") is None else "%.1f" % rr["w1"]
+            w2 = "–" if rr.get("w2") is None else "%.1f" % rr["w2"]
+            lines.append(f"구간 불리한 끝 {p(zr['worst'])} 기준 손익비 1차 {w1}:1 · 2차 {w2}:1 (3:1 이상 확인 · 현재가 기준 {r1}:1 · {r2}:1)")
+        else:
+            lines.append(f"현재가 기준 손익비 1차 {r1}:1 · 2차 {r2}:1 (3:1 이상 확인 · 진입가 기준 {rr.get('rrEntry', '–')}:1)")
     lines.append("")
     lines.append(f"근거 {a.get('best')}/3 · 진입 자리 ✓" + ((" " + g.get("text")) if g.get("text") else ""))
     lines.append("")
@@ -2774,9 +2858,31 @@ def scan_orders(feed, verbose=True, url=SYNC_URL, orders=None, deadline=None):
                     "tags": "warning,bell" if cond["key"] != "reach" else "dart,bell",
                     "facts": {"orderId": ev["id"], "sym": sym, "side": ev["side"],
                               "limit": ev["limit"], "price": ev["price"], "cond": cond["key"],
-                              "source": ev["source"]}
+                              "source": ev["source"]},
+                    "kind": ev["kind"]
                 })
+    res["alerts"] = merge_twin_order_alerts(res["alerts"])
     return res
+
+
+def merge_twin_order_alerts(alerts):
+    """진입 구간 양 끝에 나눠 건 예약주문 2건(같은 종목·방향·출처·종류)은 «관점» 알림을 한 번으로 묶습니다.
+    (2026-12-22 — 무효화선 근접·돌파·관점 식음은 두 주문에 똑같이 해당해 같은 푸시가 두 번 오던 것을 막음)
+    지정가 도달(reach)은 어느 쪽이 닿았는지가 중요해 주문마다 따로 둡니다."""
+    out, first = [], {}
+    for al in alerts or []:
+        if al.get("cond") == "reach":
+            out.append(al)
+            continue
+        k = (al.get("sym"), al.get("side"), al.get("source"), al.get("kind"), al.get("cond"))
+        if k in first:
+            f = first[k]
+            f.setdefault("twins", []).append(al.get("orderId"))
+            f["body"] = (f.get("body") or "") + "\n· 같은 방향 예약주문 " + fmt_px(al.get("limit"), al.get("dp", 2)) + "도 같은 상황입니다 (알림 1회로 묶음)."
+            continue
+        first[k] = al
+        out.append(al)
+    return out
 
 
 # ---------------------------------------------------------------- 상태(쿨다운)

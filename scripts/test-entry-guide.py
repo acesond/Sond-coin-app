@@ -43,6 +43,8 @@ GUIDE_MOD = block('/* ------------------------- 진입 설명 — 왜 이 가격
 SCN_MOD = block('function renderScenarios(){', '/* ------------------------- 수작업 가설의 나이', '가설 카드')
 AN_MOD = block('function renderAnalysis(a){', '/* 판정 카드의 한 줄 설명', '판정 카드')
 A1_MOD = block('function renderAuto1Verdict(a){', '/* 자동 1 판정 → 타점 계획', '자동 1 카드')
+# 진입 구간(채널) 도우미 — 2026-12-22. 블록만 떼어 돌리는 테스트도 index.html 의 같은 함수를 씁니다
+ZONE_FN = block('/* ── 진입 구간(채널) — 2026-12-22', '/* 같은 방향 가설 중', '진입 구간 도우미')
 
 PRELUDE = r"""
 function isNum(v){ return typeof v === 'number' && isFinite(v); }
@@ -71,6 +73,7 @@ globalThis.__dp = function(d){ __dp = d; };
 ctx = quickjs.Context()
 ctx.eval(PRELUDE)
 ctx.eval(HYP_MOD)
+ctx.eval(ZONE_FN)
 ctx.eval(GUIDE_MOD)
 ctx.eval(DRIVER)
 
@@ -136,7 +139,8 @@ ok('1-4 자동 1 카드도 같은 함수로 그린다',
 ok('1-5 자동 1 계산 전에는 자동 1 진입 설명을 비운다',
    "const gEl0 = $('#a1Guide');" in A1_MOD and 'if (gEl0) gEl0.innerHTML' in A1_MOD)
 ok('1-6 가설 카드(가설 1·2·3) 세 장 모두 dense 로 그린다',
-   'entryGuideHtml(def, p, price, { dense:true' in SCN_MOD and 'egStageOfPlan(p, price, { brk: slot === \'br\' })' in SCN_MOD)
+   'entryGuideHtml(def, p, price, { dense:true' in SCN_MOD
+   and 'egStageOfPlan(p, price, { brk: slot === \'br\', zone: zn })' in SCN_MOD)   # 2026-12-22 진입 구간도 함께 넘김
 ok('1-7 CSS — 네 단 위계(이름표·자리 칩·행동 색·손익 줄)',
    '.eguide{' in HTML and '.eguide-row{' in HTML and '.eguide-k{' in HTML
    and '.eguide-t{' in HTML and '.eguide-r{' in HTML and '.eguide-row.eg-act.go' in HTML
@@ -340,7 +344,7 @@ ok('8-2 완전 진입 조건 표도 그대로', 'renderEvGate(a)' in AN_MOD and 
 ok('8-3 자동 1 카드의 도표·차트·게이트도 그대로',
    'renderEvA1(v)' in A1_MOD and 'drawA1Chart(v)' in A1_MOD and 'renderVTiming(auto1Timing(v)' in A1_MOD)
 ok('8-4 가설 카드의 손익비·이 값으로 계산 버튼도 그대로',
-   "data-load=" in SCN_MOD and 'calcPlan(p)' in SCN_MOD and 'def.why' in SCN_MOD)
+   "data-load=" in SCN_MOD and 'calcPlan(zoneRrPlan(p, zn))' in SCN_MOD and 'def.why' in SCN_MOD)   # 2026-12-22 구간이면 불리한 끝 기준
 ok('8-5 진입 판정·알림 코드는 손대지 않았다',
    'function entryGate(side, price, sym, cs1h)' in HTML and 'const ENTRY_HIT_TOL = 0.2;' in HTML
    and 'function entryTiming(a, c1h)' in HTML and 'function auto1Verdict(' in HTML)

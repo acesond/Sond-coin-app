@@ -35,6 +35,8 @@ FEE_MOD = block('const FEE_RATES = { taker: 0.001, maker: 0.0004 };', '/* 가설
 import re as _re
 TOL_LINE = _re.search(r'^const ENTRY_HIT_TOL = [0-9.]+;', HTML, _re.M).group(0)
 HYP_HELP = TOL_LINE + '\n' + block("const HYP_ORDER = ['h1', 'h2', 'br'];", '/* 판정 카드 상단 진입 타이밍 박스', '가설 헬퍼')
+# 진입 구간(채널) 도우미 — 2026-12-22. 블록만 떼어 돌리는 테스트도 index.html 의 같은 함수를 씁니다
+ZONE_FN = block('/* ── 진입 구간(채널) — 2026-12-22', '/* 같은 방향 가설 중', '진입 구간 도우미')
 
 PRELUDE = r"""
 if (!globalThis.console) globalThis.console = { warn(){}, log(){} };
@@ -241,7 +243,7 @@ ok('B-8 isCandSym / candRR', isCandSym('BTCUSDT') === true && isCandSym('ETHUSDT
 
 CTX = quickjs.Context()
 CTX.set_memory_limit(256 * 1024 * 1024)
-for src in (PRELUDE, HYP_MOD, HYP_HELP, FEE_MOD, ORDER_MOD):
+for src in (PRELUDE, HYP_MOD, HYP_HELP, ZONE_FN, FEE_MOD, ORDER_MOD):
     CTX.eval(src)
 CTX.eval('globalThis.__run = function(){\n' + DRIVER + '\nreturn __out;\n};')
 rows = json.loads(CTX.eval('JSON.stringify(__run())'))
