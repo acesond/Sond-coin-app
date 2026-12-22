@@ -61,7 +61,11 @@ APP_URL = "https://acesond.github.io/Sond-coin-app/"
 KST = timezone(timedelta(hours=9))
 USER_AGENT = "sond-coin-alert/1.0 (+https://github.com/acesond/Sond-coin-app)"
 COOLDOWN_MIN = 60
-AUTO1_NEAR_PCT = 0.8   # 자동 1 진입가 ±0.8% 이내면 타점 도달 (수작업 가설의 ±1.0%와 별개)
+AUTO1_NEAR_PCT = 0.8   # 자동 1 진입가(구간이면 가까운 끝) ±0.8% 이내면 타점 도달 알림 (수작업 가설의 ±1.0%와 별개)
+# 자동 1 진입 구간(채널) — 웹앱 autoHypotheses() 와 같은 값 (2026-12-22)
+AUTO1_ZONE_K = 0.25     # 구간 반폭 = 1H ATR(14) × 0.25 (확정 1H 봉)
+AUTO1_ZONE_MIN = 0.1    # 반폭 하한 — 진입가의 0.1%
+AUTO1_ZONE_MAX = 0.4    # 반폭 상한 — 진입가의 0.4%
 HTTP_TIMEOUT = 25      # 시세·시트 HTTP 타임아웃(초). check.sh 에서는 줄여 씁니다.
 
 # 예약주문(지정가 대기) 관점 감시
@@ -1523,6 +1527,22 @@ def neowave_reduce_hint(waves):
 #   직전에 완성된 4H 모노웨이브 m1의 방향으로 재개를 노리는 자리 — 0.5 → 0.618 → 0.786
 #   되돌림 중 아직 닿지 않은 가장 얕은 자리가 진입가입니다. 파동 무효선은 m1 시작점(100% 되돌림).
 #   판정(3중 점검)에는 반영되지 않는 참고 후보라, 알림 본문에도 그 사실을 적습니다.
+#   진입 구간(2026-12-22) — 진입가 ± 1H ATR(14)의 1/4 (진입가의 0.1~0.4%). 구간 안에 있는 동안은 그 자리를
+#   유지하고, 먼 끝을 지나야 다음 되돌림으로 넘어갑니다. 1H 확정봉이 15개 미만이면 구간 없이 예전 방식.
+def auto1_atr1h(candles):
+    cs = [c for c in ((candles or {}).get("1H") or []) if c.get("conf")]
+    if len(cs) < 15:
+        return None
+    v = calc_atr(cs, 14)[-1]
+    return v if (is_num(v) and v > 0) else None
+
+
+def auto1_zone_half(entry, atr1h):
+    if not is_num(entry) or entry <= 0 or not is_num(atr1h) or atr1h <= 0:
+        return None
+    return min(entry * AUTO1_ZONE_MAX / 100, max(entry * AUTO1_ZONE_MIN / 100, AUTO1_ZONE_K * atr1h))
+
+
 def auto1_candidate(sym, price, candles):
     cs = (candles or {}).get("4H") or []
     if len(cs) < 60:
@@ -1543,21 +1563,37 @@ def auto1_candidate(sym, price, candles):
         return m1["endPrice"] - d1 * m1["len"] * r
 
     margin = 0.15 * atr
-    pick = next((r for r in (0.5, 0.618, 0.786) if (price - lvl(r)) * d1 > margin), None)
+    a1h = auto1_atr1h(candles)                           # 1H ATR(14) — 진입 구간 폭
+
+    def w_of(r):
+        return auto1_zone_half(lvl(r), a1h)
+
+    if a1h is not None:     # 구간이 있으면 «이미 닿은 자리» = 구간의 먼 끝을 지나간 자리
+        pick = next((r for r in (0.5, 0.618, 0.786) if (price - lvl(r)) * d1 > -w_of(r)), None)
+    else:                   # 예전처럼 0.15 ATR 앞
+        pick = next((r for r in (0.5, 0.618, 0.786) if (price - lvl(r)) * d1 > margin), None)
     r = 0.786 if pick is None else pick
     entry = lvl(r)
     stop = (m1["startPrice"] if r == 0.786 else lvl(0.786)) - d1 * 0.2 * atr
     voided = (price - m1["startPrice"]) * d1 <= 0     # 100% 되돌림 넘으면 파동 무효
     t1 = m1["endPrice"]                                  # 1차 = 직전 극값
     t2 = m1["startPrice"] + d1 * m1["len"] * 1.618     # 2차 = m1 길이 1.618배 확장
-    gap = (price - entry) / entry * 100 if entry else None
+    zw = w_of(r) if a1h is not None else None
+    # 진입 구간 — 손절·1차 목표가 구간에 걸리면 쓰지 않습니다(entry_zone_of 와 같은 검사)
+    zi = (entry_zone_of({"kind": side, "entry": entry, "stop": stop, "t1": t1, "zone": [entry - zw, entry + zw]})
+          if zw is not None else None)
+    zone = [zi["lo"], zi["hi"]] if zi else None
+    gap = entry_gap_pct(price, entry, zi) if entry else None
     near = bool(is_num(gap) and abs(gap) <= AUTO1_NEAR_PCT and not voided)
-    risk = abs(entry - stop)
+    base = zi["worst"] if zi else entry                 # 구간이면 손익비는 불리한 끝 기준
+    risk = abs(base - stop)
     return {
         "ok": True, "sym": sym, "side": side, "dir": d1, "r": r,
         "entry": entry, "stop": stop, "t1": t1, "t2": t2,
-        "rr1": (abs(t1 - entry) / risk if risk else None),
-        "rr2": (abs(t2 - entry) / risk if risk else None),
+        "zone": zone, "zoneW": zw if zone else None, "atr1h": a1h,
+        "worst": base if zi else None, "inZone": bool(zi and gap == 0),
+        "rr1": (abs(t1 - base) / risk if risk else None),
+        "rr2": (abs(t2 - base) / risk if risk else None),
         "atr": atr, "voided": bool(voided), "weak": pick is None,
         "gapPct": gap, "near": near, "price": price, "waves": len(waves),
         "m1": {"id": m1["id"], "len": m1["len"], "bars": m1["bars"], "dir": d1,
@@ -2395,12 +2431,20 @@ def auto1_body(a, sym_meta, tk, refs):
     else:
         lines.append(f"{sym_meta['code']} {sym_meta['name']} · 현재가 {px(a['price'])}  ·  {now_kst():%m/%d %H:%M} KST")
     lines.append("")
-    lines.append(f"진입 {p(a['entry'])} ({r_pct} 되돌림) — 현재가 {a['gapPct']:+.2f}% 차이")
+    zone = a.get("zone")
+    if zone:
+        where = ("구간 안" if a.get("inZone") else
+                 f"현재가가 구간 {'위' if (a.get('gapPct') or 0) > 0 else '아래'} {abs(a['gapPct']):.2f}%")
+        lines.append(f"진입 구간 {p(zone[0])}~{p(zone[1])} ({r_pct} 되돌림 {p(a['entry'])} ± 1H ATR 1/4) — {where}")
+    else:
+        lines.append(f"진입 {p(a['entry'])} ({r_pct} 되돌림) — 현재가 {a['gapPct']:+.2f}% 차이")
     rr = ""
     if is_num(a.get("rr1")):
         rr += f" · 손익비 1차 {a['rr1']:.2f}:1"
     if is_num(a.get("rr2")):
         rr += f" · 2차 {a['rr2']:.2f}:1"
+    if rr and zone:
+        rr += f" (불리한 끝 {p(a['worst'])} 기준)"
     lines.append(f"손절 {p(a['stop'])} · 1차 목표 {p(a['t1'])} · 2차 {p(a['t2'])}{rr}")
     lines.append("")
     lines.append(f"파동 — 4H {m1['id']} {side_kr} {p(m1['startPrice'])} → {p(m1['endPrice'])} "

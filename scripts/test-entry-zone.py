@@ -14,6 +14,7 @@
    D) 돌파·이탈(br) — 구간 밖 돌파 쪽 1.0%까지 + 1H 종가 확인
    E) 알림(ntfy_alert.py) — 같은 가격에서 도달·거리·문구가 웹앱과 같다 · timing_rr 불리한 끝
    G) 진입 타이밍 박스 ↔ 1H 마감 알림 — 불리한 끝 3:1 로 «✅ 지금 진입»을 막는지 (구간 없으면 그대로)
+   H) 자동 1 진입 구간 — 1H ATR 1/4 폭 · 구간 안이면 자리 유지 · 웹앱 autoHypotheses ↔ 알림 auto1_candidate 같음
    F) 화면 연결 — 가설 카드 · 칩 손익비 · 진입 설명 · 차트 띠 · 예약주문 2건 · 피클 안내
 """
 import importlib.util
@@ -340,6 +341,97 @@ py_n = nt.entry_timing(a_short, cs_bear)
 ok('G-5 구간이 없으면 지금처럼 현재가 기준 5:1 → ✅ 지금 진입 (웹앱·알림 같음)',
    js_n['state'] == 'go' and py_n['state'] == 'go' and js_n['label'] == py_n['label'], (js_n, py_n['state']))
 nt.HYP_DATA['ZONE_DEF']['BTCUSDT'], nt.HYP_DATA['HYP']['BTCUSDT'] = _saved
+
+# ================================================================== H) 자동 1 진입 구간 — 웹앱 autoHypotheses ↔ 알림 auto1_candidate
+# 같은 4H·1H 캔들, 같은 현재가에서 되돌림 자리·진입 구간·거리가 같아야 합니다 (가짜 캔들로 결정적으로).
+CALC_MOD = block('function calcATR(cs, period){', '/* ------------------- 도달 예상 시간', 'calcATR')
+MONO_MOD = block('function extractMonowaves(cs, atr){', '/* 현재 선택 종목·차트 타임프레임 기준 모노웨이브', 'extractMonowaves')
+AUTO_MOD = block('/* 자동 1 진입 구간(채널) — 2026-12-22', '/* ------------------------- 자동 1 판정 — 수작업 판정 카드와 같은 3중 점검', 'autoHypotheses')
+
+
+def _mk4h():
+    """평평 → 하락(110→100) → 상승(100→120, m1) → 되돌림(120→112) — 4H 140봉"""
+    path = [110.0] * 60
+    path += [110 - 10 * (i + 1) / 16 for i in range(16)]
+    path += [100 + 20 * (i + 1) / 24 for i in range(24)]
+    path += [120 - 8 * (i + 1) / 40 for i in range(40)]
+    cs, prev = [], path[0]
+    for i, c in enumerate(path):
+        o = prev
+        cs.append({'t': 1765000000000 + i * 4 * 3600000, 'o': o, 'c': c, 'h': max(o, c) + 0.3, 'l': min(o, c) - 0.3, 'v': 1.0, 'conf': True})
+        prev = c
+    cs[-1]['conf'] = False
+    return cs
+
+
+def _mk1h(n=200, rng=0.8):
+    cs = []
+    for i in range(n):
+        base = 112 + (0.2 if i % 2 else -0.2)
+        cs.append({'t': 1765400000000 + i * 3600000, 'o': base, 'c': base + 0.1, 'h': base + rng / 2, 'l': base - rng / 2, 'v': 1.0, 'conf': i < n - 1})
+    return cs
+
+
+C4, C1 = _mk4h(), _mk1h()
+actx = quickjs.Context()
+actx.eval(T_PRE)
+actx.eval("""function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+function fmtPx(n){ return isNum(n) ? n.toFixed(2) : '—'; }
+const state = { sym:'BTCUSDT', ana:null };""")
+actx.eval(TOL_LINE)
+actx.eval(ZONE_FN)
+actx.eval(CALC_MOD)
+actx.eval(MONO_MOD)
+actx.eval('function currentPrice(c){ return c.ticker.last; }')
+actx.eval(AUTO_MOD)
+actx.eval(r"""globalThis.__a1 = function(c4, c1, price){
+  const r = autoHypotheses({ sym:'BTCUSDT', mtf:{ '4H':c4, '1H':c1 }, ticker:{ last:price } });
+  if (!r.ok) return JSON.stringify({ ok:false, why:r.why });
+  const h = r.list[0];
+  const z = entryZoneOf(h, null);
+  return JSON.stringify({ ok:true, r:h.r, entry:h.entry, stop:h.stop, zone:h.zone, atr1h:h.atr1h, gap:entryGapPct(price, h.entry, z),
+                          m1:{ s:r.m1.startPrice, e:r.m1.endPrice } });
+};""")
+
+
+def js_a1(price, c1=None):
+    return json.loads(actx.eval('__a1(%s, %s, %s)' % (json.dumps(C4), json.dumps(C1 if c1 is None else c1), json.dumps(price))))
+
+
+base = js_a1(115.0)
+ok('H-0 가짜 캔들에서 자동 1 후보가 나온다 (m1 상승 · 롱)', base.get('ok') and base['m1']['e'] > base['m1']['s'], base)
+m_s, m_e = base['m1']['s'], base['m1']['e']
+lv = lambda r: m_e - (m_e - m_s) * r
+L5, L6 = lv(0.5), lv(0.618)
+W = 0.25 * base['atr1h']
+prices = {'0.5 위(접근)': L5 + 1.0, '0.5 구간 안': L5 + W * 0.3, '0.5 구간 아래(지남)': L5 - W * 1.5, '0.618 구간 안': L6 - W * 0.2}
+bad = []
+for nm, pr in prices.items():
+    a, b = js_a1(pr), nt.auto1_candidate('BTCUSDT', pr, {'4H': C4, '1H': C1})
+    same = (a['r'] == b['r'] and abs(a['entry'] - b['entry']) < 1e-9 and (a['zone'] is None) == (b['zone'] is None)
+            and (a['zone'] is None or (abs(a['zone'][0] - b['zone'][0]) < 1e-9 and abs(a['zone'][1] - b['zone'][1]) < 1e-9))
+            and abs((a['gap'] or 0) - (b['gapPct'] or 0)) < 1e-9)
+    if not same:
+        bad.append((nm, a, {k: b.get(k) for k in ('r', 'entry', 'zone', 'gapPct')}))
+ok('H-1 같은 캔들·가격 4곳에서 되돌림 자리·진입 구간·거리가 웹앱과 알림이 같다', not bad, bad[:2])
+a_in = js_a1(prices['0.5 구간 안'])
+ok('H-2 0.5 자리 구간 안 → 그 자리를 유지(r=0.5) · 거리 0 (예전엔 0.15ATR 앞에서 0.618로 바뀜)',
+   a_in['r'] == 0.5 and a_in['gap'] == 0 and a_in['zone'] and abs((a_in['zone'][1] - a_in['zone'][0]) / 2 - W) < 1e-9, a_in)
+a_pass = js_a1(prices['0.5 구간 아래(지남)'])
+ok('H-3 0.5 구간의 먼 끝을 지나면 다음 되돌림(0.618)으로', a_pass['r'] == 0.618, a_pass)
+ok('H-4 구간 반폭 = 1H ATR × 0.25 (진입가 0.1~0.4% 안)', 0.001 * L5 <= W <= 0.004 * L5 and abs(a_in['atr1h'] - base['atr1h']) < 1e-12, (W, base['atr1h']))
+few = [dict(c, conf=False) for c in C1]                    # 1H 확정봉 0개 → 구간 없이 예전 방식
+a_old, b_old = js_a1(prices['0.5 구간 안'], few), nt.auto1_candidate('BTCUSDT', prices['0.5 구간 안'], {'4H': C4, '1H': few})
+ok('H-5 1H 확정봉이 모자라면 구간 없이 예전처럼(0.15ATR 앞에서 0.618) — 웹앱·알림 같음',
+   a_old['zone'] is None and b_old['zone'] is None and a_old['r'] == b_old['r'] == 0.618, (a_old['r'], b_old['r']))
+wide = _mk1h(rng=40.0)                                   # ATR 이 아주 크면 상한 0.4%
+ok('H-6 반폭 상한 0.4% · 하한 0.1%',
+   abs((js_a1(prices['0.5 구간 안'], wide)['zone'][1] - js_a1(prices['0.5 구간 안'], wide)['zone'][0]) / 2 - 0.004 * L5) < 1e-6
+   and abs(nt.auto1_zone_half(100.0, 0.01) - 0.1) < 1e-12, '')
+pb = nt.auto1_candidate('BTCUSDT', prices['0.5 구간 안'], {'4H': C4, '1H': C1})
+body = nt.auto1_body(dict(pb, refs={}), {'code': 'BTC', 'name': '비트코인', 'dp': 1}, None, {})
+ok('H-7 자동 1 알림 본문 — «진입 구간 … — 구간 안» · 손익비 불리한 끝 기준',
+   '진입 구간 ' in body and '— 구간 안' in body and '불리한 끝' in body, body.split('\n')[3:5])
 
 # ================================================================== F) 화면 연결 (index.html 정적 확인)
 ok('F-1 가설 카드 — 진입 구간 칸(구간·기준가·폭) · «구간까지/구간 안» · 손익비 불리한 끝 기준',

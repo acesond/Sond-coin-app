@@ -32,6 +32,8 @@ def block(start, end, label):
 
 SHAPE_MOD = block('function candleShape(c){', 'function entryTiming(', 'candleShape')
 A1_MOD = block('const AUTO1_TOL = ENTRY_HIT_TOL;', '/* 자동 1 판정 카드 그리기', '자동 1 판정')
+# 진입 구간(채널) 도우미 — 2026-12-22. 자동 1 판정도 entryZoneOf·entryGapPct 를 씁니다 (h.zone 이 없으면 예전과 같음)
+ZONE_FN = block('/* ── 진입 구간(채널) — 2026-12-22', '/* 같은 방향 가설 중', '진입 구간 도우미')
 
 # 계약(구조) 확인 — 고친 자리가 실제로 그 자리에 있는지
 assert 'function auto1ConfirmCandle(shp, side){' in A1_MOD, '확인봉 방향 일치 함수가 없습니다'
@@ -287,6 +289,43 @@ globalThis.__run = function(){
   v = run(h, ana([BULL_BODY]));
   ok('7-6 목표가가 반대쪽이면 pctE2 음수(화면에서 숨김)', v.ok && !(v.pctE2 > 0), v.pctE2);
 
+  /* ================= 8) 진입 구간(채널) — 2026-12-22 · h.zone 이 있으면 «구간 안 = 도달», 손익비는 불리한 끝 ================= */
+  h = mk('long', { levels: near(103.82), price: 103.7 });
+  h.zone = [103.6, 104.04];
+  v = run(h, ana([BULL_BODY]));
+  ok('8-1 롱 구간 안(103.70) → ① 자리 ✓ · 3/3 타점 · 문구 «진입 구간 … 안»',
+     v.inZone && v.checks[0].ok && v.reason === 'hit' && v.zone && /진입 구간 103\.60~104\.04 안/.test(v.checks[0].text), v.checks[0].text);
+  h = mk('long', { levels: near(103.82), price: 103.95 });
+  h.zone = [103.75, 103.90];
+  v = run(h, ana([BULL_BODY]));
+  ok('8-2 구간 위 0.05%(진입가 +0.13% — 예전 ±0.2% 면 도달) → ① 자리 ✗ · 2/3 대기',
+     !v.inZone && !v.checks[0].ok && v.reason === 'two'
+     && /진입 구간 103\.75~103\.90까지 0\.05% 남음 \(구간 밖\)/.test(v.checks[0].text), v.checks[0].text);
+  delete h.zone;
+  v = run(h, ana([BULL_BODY]));
+  ok('8-3 같은 자리에서 구간이 없으면 예전처럼 진입가 ±0.2% → 도달', v.inZone && v.reason === 'hit' && !v.zone, v.title);
+  const h8 = mk('long', { levels: near(103.82), price: 103.62 });
+  h8.zone = [103.6, 104.04]; h8.t2 = 118.5;
+  v = run(h8, ana([BULL_BODY]));
+  ok('8-4 현재가 기준 3.2:1 이어도 불리한 끝(104.04) 2.87:1 → «손익비 미달»',
+     v.rrN2 >= 3 && Math.abs(v.rrW2 - (118.5 - 104.04) / (104.04 - 99)) < 1e-9 && v.reason === 'rr'
+     && /구간 불리한 끝 104\.04 기준 2차 2\.9:1/.test(v.title), v.title);
+  ok('8-5 쉬운 설명 — 불리한 끝에서도 3:1 이 나와야 들어간다', /불리한 끝 104\.04/.test(v.easy) && /건너뜁니다/.test(v.easy), v.easy);
+  h = mk('long', { levels: near(103.82), price: 103.7 });
+  h.zone = [103.6, 104.04];
+  v = run(h, ana([BULL_BODY]));
+  ok('8-6 목표 % 는 불리한 끝 대비(pctW1·pctW2)', Math.abs(v.pctW1 - (110 - 104.04) / 104.04 * 100) < 1e-9
+     && Math.abs(v.pctW2 - (120 - 104.04) / 104.04 * 100) < 1e-9, v.pctW1);
+  h = mk('short', { levels: near(106.18), price: 106.25 });
+  h.zone = [105.95, 106.40];
+  v = run(h, ana([BEAR_BODY]));
+  ok('8-7 숏 — 구간 안 도달 · 불리한 끝 = 아래 끝 105.95',
+     v.inZone && v.zone && v.zone.worst === 105.95 && Math.abs(v.rrW2 - (105.95 - 88) / (112 - 105.95)) < 1e-9, v.rrW2);
+  h = mk('long', { levels: near(103.82), price: 103.7 });
+  h.zone = [103.6, 110.5];                                   /* 1차 목표(110)가 구간 안 — 잘못된 구간 */
+  v = run(h, ana([BULL_BODY]));
+  ok('8-8 잘못된 구간(1차 목표가 안)은 무시 → 진입가 ±0.2%', !v.zone && v.inZone === (Math.abs(103.7 - 103.82) / 103.82 * 100 <= 0.2), v.zone);
+
   return out;
 };
 """
@@ -295,6 +334,7 @@ ctx = quickjs.Context()
 ctx.set_memory_limit(400 * 1024 * 1024)
 ctx.eval(PRELUDE)
 ctx.eval(SHAPE_MOD)
+ctx.eval(ZONE_FN)
 ctx.eval(A1_MOD)
 ctx.eval(DRIVER)
 res = json.loads(ctx.eval('JSON.stringify(__run())'))

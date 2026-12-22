@@ -218,8 +218,8 @@ ctest('C-6 candRROf 가 pct·tgt 를 돌려준다',
 ctest('C-7 가설 경로 — reward/entry 로 계산',
       has('if (isNum(c.rew1)) p1 = c.rew1 / pl.entry * 100;') and
       has('if (isNum(c.rew2)) p2 = c.rew2 / pl.entry * 100;'), '')
-ctest('C-8 자동 1 경로 — 판정의 pctE1·pctE2 를 쓴다',
-      has('p1 = v.pctE1; p2 = v.pctE2;'), '')
+ctest('C-8 자동 1 경로 — 판정의 pctE1·pctE2 를 쓴다 (진입 구간이면 불리한 끝 pctW1·pctW2 · 2026-12-22)',
+      has('p1 = zn ? v.pctW1 : v.pctE1; p2 = zn ? v.pctW2 : v.pctE2;'), '')
 ctest('C-9 자동 1 판정이 pctE1·pctE2 를 계산해 돌려준다',
       has('const pctE1 = (isNum(h.entry) && h.entry > 0 && isNum(h.t1)) ? (side === \'long\' ? h.t1 - h.entry : h.entry - h.t1) / h.entry * 100 : NaN;') and
       has('rrE1, rrE2, pctE1, pctE2, rrN1'), '')

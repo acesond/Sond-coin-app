@@ -87,7 +87,9 @@ ok('3-1 진입 방식 배지를 entryMethodOf 로 그린다',
    "emLineHtml(entryMethodOf(v.h, { side:v.side, entry:h.entry, stop:h.stop }, v.price))" in RENDER_MOD)
 ok('3-2 1H 타이밍을 #vTiming 과 같은 함수로 그린다', "renderVTiming(auto1Timing(v), $('#a1Timing'))" in RENDER_MOD)
 ok('3-3 판정이 없으면 타이밍 박스를 숨긴다', "renderVTiming(null, $('#a1Timing'))" in RENDER_MOD)
-ok('3-4 1차·2차 목표에 진입가 대비 변동률을 붙인다', 'pctTag(v.pctE1)' in RENDER_MOD and 'pctTag(v.pctE2)' in RENDER_MOD)
+ok('3-4 1차·2차 목표에 진입가(진입 구간이면 불리한 끝) 대비 변동률을 붙인다',
+   'const pE1 = zA ? v.pctW1 : v.pctE1, pE2 = zA ? v.pctW2 : v.pctE2;' in RENDER_MOD
+   and 'pctTag(pE1)' in RENDER_MOD and 'pctTag(pE2)' in RENDER_MOD)
 ok('3-5 확인봉 기준 «4H 파동 → 1H 확인봉» 문구', '4H 파동 ' in RENDER_MOD and '→ 1H 확인봉</b>' in RENDER_MOD)
 ok('3-6 진입 게이트는 auto1GateRows 하나로 그린다', 'const rows = auto1GateRows(v);' in HTML)
 ok('3-7 게이트 4개 이름', all(x in A1_MOD for x in ["name:'3중 근거'", "name:'진입가 ±0.2%'", "name:'손익비 3:1'", "name:'1H 확인봉'"]))
@@ -208,6 +210,24 @@ globalThis.__run = function(){
   rows = auto1GateRows(V({ reason:'void', n:0, inZone:false, checks:[{ok:false},{ok:false},{ok:false}], rrOk:false, confOk:false }));
   ok('5-9 무효 상태에서도 4줄을 그대로 준다(전부 ✗)', rows.length === 4 && !rows.some(r => r.ok), rows.map(r => r.ok).join(','));
   ok('5-10 판정 전이면 빈 배열', auto1GateRows(null).length === 0);
+
+  /* ---- 5′) 진입 구간(채널) — 2026-12-22: v.zone 이 있으면 «진입 구간» 게이트 · 불리한 끝 손익비 ---- */
+  const ZN = { lo:103.6, hi:104.04, entry:103.82, long:true, near:104.04, far:103.6, worst:104.04, widthPct:0.4238 };
+  rows = auto1GateRows(V({ zone:ZN, absGap:0, gapPct:0, rrW1:1.18, rrW2:3.17 }));
+  ok('5-11 구간이면 ② 이름이 «진입 구간» · 구간 안 — 도달', rows[1].name === '진입 구간' && rows[1].ok && /103\.60~104\.04/.test(rows[1].text)
+     && /구간 안 — 도달/.test(rows[1].text), rows[1].name + ' · ' + rows[1].text);
+  ok('5-12 구간이면 ③ 손익비는 «구간 불리한 끝 104.04 기준» (현재가 기준은 괄호)', /구간 불리한 끝 104\.04 기준 1차 1\.18:1 · 2차 3\.17:1/.test(rows[2].text)
+     && /현재가 기준 2차/.test(rows[2].text), rows[2].text);
+  rows = auto1GateRows(V({ zone:ZN, inZone:false, absGap:0.31, gapPct:0.31, checks:[{ ok:false, name:'자리' }, { ok:true }, { ok:true }] }));
+  ok('5-13 구간 밖 — «현재가가 구간 위 0.31%»', rows[1].ok === false && /현재가가 구간 위 0\.31%/.test(rows[1].text), rows[1].text);
+  tm = auto1Timing(V({ zone:ZN, reason:'two', n:2, inZone:false, absGap:0.31, confOk:false }));
+  ok('5-14 타이밍 — 구간 밖이면 «구간 대기 — 현재가가 진입 구간 밖» · 구간까지 %', /구간 대기/.test(tm.label) && /진입 구간 103\.60~104\.04 안에 들어와야/.test(tm.need)
+     && /구간까지 0\.31%/.test(tm.need), tm.label + ' · ' + tm.need);
+  tm = auto1Timing(V({ zone:ZN, reason:'rr', rrOk:false, rrW2:2.4 }));
+  ok('5-15 타이밍 — 손익비 미달이면 불리한 끝 기준 · 건너뜀', /구간 불리한 끝 104\.04 기준 2차 손익비 2\.4:1/.test(tm.need) && /건너뜁니다/.test(tm.need), tm.need);
+  tm = auto1Timing(V({ zone:ZN, rrW2:3.6 }));
+  ok('5-16 타이밍 — 지금 진입 문구 «진입 구간 안이고» · rrNow 불리한 끝 기준', tm.cls === 'go' && /진입 구간 안이고/.test(tm.need)
+     && /구간 불리한 끝 104\.04 기준 2차 3\.6:1/.test(tm.rrNow), tm.need + ' · ' + tm.rrNow);
 
   /* ---- 7) auto1PathPts · auto1PathColor (큰 차트 자동 1 예상 경로) ---- */
   let pp = auto1PathPts({ entry:103.82, stop:99, t1:110, t2:120 }, 103.5);
