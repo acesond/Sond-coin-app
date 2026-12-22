@@ -204,7 +204,7 @@ ok('4-1 숏 — 진입가를 벌어질수록(손절 쪽) 손익비가 줄어든�
    '%s / %s / %s' % (rr(P1, 45000), rr(P1, 45600), rr(P1, 46000)))
 ok('4-2 숏 손절선 위면 NaN', rr(P1, P1['stop']) == 'NaN' and rr(P1, P1['stop'] + 1000) == 'NaN')
 ok('4-3 롱 — 1차 목표 쪽으로 가면 손익비가 작아진다',
-   float(rr(P2, 44200)) < float(rr(P2, 43580)), '%s / %s' % (rr(P2, 44200), rr(P2, 43580)))
+   float(rr(P2, P2['entry'] + 300)) < float(rr(P2, P2['entry'])), '%s / %s' % (rr(P2, P2['entry'] + 300), rr(P2, P2['entry'])))
 r2e = abs(P1['entry'] - P1['t2']) / abs(P1['stop'] - P1['entry'])
 ok('4-4 진입가 기준 2차 손익비(%.2f:1)와 같은 값이 나온다' % r2e,
    abs(float(rr(P1, P1['entry'])) - r2e) < 0.02, rr(P1, P1['entry']))
