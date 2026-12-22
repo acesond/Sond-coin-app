@@ -70,12 +70,14 @@ const f2 = v => isNum(v) ? v.toFixed(2) : '—';
 const reset = () => { state.plans = {}; state.pos = {}; tradeLog = []; state.statusMap = null; };
 const st = (level, a1) => ({ level: level || 0, a1: !!a1, label: 'x' });
 const ana = (sym, side) => ({ sym: sym, side: side, tfs: {} });
-/* 가설 값으로 «진입가 대비 목표가 변동률» 을 직접 계산 (앱 계산과 비교할 기준) */
+/* 가설 값으로 «진입가 대비 목표가 변동률» 을 직접 계산 (앱 계산과 비교할 기준)
+   진입 구간(피클)이 있으면 앱과 같이 구간의 불리한 끝(롱 위 끝 · 숏 아래 끝) 기준 (2026-12-22) */
 function expectPct(sym, slot, opt){
   opt = opt || {};
   const h = HYP[sym][slot];
   const sg = h.kind === 'short' ? -1 : 1;
-  const e = opt.entry != null ? opt.entry : h.entry;
+  const z = entryZoneOf(h, hypPlanForSym(sym, slot));
+  const e = opt.entry != null ? opt.entry : (z ? z.worst : h.entry);
   const t1 = opt.t1 != null ? opt.t1 : h.t1;
   const t2 = opt.t2 != null ? opt.t2 : h.t2;
   const s = h.stop;

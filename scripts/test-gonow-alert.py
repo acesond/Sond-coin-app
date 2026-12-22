@@ -210,15 +210,18 @@ add("BTC 롱 지지 양봉 마감", an("BTCUSDT", long_go_price("BTCUSDT"), "lon
 add("BTC 롱 확인 무효(저가 이탈)", an("BTCUSDT", BZ["warnL"] * 1.002, "long", 3, "long",
                               HIT(BH2["entry"], 0.054), True),
     [c(BZ["long"] + 10, BZ["mid"] - 20, BZ["long"] - 20, BZ["long"] + 200)], "wait", "long")
-# 8) 눌림 롱 — 현재가 기준 손익비 3:1 미달 → 대기
-#    가설이 점검마다 바뀌므로, 롱 존 상단에서 2차 목표 손익비가 3:1에 못 미치는 종목을 그때그때 고릅니다.
+# 8) 눌림 롱 — 구간의 불리한 끝에서도 손익비 3:1이 안 나오면 대기 (2026-12-22 구간 규칙)
+#    피클은 구간의 불리한 끝에서도 3:1이 나오도록 구간을 잡으므로(규칙), 그 판정을 확인하려고
+#    이 시나리오에서만 롱 가설 2의 구간 위 끝을 3:1 밖으로 잠깐 넓혔다가 돌려놓습니다.
 def low_rr_long():
-    for sym in ("ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT", "BTCUSDT", "BNBUSDT"):
-        z, h = _Z(sym), _H(sym, "h2")
-        p = z["mid"] * 0.999
-        if (h["t2"] - p) / (p - h["stop"]) < 2.95:
-            return sym, p
-    return None
+    sym = "ETHUSDT"
+    z, h = _Z(sym), _H(sym, "h2")
+    if not h.get("zone"):
+        return None
+    hi = round((h["t2"] + 3 * h["stop"]) / 4 * 1.01, 2)   # 위 끝을 2차 3:1 경계 밖으로
+    if (h["t2"] - hi) / (hi - h["stop"]) >= 3:
+        return None
+    return sym, z["mid"] * 0.999, [h["zone"][0], hi], list(h["zone"])
 
 
 _LR = low_rr_long()
@@ -226,6 +229,7 @@ if _LR:
     add("눌림 롱 손익비 미달(%s)" % _LR[0], an(_LR[0], _LR[1], "long", 3, "long",
                                             HIT(_H(_LR[0], "h2")["entry"], -0.185), True),
         [bull_at_zone(_LR[0], _LR[1])], "wait", "long")
+    SCEN[-1]["zone_override"] = (_LR[0], "h2", _LR[2], _LR[3])
 # 9) BTC 3/3이지만 진입가 근접(미도달) → 대기
 add("BTC 3/3 진입가 근접", an("BTCUSDT", BZ["short"] * 0.99, "short", 3, "mid",
                           gate("near", BH1["entry"], -1.0, "", "근접"), False),
@@ -291,9 +295,16 @@ ok("A-1 웹앱 entryTiming · 알림 entry_timing 이 모두 있다",
    'function entryTiming(' in TIMING_MOD and 'def entry_timing(' in SRC)
 
 for i, sc in enumerate(SCEN, 1):
+    zo = sc.get("zone_override")
+    if zo:
+        ctx.eval("HYP[%s][%s].zone = %s" % (json.dumps(zo[0]), json.dumps(zo[1]), json.dumps(zo[2])))
+        ntfy.HYP_DATA["HYP"][zo[0]][zo[1]]["zone"] = zo[2]
     js = json.loads(ctx.eval('__timing(%s, %s)' % (
         json.dumps(sc["a"], ensure_ascii=False), json.dumps(sc["cs"]))))
     py = ntfy.entry_timing(sc["a"], sc["cs"])
+    if zo:
+        ctx.eval("HYP[%s][%s].zone = %s" % (json.dumps(zo[0]), json.dumps(zo[1]), json.dumps(zo[3])))
+        ntfy.HYP_DATA["HYP"][zo[0]][zo[1]]["zone"] = zo[3]
     same_state = js["state"] == py["state"]
     same_branch = js["branch"] == py["branch"]
     same_label = (js["label"] == py["label"]) if js["state"] == "go" else True
@@ -323,8 +334,9 @@ ok("B-2 본문 — 확인봉 시각·형태", "확인봉" in body and "16:00" in
 _dp = meta["dp"]
 _lv = lambda v: ntfy.fmt_lv(v, _dp)   # noqa: E731
 _px = lambda v: ntfy.fmt_px(v, _dp)   # noqa: E731
-ok("B-3 본문 — 현재가·진입·손절·1차·2차",
-   all(k in body for k in ("현재가 " + _px(a_go["price"]), "진입 " + _lv(BH1["entry"]),
+ok("B-3 본문 — 현재가·진입 구간·손절·1차·2차",
+   all(k in body for k in ("현재가 " + _px(a_go["price"]),
+                           "진입 구간 " + _lv(BH1["zone"][0]) + "~" + _lv(BH1["zone"][1]),
                            "손절 " + _lv(BH1["stop"]), "1차 " + _lv(BH1["t1"]), "2차 " + _lv(BH1["t2"]))))
 ok("B-4 본문 — 손익비(현재가 기준)", "손익비 1차" in body and ":1" in body,
    [l for l in body.split("\n") if "손익비" in l][0])

@@ -68,13 +68,16 @@ const f2 = v => isNum(v) ? v.toFixed(2) : '—';
 const reset = () => { state.plans = {}; state.pos = {}; tradeLog = []; state.statusMap = null; };
 const st = (level, a1) => ({ level: level || 0, a1: !!a1, label: 'x' });
 const ana = (sym, side) => ({ sym: sym, side: side, tfs: {} });
-/* 가설 값으로 손익비를 직접 계산 (테스트가 앱 계산과 같은지 비교하는 기준) */
+/* 가설 값으로 손익비를 직접 계산 (테스트가 앱 계산과 같은지 비교하는 기준)
+   진입 구간(피클)이 있으면 앱과 같이 구간의 불리한 끝(롱 위 끝 · 숏 아래 끝) 기준 (2026-12-22) */
 function expectRR(sym, slot){
   const h = HYP[sym][slot];
   const sg = h.kind === 'short' ? -1 : 1;
-  const risk = sg < 0 ? h.stop - h.entry : h.entry - h.stop;
-  const r1 = (sg < 0 ? h.entry - h.t1 : h.t1 - h.entry) / risk;
-  const r2 = (sg < 0 ? h.entry - h.t2 : h.t2 - h.entry) / risk;
+  const z = entryZoneOf(h, hypPlanForSym(sym, slot));
+  const e = z ? z.worst : h.entry;
+  const risk = sg < 0 ? h.stop - e : e - h.stop;
+  const r1 = (sg < 0 ? e - h.t1 : h.t1 - e) / risk;
+  const r2 = (sg < 0 ? e - h.t2 : h.t2 - e) / risk;
   return { r1: r1, r2: r2, best: Math.max(r1, r2), slot: slot };
 }
 
@@ -100,7 +103,7 @@ let r = candRROf('BTCUSDT', st(3), ana('BTCUSDT', 'short'), null);
 const e1 = expectRR('BTCUSDT', 'h1');
 ok('A-4 3/3 후보 손익비 = 가설 1차·2차', r && Math.abs(r.r1 - e1.r1) < 1e-9 && Math.abs(r.r2 - e1.r2) < 1e-9, r && (f2(r.r1) + ' / ' + f2(r.r2)));
 ok('A-5 대표값은 1차·2차 중 높은 값', r && Math.abs(r.rr - e1.best) < 1e-9 && r.rr === Math.max(e1.r1, e1.r2), r && f2(r.rr));
-ok('A-6 1차보다 2차가 큰 가설(BTC h1 3.45)', e1.r2 > e1.r1 && Math.abs(r.rr - e1.r2) < 1e-9, f2(e1.r1) + ' / ' + f2(e1.r2));
+ok('A-6 1차보다 2차가 큰 가설(BTC h1 3.68)', e1.r2 > e1.r1 && Math.abs(r.rr - e1.r2) < 1e-9, f2(e1.r1) + ' / ' + f2(e1.r2));
 ok('A-7 출처·슬롯 표기', r && r.src === '가설' && r.slot === 'h1', r && (r.src + '/' + r.slot));
 
 /* 2/3 대기(주황 점)도 후보 — 같은 규칙 */

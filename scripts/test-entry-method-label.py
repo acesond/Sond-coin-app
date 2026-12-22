@@ -115,23 +115,25 @@ r = m(slot(L, 'h2'), None, L['entry'])
 ok('1-1 눌림목 — 진입가에 딱 닿으면 «눌림목»', r['key'] == 'pullback' and r['badge'] == '눌림목', r['badge'])
 ok('1-2 눌림목 — 색은 롱', r['cls'] == 'long', r['cls'])
 ok('1-3 눌림목 — 확인봉(1H 아래꼬리 양봉) 문구', '1H 아래꼬리 양봉' in r['sub'], r['sub'])
-ok('1-4 눌림목 — 현재가·진입가가 «≈»로 같다',
-   '현재가 %s ≈ 진입 %s' % (f0(L['entry']), f0(L['entry'])) in r['sub'], r['sub'])
+ok('1-4 눌림목 — 구간 안(진입가)을 «구간 안»으로 적는다',
+   '현재가 %s · 진입 구간 %s~%s 안' % (f0(L['entry']), f0(L['zone'][0]), f0(L['zone'][1])) in r['sub'], r['sub'])
 
-r = m(slot(L, 'h2'), None, round(L['entry'] * 1.0015))         # 진입가 +0.15%
-ok('1-5 ±0.2% 안이면 여전히 눌림목', r['key'] == 'pullback', r['sub'])
+r = m(slot(L, 'h2'), None, L['zone'][1])                       # 구간 위 끝 — 구간 안
+ok('1-5 구간 안(위 끝)이면 여전히 눌림목', r['key'] == 'pullback', r['sub'])
+r = m(slot(L, 'h2'), None, round(L['entry'] * 1.0015))         # 진입가 +0.15% — 구간 위 끝 밖
+ok('1-5b 구간 위 끝을 넘으면 «눌림목 대기» (구간 밖은 진입 자리가 아님)', r['key'] == 'pullback-wait', r['sub'])
 
 UP = round(L['entry'] * 1.014)             # 진입가보다 위(1.4%)
 r = m(slot(L, 'h2'), None, UP)
 ok('1-6 진입가 위 = «눌림목 대기»', r['key'] == 'pullback-wait' and r['badge'] == '눌림목 대기', r['badge'])
-ok('1-7 눌림목 대기 — 현재가가 입가 «위»', '현재가 %s 위 진입 %s' % (f0(UP), f0(L['entry'])) in r['sub'], r['sub'])
+ok('1-7 눌림목 대기 — 현재가가 구간 «위»', '현재가 %s 위 진입 구간 %s~%s' % (f0(UP), f0(L['zone'][0]), f0(L['zone'][1])) in r['sub'], r['sub'])
 ok('1-8 눌림목 대기 — 하락이 와야 진입한다고 적는다', '눌림(하락)이 와야' in r['sub'], r['sub'])
 
 DN = round(L['entry'] * 0.993)             # 진입가 아래 · 손절선 위
 r = m(slot(L, 'h2'), None, DN)
 ok('1-9 진입가 아래 = «회복 돌파» (사용자 화면 그 자리)', r['key'] == 'recovery' and r['badge'] == '회복 돌파', r['badge'])
-ok('1-10 회복 돌파 — 현재가가 진입가 «아래»를 가격으로 적는다',
-   '현재가 %s 아래 진입 %s' % (f0(DN), f0(L['entry'])) in r['sub'], r['sub'])
+ok('1-10 회복 돌파 — 현재가가 구간 «아래»를 가격으로 적는다',
+   '현재가 %s 아래 진입 구간 %s~%s' % (f0(DN), f0(L['zone'][0]), f0(L['zone'][1])) in r['sub'], r['sub'])
 ok('1-11 회복 돌파 — «눌림목 자리»임을 함께 밝힌다', '눌림목 자리' in r['sub'], r['sub'])
 ok('1-12 회복 돌파 — 위로 회복(돌파)해야 진입', '회복(돌파)해야 진입' in r['sub'], r['sub'])
 ok('1-13 회복 돌파는 롱 색(경고 아님) — 손절선 위일 때', r['cls'] == 'long', r['cls'])
@@ -150,7 +152,7 @@ SUP = round(S['entry'] * 0.991)            # 진입가 아래(0.9%)
 r = m(slot(S, 'h1'), None, SUP)
 ok('2-4 진입가 아래 = «반등 저항 숏»', r['key'] == 'resistance-wait' and r['badge'] == '반등 저항 숏', r['badge'])
 ok('2-5 반등 저항 숏 — 더 올라와야 숏', '반등해 저항에 닿아야 숏' in r['sub'], r['sub'])
-ok('2-6 반등 저항 숏 — 현재가가 진입가 «아래»', '아래 진입 %s' % f0(S['entry']) in r['sub'], r['sub'])
+ok('2-6 반등 저항 숏 — 현재가가 구간 «아래»', '아래 진입 구간 %s~%s' % (f0(S['zone'][0]), f0(S['zone'][1])) in r['sub'], r['sub'])
 
 r = m(slot(S, 'h1'), None, round(S['entry'] * 1.009))   # 진입가 위 · 손절선 아래
 ok('2-7 진입가 위 = «저항 숏 지남» 경고', r['key'] == 'resistance-pass' and r['cls'] == 'warn', r['badge'])
