@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""거시 3종 스냅샷(fetch_macro.py · data/macro.json · macro-snapshot 워크플로) 테스트 (2026-12-25)
+"""거시 3종 스냅샷(fetch_macro.py · data/macro.json · 갱신 안내 문구) 테스트 (2026-12-25)
 
 실행: python3 scripts/test-fetch-macro.py   (네트워크 없이)
 
   · parse_chart — Yahoo chart 응답에서 현재가·전일 종가·시각 (None 종가·현재 봉 포함 처리, 오류 응답)
   · state_of / item_of — 정상 · 주의 · 경보 경계값 (VIX · DXY · US10Y), 전일 대비 %·bp 계산
   · build_snapshot / merge_old — 거시 경보 판정, 못 받은 항목은 기존 값 유지, 아무것도 못 받으면 기존 파일 유지
-  · data/macro.json 실제 파일 형식 · .github/workflows/macro-snapshot.yml (하루 4회 cron + 수동 실행 + 커밋·푸시)
+  · data/macro.json 실제 파일 형식 · 갱신 주체 문구(피클 3호기 정기 스케줄 하루 4회 자동 갱신 · macro-snapshot 워크플로 없음)
 """
 import importlib.util
 import json
@@ -123,16 +123,17 @@ check(macro.get("source", "").startswith("Yahoo"), "macro.json 출처가 Yahoo �
 check(macro.get("updated_at", "").endswith("+09:00"), "macro.json 갱신 시각이 KST 가 아닙니다")
 
 wf_path = os.path.join(ROOT, ".github", "workflows", "macro-snapshot.yml")
-check(os.path.exists(wf_path), ".github/workflows/macro-snapshot.yml 이 없습니다")
-wf = open(wf_path, encoding="utf-8").read() if os.path.exists(wf_path) else ""
-check("cron:" in wf and "workflow_dispatch:" in wf, "워크플로에 cron·workflow_dispatch 가 없습니다")
-cron = [l.strip() for l in wf.splitlines() if l.strip().startswith("- cron:")]
-check(len(cron) == 1 and cron[0].count(",") == 3, "cron 이 하루 4회(쉼표 3개)가 아닙니다: %s" % cron)
-check("contents: write" in wf, "워크플로에 contents: write 권한이 없습니다")
-check("scripts/fetch_macro.py" in wf, "워크플로가 fetch_macro.py 를 부르지 않습니다")
-check("data/macro.json" in wf and "git commit" in wf and "git push" in wf, "워크플로가 macro.json 자동 커밋·푸시를 하지 않습니다")
-check("actions/checkout@v4" in wf and "setup-python" in wf, "워크플로 체크아웃·파이썬 설정이 없습니다")
+check(not os.path.exists(wf_path), ".github/workflows/macro-snapshot.yml 이 남아 있습니다(GitHub Actions 대신 3호기 정기 스케줄로 갱신)")
 src = open(os.path.join(ROOT, "scripts", "fetch_macro.py"), encoding="utf-8").read()
+index_src = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+readme_src = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
+check("GitHub Actions" not in src, "fetch_macro.py 에 GitHub Actions 문구가 남아 있습니다")
+check("하루 4회" in src and "data/macro.json" in src, "fetch_macro.py 에 하루 4회 갱신 설명이 없습니다")
+check("data/macro.json — 하루 4회 자동 갱신" in index_src, "index.html 거시 출처 문구가 «하루 4회 자동 갱신»이 아닙니다")
+check("GitHub Actions 하루 4회" not in index_src, "index.html 에 GitHub Actions 갱신 문구가 남아 있습니다")
+check("(하루 4회 자동 갱신)" in index_src, "index.html 상단 주석의 갱신 주체 문구가 바뀌지 않았습니다")
+check("macro-snapshot.yml" not in readme_src, "README 에 macro-snapshot.yml 언급이 남아 있습니다")
+check("하루 4회 자동 갱신" in readme_src and "data/macro.json" in readme_src, "README 에 하루 4회 자동 갱신 문구가 없습니다")
 for sym in ("^VIX", "DX-Y.NYB", "^TNX", "query1.finance.yahoo.com"):
     check(sym in src, "fetch_macro.py 에 %s 가 없습니다" % sym)
 

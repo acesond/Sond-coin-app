@@ -2313,7 +2313,7 @@ details.env-card[open] > summary .env-car{transform:rotate(180deg)}
           <ul>
             <li><b>공포·탐욕</b> Alternative.me 무료 API (30일) — 현재 값 · 분류 · 전일/1주/1개월 전 · 30일 최소~최대/평균 · 30일 추이</li>
             <li><b>보조지표</b> 바이낸스 선물 일봉 확정봉 %B(20,2σ) · %K(14) · CCI(20) · RSI(14) · 주봉 20주선 확정 20개 단순평균 (fapi 가 막히면 OKX 선물 폴백)</li>
-            <li><b>거시 3종</b> data/macro.json — GitHub Actions 하루 4회 갱신 (Yahoo Finance ^VIX · DX-Y.NYB · ^TNX)</li>
+            <li><b>거시 3종</b> data/macro.json — 하루 4회 자동 갱신 (Yahoo Finance ^VIX · DX-Y.NYB · ^TNX)</li>
           </ul>
           <div class="env-warn">참고용 보조지표입니다 — 매매 판단·주문은 기존 매억남 기준(3중 점검 · 가설 zone · 손익비 3:1 · 1H 확정봉)을 따릅니다. 신호등은 참고 배지로, 매매를 강제하지 않습니다.</div>
         </div>
@@ -16597,7 +16597,7 @@ function migrateSymIds(){
    · 1단계 공포·탐욕 — Alternative.me 무료 API (30일) · 실패 시 안내 문구만, 앱 무중단
    · 2단계 6종목 보조지표 — 일봉 확정봉 %B(20,2) · %K(14) · CCI(20) · RSI(14) · 주봉 20주선 이격률
      기존 fetchCandles 재사용, 바이낸스 fapi 가 451 등으로 막히면 OKX 퍼블릭 API 폴백
-   · 3단계 거시 3종 — data/macro.json (GitHub Actions 하루 4회 갱신) · 실패 시 안내 문구만
+   · 3단계 거시 3종 — data/macro.json (하루 4회 자동 갱신) · 실패 시 안내 문구만
    · 2단계 필터 참고 배지 — 1단계 진입 자격(매억남 기본) 미충족이면 ⏸️ 대기 우선,
      통과 시 🟢 순풍 / 🟡 주의 / 🔴 경고 (v2 미리보기 임계값 그대로)
    · 표시 전용 — 주문·매매기록·시트·저장값을 읽지도 쓰지도 않습니다.

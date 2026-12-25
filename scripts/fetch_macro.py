@@ -4,7 +4,7 @@
 
 웹앱 «🚦 환경 신호등(참고)» 카드의 거시 입력값을 만듭니다.
   · Yahoo Finance chart API (^VIX · DX-Y.NYB · ^TNX) 조회 — 브라우저에서는 CORS 로 막히므로
-    GitHub Actions 가 하루 4회 이 스크립트를 돌려 data/macro.json 을 자동 커밋·푸시합니다.
+    피클 3호기 정기 스케줄이 하루 4회 이 스크립트를 돌려 data/macro.json 을 자동 갱신(커밋·푸시)합니다.
   · 웹앱은 fetch('./data/macro.json') 으로 읽기만 하고, 실패하면 안내 문구만 표시합니다(앱 무중단).
 
 계산 (미리보기 v2 와 같은 임계값):
