@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""🚦 하단 내비게이션 «신호등» 메뉴 — 단위·화면 계약 + 390px 실제 브라우저 테스트 (2026-12-25)
+"""⏱ 하단 내비게이션 «타이밍» 페이지 탭 — 단위·화면 계약 + 390px 실제 브라우저 테스트 (2026-12-25)
 
 실행: python3 scripts/test-bottomnav-signal.py
 
-  1) 구조 — 하단 메뉴 9칸 순서 `차트 · 판정 · 신호등 · 가설 · 타점 · 일정 · 체크 · 기록 · 위로`
-     · 신호등 버튼(#navEnv)은 판정 바로 옆(3번째)·가설 바로 앞, data-go=envSec · data-open=envCard · type=button
-     · 기존 8개 탭(이동 6 + 기록 + 위로)은 그대로, #envCard 는 여전히 체크 아래 기본 접힘 <details>
+  2026-12-25 손성훈 님 지시로 «신호등» 자리(3번째)를 «타이밍» 전용 페이지 탭으로 승격했습니다.
+  타이밍 페이지(#page-timing) 안에 종합 | 차트 | 매크로·심리 | 스코어 4탭과 기존 환경 신호등(#envSec/#envCard)을 함께 담고,
+  하단 바는 9칸 한 줄 그대로입니다.
+
+  1) 구조 — 하단 메뉴 9칸 순서 `차트 · 판정 · 타이밍 · 가설 · 타점 · 일정 · 체크 · 기록 · 위로`
+     · 타이밍 버튼(#navTiming)은 판정 바로 옆(3번째)·가설 바로 앞, data-page=timing · type=button · data-go 없음
+     · 기존 8개 탭(이동 6 + 기록 + 위로)은 그대로, envCard 는 타이밍 페이지 안 <details> 기본 접힘 그대로
+     · 타이밍 페이지 4탭(종합·차트·매크로·심리·스코어) + 상단 🚦 환경 신호등 점프 버튼(#tpEnvJump)
   2) CSS — 좁은 화면(≤420px)에서 9칸이 한 줄로: nowrap · gap 0 · 10.5px · 아이콘 18px
-  3) 동작 — navGoTarget(): data-open 이 있으면 <details> 를 open=true 로 펼친 뒤 이동 대상 반환.
-     data-open 이 없는 기존 탭은 대상을 돌려주기만 한다(기존 클릭·활성·스크롤 불변).
-     IntersectionObserver 목록에 envSec 을 넣어 신호등 탭 활성 표시(.on)가 따라온다.
-  4) quickjs 단위 시뮬레이션 — navGoTarget 케이스별(기존 탭·신호등 탭·이미 펼침·DETAILS 아님·대상 없음·dataset 없음)
+  3) 동작 — navGoTarget(): data-open 이 있으면 <details> 를 open=true 로 펼친 뒤 이동 대상 반환(함수 그대로 유지).
+     setPage('timing') — #page-timing 표시 · #navTiming 활성 · tpShow() 호출.
+     IntersectionObserver 는 실시간 페이지에서만 하단 메뉴 활성을 토글(타이밍·기록 페이지 활성 유지).
+  4) quickjs 단위 시뮬레이션 — navGoTarget 케이스별(기존 탭·data-open·이미 펼침·DETAILS 아님·대상 없음·dataset 없음)
   5) 실제 브라우저 390×844 (playwright 있으면) — 9칸 배치(겹침·잘림·두 줄 꺾임 0건) ·
-     신호등 탭 → #envCard 자동 펼침 + envSec 이동 + 활성 · 기존 6개 이동 탭 + 기록 + 위로 그대로.
+     타이밍 탭 → 페이지 전환·4탭·차트 탭 전환·🚦 점프로 envCard 펼침 + 기존 6개 이동 탭 + 기록 + 위로 그대로.
      외부 API 요청은 끊어(abort) 네트워크 없이 돌립니다 — 화면 구조·동작만 확인.
 """
 import json
@@ -46,7 +51,7 @@ def block(start, end, label):
 
 NAV = block('<nav class="bottomnav" id="bottomNav">', "</nav>", "하단 내비게이션")
 NAV_CSS = block(".bottomnav{", "section{scroll-margin-top:", "하단 내비게이션 CSS")
-NAVGO = block("function navGoTarget(b){", "/* 1페이지 ↔ 2페이지 전환 */", "navGoTarget")
+NAVGO = block("function navGoTarget(b){", "/* 1·2·3페이지 전환 (실시간 분석 · 매매기록 · ⏱ 타이밍) */", "navGoTarget")
 CLICK = block("  $$('.nav-item').forEach(b => b.addEventListener('click', () => {", "  $$('#pgBar .pg')", "하단 메뉴 클릭 배선")
 OBS = block("  if (window.IntersectionObserver){", "  document.addEventListener('visibilitychange'", "IntersectionObserver 배선")
 ENV_SEC = block('<section id="envSec"', '<div class="foot">', "환경 신호등 카드 HTML")
@@ -55,19 +60,19 @@ ENV_BIND = block("function envBind(){", "function envStart(){", "envBind")
 BTNS = re.findall(r'<button class="nav-item[^"]*"[^>]*>.*?</button>', NAV, re.S)
 LABELS = [re.sub(r"\s+", "", re.sub(r"<svg.*?</svg>", "", b, flags=re.S).split(">", 1)[-1].rsplit("</button>", 1)[0].rsplit(">", 1)[-1].replace("</button>", "")) for b in BTNS]
 LABELS = [re.sub(r"<[^>]+>", "", re.sub(r"<svg.*?</svg>", "", b, flags=re.S)).strip() for b in BTNS]
-EXPECT = ["차트", "판정", "신호등", "가설", "타점", "일정", "체크", "기록", "위로"]
+EXPECT = ["차트", "판정", "타이밍", "가설", "타점", "일정", "체크", "기록", "위로"]
 
 # ---------------------------------------------------------------- 1) 구조
 ok("하단 메뉴 버튼 9개", len(BTNS) == 9, len(BTNS))
-ok("하단 메뉴 순서 — 차트·판정·신호등·가설·타점·일정·체크·기록·위로", LABELS == EXPECT, LABELS)
+ok("하단 메뉴 순서 — 차트·판정·타이밍·가설·타점·일정·체크·기록·위로", LABELS == EXPECT, LABELS)
 if len(BTNS) == 9:
-    ok("신호등이 판정 바로 다음(3번째)", LABELS[1] == "판정" and LABELS[2] == "신호등" and LABELS[3] == "가설", LABELS)
-    ENVB = BTNS[2]
-    ok("신호등 버튼에 data-go=\"envSec\" · data-open=\"envCard\" · type=\"button\"",
-       'data-go="envSec"' in ENVB and 'data-open="envCard"' in ENVB and 'type="button"' in ENVB, ENVB[:200])
-    ok("신호등 버튼 아이콘 svg(viewBox 24)", "<svg" in ENVB and 'viewBox="0 0 24 24"' in ENVB)
-    ok("신호등 버튼 class nav-item", 'class="nav-item"' in ENVB, ENVB[:80])
-    ok("신호등 버튼 id navEnv · 접근성 이름", 'id="navEnv"' in ENVB and "aria-label=" in ENVB)
+    ok("타이밍이 판정 바로 다음(3번째)", LABELS[1] == "판정" and LABELS[2] == "타이밍" and LABELS[3] == "가설", LABELS)
+    TMB = BTNS[2]
+    ok("타이밍 버튼은 전용 페이지 탭 — data-page=\"timing\" · type=\"button\" · data-go 없음",
+       'data-page="timing"' in TMB and 'type="button"' in TMB and 'data-go=' not in TMB, TMB[:200])
+    ok("타이밍 버튼 아이콘 svg(viewBox 24)", "<svg" in TMB and 'viewBox="0 0 24 24"' in TMB)
+    ok("타이밍 버튼 class nav-item", 'class="nav-item"' in TMB, TMB[:80])
+    ok("타이밍 버튼 id navTiming · 접근성 이름", 'id="navTiming"' in TMB and "aria-label=" in TMB)
     ok("차트 탭 그대로(data-go=chartSec · on)", 'data-go="chartSec"' in BTNS[0] and 'class="nav-item on"' in BTNS[0])
     ok("판정 탭 그대로(data-go=analysisSec)", 'data-go="analysisSec"' in BTNS[1])
     ok("가설 탭 그대로(data-go=evSec)", 'data-go="evSec"' in BTNS[3])
@@ -76,13 +81,25 @@ if len(BTNS) == 9:
     ok("체크 탭 그대로(data-go=checkSec)", 'data-go="checkSec"' in BTNS[6])
     ok("기록 탭 그대로(#navJournal data-page=journal)", 'id="navJournal"' in BTNS[7] and 'data-page="journal"' in BTNS[7])
     ok("위로 탭 그대로(#navTop nav-top, 마지막)", 'id="navTop"' in BTNS[8] and "nav-top" in BTNS[8])
-ok("data-open 을 가진 하단 메뉴는 신호등 하나뿐", NAV.count("data-open=") == 1, NAV.count("data-open="))
+ok("하단 메뉴에 data-open 없음 — 구 신호등 탭은 타이밍 페이지 안 🚦 점프 버튼으로 대체", NAV.count("data-open=") == 0, NAV.count("data-open="))
 ok("기존 이동 탭 6개 data-go 유지", all(('data-go="%s"' % g) in NAV for g in ("chartSec", "analysisSec", "evSec", "planSec", "eventSec", "checkSec")))
+ok("타이밍 페이지 컨테이너(#page-timing) 존재·기본 숨김", '<div class="page" id="page-timing" hidden>' in HTML)
+PT = block('<div class="page" id="page-timing" hidden>', '</div><!-- /page-timing -->', "타이밍 페이지")
+ok("타이밍 페이지 4탭 — 종합·차트·매크로·심리·스코어",
+   all(('data-tptab="%s"' % k) in PT for k in ("summary", "chart", "macro", "score")) and
+   all(x in PT for x in (">종합<", ">차트<", ">매크로·심리<", ">스코어<")))
+ok("타이밍 페이지에 참고용·5x·물타기 금지 문구", "참고용" in PT and "5x" in PT and "물타기 금지" in PT)
 ok("envCard 는 envSec 안 <details> 기본 접힘 그대로",
    '<details class="env-card" id="envCard">' in ENV_SEC and
    re.search(r'<details[^>]*id="envCard"[^>]*\bopen\b', ENV_SEC) is None)
-ok("envSec 위치(체크 아래·foot 위) 그대로",
-   ENV_SEC.startswith('<section id="envSec"') and HTML.find('id="checkSec"') < HTML.find('id="envSec"') < HTML.find('<div class="foot">'))
+ok("envSec 는 타이밍 페이지 안 — 4탭 아래·타이밍 foot 위(기존 환경 신호등 함께 수록)",
+   HTML.count('id="envSec"') == 1 and HTML.count('id="envCard"') == 1 and
+   PT.find('id="tpTabs"') < PT.find('id="envSec"') < PT.find('<div class="foot">'))
+ok("타이밍 페이지 상단 🚦 환경 신호등 점프 버튼(#tpEnvJump)", 'id="tpEnvJump"' in PT)
+ok("setPage 3페이지 확장 — page-timing · navTiming",
+   "p === 'timing' ? 'timing' : 'live'" in HTML and "pt = $('#page-timing')" in HTML and "const nj = $('#navJournal'), nt = $('#navTiming')" in HTML)
+ok("tpShow() · tpStart() 연결", "if (typeof tpShow === 'function') tpShow();" in HTML and "tpStart();" in HTML)
+ok("IntersectionObserver — 실시간 페이지에서만 하단 메뉴 활성 토글", "if (state.page !== 'live') return;      /* ⏱ 타이밍·매매기록 페이지에서는 하단 메뉴 활성(타이밍·기록)을 유지 */" in OBS, OBS[:200])
 
 # ---------------------------------------------------------------- 2) CSS
 ok(".nav-item nowrap(두 줄 꺾임 방지)", re.search(r"\.nav-item\{[^}]*white-space:nowrap", NAV_CSS) is not None)
@@ -263,17 +280,37 @@ def browser_tests():
             ok("브라우저 390px — 모두 화면 안", all(it["x"] >= 0 and it["right"] <= m["vw"] + 0.5 for it in m["items"]))
             ok("브라우저 390px — 9칸 폭 균등(±1px)", max(it["w"] for it in m["items"]) - min(it["w"] for it in m["items"]) <= 1.0)
             ok("브라우저 390px — 하단 바 가로 넘침 없음", m["navSW"] <= m["navCW"] + 0.5, (m["navSW"], m["navCW"]))
-            ok("브라우저 — 신호등 아이콘 표시", m["items"][2]["svg"])
+            ok("브라우저 — 타이밍 아이콘 표시", m["items"][2]["svg"])
 
             ok("브라우저 — 탭 전 envCard 접힘", pg.evaluate("document.querySelector('#envCard').open") is False)
-            pg.click("#navEnv")
-            pg.wait_for_timeout(2200)
-            st = pg.evaluate("""() => { const c=document.querySelector('#envCard'), s=document.querySelector('#envSec');
+            pg.click("#navTiming")
+            pg.wait_for_timeout(1200)
+            st = pg.evaluate("""() => ({
+              timing: !document.querySelector('#page-timing').hidden,
+              live: !document.querySelector('#page-live').hidden,
+              on: [...document.querySelectorAll('.nav-item.on')].map(b => b.textContent.trim()),
+              tabs: [...document.querySelectorAll('#tpTabs button')].map(b => b.textContent.trim()),
+              envOpen: document.querySelector('#envCard').open,
+              sum: !!document.querySelector('#tpPaneSummary') && document.querySelector('#tpPaneSummary').offsetHeight > 0
+            })""")
+            ok("브라우저 — 타이밍 탭 → #page-timing 표시·실시간 숨김", st["timing"] and not st["live"], st)
+            ok("브라우저 — 타이밍 탭 활성 표시(.on)", st["on"] == ["타이밍"], st["on"])
+            ok("브라우저 — 타이밍 4탭(종합·차트·매크로·심리·스코어)", st["tabs"] == ["종합", "차트", "매크로·심리", "스코어"], st["tabs"])
+            ok("브라우저 — 종합 탭 내용 표시", st["sum"], st)
+            ok("브라우저 — 타이밍 탭은 envCard 를 자동으로 펼치지 않음", st["envOpen"] is False)
+            pg.click('#tpTabs [data-tptab="chart"]')
+            pg.wait_for_timeout(500)
+            ch = pg.evaluate("""() => ({chart: !document.querySelector('#tpPaneChart').hidden, sum: document.querySelector('#tpPaneSummary').hidden,
+              cv: !!document.querySelector('#tpCv') && document.querySelector('#tpCv').height > 10})""")
+            ok("브라우저 — 차트 탭 전환·캔버스 준비", ch["chart"] and ch["sum"] and ch["cv"], ch)
+            pg.click('#tpTabs [data-tptab="summary"]')
+            pg.wait_for_timeout(300)
+            pg.click("#tpEnvJump")
+            pg.wait_for_timeout(1500)
+            st2 = pg.evaluate("""() => { const c=document.querySelector('#envCard'), s=document.querySelector('#envSec');
               const r=s.getBoundingClientRect();
-              return {open:c.open, top:r.top, on:[...document.querySelectorAll('.nav-item.on')].map(b=>b.textContent.trim())}; }""")
-            ok("브라우저 — 신호등 탭 → #envCard open=true", st["open"] is True, st)
-            ok("브라우저 — 신호등 탭 → envSec 으로 이동", -10 <= st["top"] <= 200, st["top"])
-            ok("브라우저 — 신호등 탭 활성 표시(.on)", st["on"] == ["신호등"], st["on"])
+              return {open:c.open, top:r.top, timing:!document.querySelector('#page-timing').hidden}; }""")
+            ok("브라우저 — 타이밍 페이지 🚦 환경 신호등 버튼 → #envCard 펼침·envSec 이동", st2["open"] and st2["timing"] and -10 <= st2["top"] <= 260, st2)
 
             for label, go in [("차트", "chartSec"), ("판정", "analysisSec"), ("가설", "evSec"),
                               ("타점", "planSec"), ("일정", "eventSec"), ("체크", "checkSec")]:
@@ -287,11 +324,11 @@ def browser_tests():
             pg.wait_for_timeout(800)
             j = pg.evaluate("() => !document.querySelector('#page-journal').hidden && document.querySelector('#navJournal').classList.contains('on')")
             ok("브라우저 — 기록 탭 → 매매기록 페이지·활성 유지", j)
-            pg.click("#navEnv")
-            pg.wait_for_timeout(2200)
-            j2 = pg.evaluate("""() => { const c=document.querySelector('#envCard'), r=document.querySelector('#envSec').getBoundingClientRect();
-              return {open:c.open, live:!document.querySelector('#page-live').hidden, top:r.top}; }""")
-            ok("브라우저 — 기록 페이지 → 신호등 탭: 실시간 복귀·펼침·이동", j2["open"] and j2["live"] and -10 <= j2["top"] <= 200, j2)
+            pg.click("#navTiming")
+            pg.wait_for_timeout(900)
+            j2 = pg.evaluate("""() => ({timing: !document.querySelector('#page-timing').hidden, live: document.querySelector('#page-live').hidden,
+              on: document.querySelector('#navTiming').classList.contains('on')})""")
+            ok("브라우저 — 기록 페이지 → 타이밍 탭: 타이밍 페이지 전환·활성 유지", j2["timing"] and j2["live"] and j2["on"], j2)
 
             pg.click("#navTop")
             pg.wait_for_timeout(2800)

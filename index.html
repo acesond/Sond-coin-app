@@ -1802,6 +1802,206 @@ details.env-card[open] > summary .env-car{transform:rotate(180deg)}
 .env-src li b{color:#93a2b6; font-weight:800}
 .env-warn{margin-top:4px; padding:3px 8px; border-radius:8px; background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.24); font-size:10px; line-height:1.45; color:#ffd79a; font-weight:700}
 @media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+
+/* ---------- ⏱ 코인 매매 타이밍 v2 (참고용) — 하단 «타이밍» 페이지 (2026-12-25) ----------
+   Sond-coin-app 다크 테마 변수(--card·--line·--txt·--dim·--accent·--up·--down·--warn)를 그대로 사용.
+   모든 클래스는 tp- 접두사로 기존 스타일과 충돌 없음. 표시 전용 · 참고용 · 5x 선물 물타기 금지. */
+.tp-status-row{display:flex; align-items:center; gap:6px; margin:0 2px 8px; flex-wrap:wrap}
+.tp-mode{display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; white-space:nowrap}
+.tp-mode::before{content:""; width:6px; height:6px; border-radius:50%; background:currentColor}
+.tp-mode.live{color:#86efac; background:rgba(34,197,94,.14); border:1px solid rgba(34,197,94,.36)}
+.tp-mode.snap{color:#ffd79a; background:rgba(245,158,11,.14); border:1px solid rgba(245,158,11,.36)}
+.tp-ref{display:inline-flex; align-items:center; font-size:10px; font-weight:800; color:#ffd79a; background:rgba(245,158,11,.13); border:1px solid rgba(245,158,11,.34); padding:2px 7px; border-radius:6px; white-space:nowrap}
+.tp-upd{font-size:10.5px; font-weight:600; color:var(--dim2); white-space:nowrap}
+.tp-refresh{flex:none; width:27px; height:27px; border-radius:999px; border:1px solid var(--line2); background:#0d1523; color:#cdd9ea; font-size:13px; font-weight:800; font-family:inherit; cursor:pointer; line-height:1; padding:0}
+.tp-refresh:active{background:#1a2942}
+.tp-envjump{margin-left:auto; font-size:11px; font-weight:800; color:#cfe0ff; background:rgba(91,140,255,.12); border:1px solid rgba(91,140,255,.36); border-radius:999px; padding:4px 10px; cursor:pointer; white-space:nowrap; font-family:inherit}
+.tp-envjump:active{background:rgba(91,140,255,.24)}
+
+.tp-search{display:flex; align-items:center; gap:6px; margin:0 0 8px}
+.tp-search input{flex:1 1 0; min-width:0; height:36px; border:1px solid var(--line); background:#0c1420; color:var(--txt); border-radius:11px; padding:0 11px; font-size:12.5px; font-family:inherit; outline:none}
+.tp-search input::placeholder{color:var(--dim2)}
+.tp-search input:focus{border-color:rgba(91,140,255,.55)}
+.tp-search button{flex:none; height:36px; padding:0 12px; border-radius:11px; background:linear-gradient(160deg,#2f6bff,#2456d6); border:1px solid #3f78ff; color:#fff; font-size:12px; font-weight:800; cursor:pointer; font-family:inherit}
+.tp-search button:active{transform:scale(.97)}
+
+.tp-chips{display:flex; flex-wrap:wrap; gap:4px; margin:0 0 9px}
+.tp-chip{display:inline-flex; align-items:center; height:29px; border-radius:999px; border:1px solid var(--line); background:#0c1420; color:var(--dim); font-size:11.5px; font-weight:800; overflow:hidden}
+.tp-chip.on{background:linear-gradient(160deg,#1b2a44,#152137); border-color:#33507e; color:#fff; box-shadow:0 6px 18px -12px #3b6ec2}
+.tp-chip button{height:100%; font-family:inherit; cursor:pointer; color:inherit; background:transparent; border:0; font-size:11.5px; font-weight:800}
+.tp-chip .tp-chip-main{padding:0 1px 0 9px; white-space:nowrap; letter-spacing:-.1px}
+.tp-chip .tp-chip-x{padding:0 7px 0 3px; font-size:12px; opacity:.55; font-weight:700}
+.tp-chip.on .tp-chip-x{opacity:.8}
+
+.tp-tabs{display:flex; gap:3px; background:#0a1220; border:1px solid var(--line); border-radius:13px; padding:3px; margin-bottom:10px}
+.tp-tabs button{flex:1 1 0; height:36px; border:0; border-radius:10px; background:transparent; color:var(--dim2); font-size:12.5px; font-weight:800; font-family:inherit; cursor:pointer; white-space:nowrap; letter-spacing:-.2px}
+.tp-tabs button.on{background:#1d2c45; color:#fff; box-shadow:0 2px 8px -4px #000, inset 0 0 0 1px rgba(91,140,255,.38)}
+.tp-pane[hidden]{display:none}
+
+/* 공통 카드 */
+.tp-card{background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px 13px; margin-bottom:10px; box-shadow:0 8px 24px -22px #000}
+.tp-kicker{display:flex; align-items:center; justify-content:space-between; font-size:11.5px; font-weight:700; color:var(--dim); letter-spacing:-.1px}
+.tp-sumtop{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-top:3px}
+.tp-sumleft{flex:1 1 0; min-width:0}
+.tp-verdict{font-size:24px; font-weight:800; letter-spacing:-.7px; line-height:1.22}
+.tp-verdict.wait{color:#ffd79a}
+.tp-verdict.bear{color:#ffb3c0}
+.tp-verdict.bull{color:#86efac}
+.tp-vsub{margin-top:3px; font-size:11.5px; font-weight:600; color:var(--dim); letter-spacing:-.15px}
+.tp-sumright{flex:none; text-align:right}
+.tp-score{font-size:34px; font-weight:800; letter-spacing:-1.2px; line-height:1.05; color:#f2f6fc}
+.tp-score span{font-size:11.5px; font-weight:700; color:var(--dim2); margin-left:1px; letter-spacing:0}
+.tp-sdesc{margin-top:2px; font-size:10.5px; font-weight:600; color:var(--dim); white-space:nowrap}
+.tp-pxrow{display:flex; align-items:baseline; gap:7px; margin-top:8px; flex-wrap:wrap}
+.tp-px{font-size:20px; font-weight:800; letter-spacing:-.5px; color:#f2f6fc}
+.tp-chg{font-size:12.5px; font-weight:800; letter-spacing:-.2px}
+.tp-chg.up{color:#7ee2a2} .tp-chg.down{color:#ff9aac}
+.tp-pxmeta{margin-left:auto; font-size:10.5px; font-weight:600; color:var(--dim2); white-space:nowrap}
+.tp-badges{display:flex; flex-wrap:wrap; gap:5px; margin-top:9px}
+.tp-bd{display:inline-flex; align-items:center; font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:7px; letter-spacing:-.15px; white-space:nowrap}
+.tp-bd.warn{color:#ffd79a; background:rgba(245,158,11,.14); border:1px solid rgba(245,158,11,.34)}
+.tp-bd.hot{color:#ffb3c0; background:rgba(244,63,94,.16); border:1px solid rgba(244,63,94,.4)}
+.tp-bd.ok{color:#86efac; background:rgba(34,197,94,.13); border:1px solid rgba(34,197,94,.34)}
+.tp-bd.gray{color:#b4c2d6; background:rgba(100,116,139,.18); border:1px solid rgba(100,116,139,.4)}
+.tp-grid4{display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:10px}
+.tp-box{background:#0c1420; border:1px solid var(--line); border-radius:12px; padding:8px 10px 7px; min-width:0}
+.tp-box-l{font-size:10.5px; font-weight:700; color:var(--dim); letter-spacing:-.1px}
+.tp-box-v{font-size:18px; font-weight:800; letter-spacing:-.5px; margin-top:1px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tp-box-s{font-size:10.5px; font-weight:700; color:var(--dim); margin-top:1px; white-space:nowrap}
+.tp-ybanner{margin-top:9px; background:rgba(245,158,11,.10); border:1px solid rgba(245,158,11,.32); border-radius:12px; padding:8px 10px}
+.tp-ybt{font-size:12px; font-weight:800; color:#ffd79a; letter-spacing:-.15px}
+.tp-ybs{font-size:11.5px; font-weight:600; color:#e6cfa8; margin-top:2px; letter-spacing:-.1px}
+.tp-footnote{margin-top:7px; font-size:10px; font-weight:600; color:var(--dim2); text-align:center}
+.tp-qsh{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:8px}
+.tp-qsh b{font-size:13px; font-weight:800; letter-spacing:-.25px; color:#e3ecf9}
+.tp-qsh span{font-size:10.5px; font-weight:600; color:var(--dim2)}
+.tp-qsgrid{display:grid; grid-template-columns:1fr 1fr; gap:6px}
+.tp-qs{display:block; text-align:left; background:#0c1420; border:1.5px solid var(--line); border-radius:12px; padding:7px 9px 6px; min-width:0; font-family:inherit; cursor:pointer; color:inherit}
+.tp-qs.on{border-color:#33507e; background:linear-gradient(160deg,#1b2a44,#152137); box-shadow:0 6px 18px -12px #3b6ec2}
+.tp-qs-top{display:flex; align-items:center; gap:5px}
+.tp-cico{flex:none; width:17px; height:17px; border-radius:50%; display:grid; place-items:center; font-size:9.5px; font-weight:800; color:#0a0f18; font-style:normal; line-height:1}
+.tp-qs-sym{font-size:12px; font-weight:800; color:#e3ecf9; letter-spacing:-.1px}
+.tp-qs-sc{margin-left:auto; font-size:12.5px; font-weight:800}
+.tp-qs-px{font-size:12px; font-weight:800; color:#f2f6fc; margin-top:2px; letter-spacing:-.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tp-qs-px em{font-style:normal; font-size:10.5px; font-weight:800; margin-left:2px}
+.tp-qs-px em.up{color:#7ee2a2} .tp-qs-px em.down{color:#ff9aac}
+.tp-empty{margin-top:6px; font-size:11.5px; color:var(--dim); background:#0c1420; border:1px solid var(--line); border-radius:11px; padding:9px 10px; line-height:1.5}
+
+/* 차트 탭 */
+.tp-chart-card{padding:11px 10px 11px; background:linear-gradient(180deg,#0f1725,#0b131e)}
+.tp-prow{display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin-bottom:6px}
+.tp-plab{flex:none; width:27px; font-size:11.5px; font-weight:700; color:var(--dim2)}
+.tp-pill{height:30px; padding:0 11px; border-radius:999px; border:1px solid var(--line); background:#0d1523; color:var(--dim); font-size:11.5px; font-weight:800; font-family:inherit; cursor:pointer; white-space:nowrap; letter-spacing:-.15px}
+.tp-pill.on{background:#1d2c45; border-color:rgba(91,140,255,.5); color:#fff}
+.tp-cwrap{position:relative; margin-top:3px}
+.tp-cwrap canvas{display:block; width:100%}
+.tp-rwrap{margin-top:2px}
+.tp-rwrap canvas{display:block; width:100%}
+.tp-tip{position:absolute; z-index:5; top:22px; background:rgba(8,13,22,.95); border:1px solid rgba(91,140,255,.45); color:#fff; border-radius:10px; padding:6px 8px; font-size:10px; line-height:1.4; pointer-events:none; box-shadow:0 8px 20px rgba(0,0,0,.5); white-space:nowrap}
+.tp-tip-d{font-size:10.5px; font-weight:800; margin-bottom:2px; color:#cfe0ff}
+.tp-tip-g{display:grid; grid-template-columns:auto auto; column-gap:10px; row-gap:1px}
+.tp-tip-g span{color:var(--dim2); font-weight:600; margin-right:4px}
+.tp-tip-g b{font-weight:800; font-variant-numeric:tabular-nums}
+.tp-tip-g b.up{color:#7ee2a2} .tp-tip-g b.down{color:#ff9aac}
+.tp-cctl{display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:7px}
+.tp-cctl-l{display:flex; gap:4px}
+.tp-ctl{height:30px; padding:0 9px; border-radius:9px; border:1px solid var(--line); background:#0d1523; color:#cdd9ea; font-size:11.5px; font-weight:800; font-family:inherit; cursor:pointer; white-space:nowrap}
+.tp-ctl.sq{width:30px; padding:0; font-size:14px; line-height:1}
+.tp-ctl:active{background:#1a2942}
+.tp-ctl-info{font-size:10px; font-weight:600; color:var(--dim2); text-align:right; white-space:nowrap; letter-spacing:-.1px}
+.tp-legend{display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-top:6px; font-size:10px; font-weight:700; color:var(--dim)}
+.tp-legend span{display:inline-flex; align-items:center; gap:4px; white-space:nowrap}
+.tp-legend i{display:inline-block; width:12px; height:3px; border-radius:2px}
+.tp-legend i.sq{width:8px; height:8px; border-radius:2px}
+.tp-cnote{margin-top:5px; font-size:9.5px; line-height:1.5; color:var(--dim2); letter-spacing:-.05px}
+
+/* 매크로·심리 탭 */
+.tp-mh{display:flex; align-items:center; gap:6px; margin-bottom:4px}
+.tp-mh b{font-size:13.5px; font-weight:800; letter-spacing:-.3px; color:#e9eff8}
+.tp-mh .src{font-size:10px; font-weight:600; color:var(--dim2); margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tp-gauge{display:flex; justify-content:center; margin-top:2px}
+.tp-gauge svg{width:100%; max-width:290px; height:auto; display:block}
+.tp-fstats{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:2px}
+.tp-fstats > div{background:#0c1420; border:1px solid var(--line); border-radius:11px; padding:7px 5px 6px; text-align:center}
+.tp-fstats span{display:block; font-size:10px; font-weight:700; color:var(--dim)}
+.tp-fstats b{font-size:17px; font-weight:800; letter-spacing:-.4px; color:#f2f6fc}
+.tp-fstats em{font-style:normal; font-size:10px; font-weight:800; margin-left:3px}
+.tp-fstats em.up{color:#ff9aac} .tp-fstats em.down{color:#9dc0ff}
+.tp-frange{margin-top:7px; text-align:center; font-size:11px; font-weight:600; color:var(--dim)}
+.tp-frange b{color:#e9eff8; font-weight:800}
+.tp-fhead{display:flex; justify-content:space-between; align-items:baseline; margin-top:11px}
+.tp-fhead span:first-child{font-size:11.5px; font-weight:800; color:#cdd9ea}
+.tp-fhead span:last-child{font-size:10px; font-weight:600; color:var(--dim2)}
+.tp-fbars{display:flex; align-items:flex-end; gap:3px; height:72px; margin-top:6px; border-bottom:1px solid var(--line2); padding:0 1px}
+.tp-fbw{flex:1 1 0; height:100%; display:flex; align-items:flex-end; min-width:0}
+.tp-fb{width:100%; border-radius:3px 3px 0 0; display:block}
+.tp-fb.z1{background:linear-gradient(180deg,#ff5c7a,#d63856)}
+.tp-fb.z2{background:linear-gradient(180deg,#f59e0b,#c97d08)}
+.tp-fb.z3{background:#64748b}
+.tp-fb.z4{background:linear-gradient(180deg,#86efac,#4ade80)}
+.tp-fb.z5{background:linear-gradient(180deg,#4ade80,#22c55e)}
+.tp-fb.today{box-shadow:0 0 0 1.5px #fff inset, 0 0 8px rgba(255,255,255,.35)}
+.tp-faxis{display:flex; justify-content:space-between; margin-top:3px; font-size:9.5px; font-weight:600; color:var(--dim2)}
+.tp-mgrid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:5px}
+.tp-mm{background:#0c1420; border:1px solid var(--line); border-radius:12px; padding:7px 7px 6px; min-width:0}
+.tp-mm-top b{font-size:12px; font-weight:800; letter-spacing:-.2px; display:block; line-height:1.25; color:#e3ecf9}
+.tp-mm-top span{display:block; font-size:9px; font-weight:600; color:var(--dim2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tp-mm-v{font-size:17px; font-weight:800; letter-spacing:-.5px; margin-top:2px; line-height:1.2; color:#f2f6fc; white-space:nowrap}
+.tp-mm-c{font-size:10.5px; font-weight:800; white-space:nowrap}
+.tp-mm-c.up{color:#ff9aac} .tp-mm-c.down{color:#9dc0ff} .tp-mm-c.flat{color:var(--dim2)}
+.tp-mm-tag{display:inline-block; margin-top:3px; font-size:9.5px; font-weight:800; padding:1px 6px; border-radius:5px; white-space:nowrap}
+.tp-mm-tag.ok{color:#86efac; background:rgba(34,197,94,.13); border:1px solid rgba(34,197,94,.34)}
+.tp-mm-tag.warn{color:#ffd79a; background:rgba(245,158,11,.13); border:1px solid rgba(245,158,11,.34)}
+.tp-mm-tag.alert{color:#ffb3c0; background:rgba(244,63,94,.16); border:1px solid rgba(244,63,94,.4)}
+.tp-mm-rule{font-size:8.5px; color:var(--dim2); margin-top:4px; line-height:1.35}
+.tp-msrc{margin-top:8px; font-size:9.5px; color:var(--dim2); line-height:1.45}
+.tp-mlead{margin:6px 0 0; font-size:12px; font-weight:800; color:#e9eff8; letter-spacing:-.15px}
+.tp-mbody{margin:4px 0 0; font-size:11.5px; line-height:1.55; color:#c3d2e6}
+.tp-mfng{margin:6px 0 0; font-size:11.5px; line-height:1.55; color:#c3d2e6; background:#0c1420; border:1px solid var(--line); border-radius:10px; padding:6px 9px}
+.tp-mwarn{margin-top:7px; font-size:10.5px; font-weight:800; color:#ffb3c0; background:rgba(244,63,94,.12); border:1px solid rgba(244,63,94,.34); border-radius:10px; padding:5px 9px}
+
+/* 스코어 탭 */
+.tp-schead{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+.tp-schead b{font-size:13.5px; font-weight:800; letter-spacing:-.3px; color:#e9eff8}
+.tp-schead span{font-size:10.5px; font-weight:600; color:var(--dim2); white-space:nowrap}
+.tp-sctop{display:flex; align-items:center; gap:11px; margin-top:9px}
+.tp-donut{flex:none; width:84px; height:84px}
+.tp-sct{font-size:19px; font-weight:800; letter-spacing:-.5px; line-height:1.25; color:#f2f6fc}
+.tp-scs{font-size:11px; font-weight:600; color:var(--dim); margin-top:3px; letter-spacing:-.1px}
+.tp-bars{margin-top:11px; display:flex; flex-direction:column; gap:9px}
+.tp-btop{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+.tp-bk{font-size:12px; font-weight:800; letter-spacing:-.15px; color:#e3ecf9}
+.tp-bk small{font-size:9.5px; font-weight:600; color:var(--dim2); margin-left:5px; letter-spacing:-.05px}
+.tp-br{flex:none; display:inline-flex; align-items:baseline; gap:5px}
+.tp-br b{font-size:13.5px; font-weight:800; letter-spacing:-.3px; color:#f2f6fc}
+.tp-pst{font-style:normal; font-size:9.5px; font-weight:800; padding:1px 6px; border-radius:5px; white-space:nowrap}
+.tp-btrack{height:7px; border-radius:99px; background:#152033; margin-top:4px; overflow:hidden}
+.tp-bfill{height:100%; border-radius:99px}
+.tp-notes{margin-top:11px; display:flex; flex-direction:column; gap:6px}
+.tp-note{display:flex; align-items:flex-start; gap:7px; background:#0c1420; border:1px solid var(--line); border-radius:11px; padding:8px 10px}
+.tp-note .ic{flex:none; width:16px; height:16px; border-radius:50%; display:grid; place-items:center; font-size:9.5px; font-weight:900; margin-top:1px}
+.tp-note .ic.ok{color:#86efac; background:rgba(34,197,94,.18)}
+.tp-note .ic.bad{color:#ffb3c0; background:rgba(244,63,94,.2)}
+.tp-note b{display:block; font-size:12px; font-weight:800; letter-spacing:-.15px; line-height:1.35; color:#e9eff8}
+.tp-note span:not(.ic){display:block; font-size:11px; font-weight:600; color:var(--dim); line-height:1.45; margin-top:1px}
+.tp-stgtabs{display:flex; gap:4px; margin-bottom:9px}
+.tp-stgtabs .tp-pill{flex:1 1 0; padding:0 4px; text-align:center}
+.tp-stghead{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.tp-stghead b{font-size:16px; font-weight:800; letter-spacing:-.4px; color:#f2f6fc}
+.tp-fit{flex:none; font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; white-space:nowrap}
+.tp-stgbox{background:#0c1420; border:1px solid var(--line); border-radius:11px; padding:8px 11px 9px; margin-top:7px}
+.tp-stgl{font-size:10.5px; font-weight:700; color:var(--dim2); letter-spacing:-.05px}
+.tp-stgv{font-size:12.5px; font-weight:800; letter-spacing:-.15px; margin-top:1px; line-height:1.45; color:#e9f0fa}
+.tp-wstrip{margin-top:9px; font-size:11px; font-weight:700; color:#ffb3c0; background:rgba(244,63,94,.12); border:1px solid rgba(244,63,94,.34); border-radius:11px; padding:7px 10px; line-height:1.5}
+.tp-wstrip b{font-weight:900}
+.tp-stgfoot{margin-top:7px; font-size:9.5px; color:var(--dim2); line-height:1.45}
+
+@media (max-width:420px){
+  .tp-verdict{font-size:22px}
+  .tp-score{font-size:32px}
+  .tp-pill{padding:0 9px}
+  .tp-box-v{font-size:17px}
+}
 </style>
 </head>
 <body>
@@ -2242,6 +2442,63 @@ details.env-card[open] > summary .env-car{transform:rotate(180deg)}
     <div id="clGroups"></div>
   </section>
 
+  <div class="foot">
+    <p><b>데이터</b> 바이낸스 USDT-M 무기한 선물(fapi.binance.com) 24시간 거래대금 순 대형 메이저 6종목(BTC · ETH · SOL · XRP · BNB · DOGE) 퍼블릭 API · 15초 자동 갱신. 종목 표기는 BINANCE:BTCUSDT.P 형식이며, 일봉은 UTC 기준(한국 09:00 시작)입니다.</p>
+    <p><b>기준</b> 매억남 요약(Ep1~Ep8) · 박경철 기법 강의 · <b>실전 매매 1장 체크리스트</b>. 자동 판정은 계산 보조일 뿐이며, 근거 3개가 겹치지 않으면 진입이 아닙니다.</p>
+    <p><b>주의</b> 이 앱은 학습·분석 참고용입니다. 주문을 실행하지 않고, 어떤 경우에도 투자 손실에 대한 책임을 지지 않습니다. 가격은 참고값이니 실제 주문 화면에서 다시 확인하세요.</p>
+  </div>
+
+  </div><!-- /page-live -->
+
+  <!-- ===== 2페이지 · 매매기록 ===== -->
+  <div class="page" id="page-journal" hidden>
+    <section id="journalSec">
+      <div class="sec-title"><h2><i></i>📒 매매기록</h2><span class="sec-right"><button class="sync-pill sm idle" id="syncPillJournal" type="button"><i></i><span>구글 시트 연결 대기</span></button><span class="hint" id="jHint">이 기기에 저장</span></span></div>
+      <div class="ass-card" id="jAsset"></div>
+      <div class="ord-card" id="jOrders" hidden></div>
+      <div class="card jstat-card" id="jStats"></div>
+      <div class="jfilter">
+        <div class="jtabs jperiod" id="jPeriod" role="group" aria-label="기간 보기"></div>
+        <div class="jpick" id="jPick" hidden></div>
+        <div class="jtabs jresult" id="jResult" role="group" aria-label="결과 보기"></div>
+        <div class="jsyms" id="jSyms" role="group" aria-label="종목 필터"></div>
+      </div>
+      <div id="jList"></div>
+      <p class="jnote">진입할 때의 <b>근거 스냅샷</b>(가설·3중 점검·NEoWave·RSI)을 함께 저장하고, 청산할 때 실현 ROE를 계산해 <b>종료됨</b>으로 남깁니다. <b>기간 탭</b>에서 <b>전체·월별·주별</b>을 골라 달력 기준 달·주의 <b>수익·수익률·승률·건수</b>만 볼 수 있고, <b>수익률</b>은 실현 순손익 ÷ 그 기간 시작 자산(초기 시드 + 이전 누적 순손익)으로 계산해 <b>출금은 빼고</b> 셈합니다. 새 기록은 바이낸스 선물 <b>왕복 수수료</b>(시장가 0.10% · 지정가 0.04%)를 빼낸 <b>순손익</b>으로 자산현황을 계산하며, 수수료 정보가 없는 예전 기록은 기존 금액을 그대로 둡니다. 기록은 <span id="jSyncNote">이 기기 브라우저(localStorage)에 저장하고 구글 시트와 자동으로 맞춰 폰·PC에서 함께 봅니다.</span> 이 앱은 주문을 실행하지 않으므로 표시된 ROE·수수료는 계산값입니다.</p>
+    </section>
+  </div><!-- /page-journal -->
+
+  <!-- ===== 3페이지 · ⏱ 코인 매매 타이밍 v2 (참고용) — 하단 메뉴 «타이밍» 페이지 (2026-12-25) =====
+       기존 «신호등» 하단 메뉴 자리를 전용 페이지 탭으로 승격 — 종합 | 차트 | 매크로·심리 | 스코어 4탭 + 기존 환경 신호등(#envSec/#envCard)을 함께 담습니다.
+       표시 전용 · 주문·매매기록·시트·기존 판정(entryGate·statusOfAnalysis·buildAnalysis·HYP_VERSION)을 건드리지 않습니다.
+       모든 판정은 참고용 · 5x 선물 물타기 금지. -->
+  <div class="page" id="page-timing" hidden>
+    <section id="timingSec" aria-labelledby="tpTitleH2">
+      <div class="sec-title"><h2 id="tpTitleH2"><i></i>⏱ 코인 매매 타이밍 v2</h2><span class="hint">참고용 · 선물 5x 기준 · 물타기 금지</span></div>
+      <div class="tp-status-row">
+        <span class="tp-mode snap" id="tpMode">대기</span>
+        <span class="tp-ref">참고용</span>
+        <span class="tp-upd num" id="tpUpd">불러오기 전</span>
+        <button class="tp-refresh" id="tpRefresh" type="button" aria-label="타이밍 데이터 새로고침" title="타이밍 데이터 새로고침">↻</button>
+        <button class="tp-envjump" id="tpEnvJump" type="button" aria-label="환경 신호등 6종목 카드 펼치고 이동">🚦 환경 신호등 ▾</button>
+      </div>
+      <form class="tp-search" id="tpSearchForm" autocomplete="off">
+        <input id="tpSearch" type="search" inputmode="text" maxlength="14" autocapitalize="characters" spellcheck="false" placeholder="티커 검색·추가 (예: BTC, ETH, ADA...)" aria-label="타이밍 티커 검색·추가">
+        <button type="submit">추가</button>
+      </form>
+      <div class="tp-chips" id="tpChips" role="group" aria-label="타이밍 종목 선택"></div>
+      <div class="tp-tabs" id="tpTabs" role="tablist" aria-label="타이밍 보기">
+        <button type="button" data-tptab="summary" class="on" role="tab" aria-selected="true">종합</button>
+        <button type="button" data-tptab="chart" role="tab" aria-selected="false">차트</button>
+        <button type="button" data-tptab="macro" role="tab" aria-selected="false">매크로·심리</button>
+        <button type="button" data-tptab="score" role="tab" aria-selected="false">스코어</button>
+      </div>
+      <div class="tp-pane" id="tpPaneSummary" role="tabpanel"></div>
+      <div class="tp-pane" id="tpPaneChart" role="tabpanel" hidden></div>
+      <div class="tp-pane" id="tpPaneMacro" role="tabpanel" hidden></div>
+      <div class="tp-pane" id="tpPaneScore" role="tabpanel" hidden></div>
+    </section>
+
   <!-- ===== 🚦 환경 신호등 (참고) — A안 1~3단계 + 2단계 필터 배지 (2026-12-25) · 기본 접힘 · 표시 전용 =====
        매억남 기준이 기본 · 신호등은 참고용 — 1단계(매억남 기본) 미충족이면 환경이 🟢여도 ⏸️ 대기 -->
   <section id="envSec" class="env-sec" aria-labelledby="envTitleH2">
@@ -2328,31 +2585,11 @@ details.env-card[open] > summary .env-car{transform:rotate(180deg)}
     </details>
   </section>
 
-  <div class="foot">
-    <p><b>데이터</b> 바이낸스 USDT-M 무기한 선물(fapi.binance.com) 24시간 거래대금 순 대형 메이저 6종목(BTC · ETH · SOL · XRP · BNB · DOGE) 퍼블릭 API · 15초 자동 갱신. 종목 표기는 BINANCE:BTCUSDT.P 형식이며, 일봉은 UTC 기준(한국 09:00 시작)입니다.</p>
-    <p><b>기준</b> 매억남 요약(Ep1~Ep8) · 박경철 기법 강의 · <b>실전 매매 1장 체크리스트</b>. 자동 판정은 계산 보조일 뿐이며, 근거 3개가 겹치지 않으면 진입이 아닙니다.</p>
-    <p><b>주의</b> 이 앱은 학습·분석 참고용입니다. 주문을 실행하지 않고, 어떤 경우에도 투자 손실에 대한 책임을 지지 않습니다. 가격은 참고값이니 실제 주문 화면에서 다시 확인하세요.</p>
-  </div>
-
-  </div><!-- /page-live -->
-
-  <!-- ===== 2페이지 · 매매기록 ===== -->
-  <div class="page" id="page-journal" hidden>
-    <section id="journalSec">
-      <div class="sec-title"><h2><i></i>📒 매매기록</h2><span class="sec-right"><button class="sync-pill sm idle" id="syncPillJournal" type="button"><i></i><span>구글 시트 연결 대기</span></button><span class="hint" id="jHint">이 기기에 저장</span></span></div>
-      <div class="ass-card" id="jAsset"></div>
-      <div class="ord-card" id="jOrders" hidden></div>
-      <div class="card jstat-card" id="jStats"></div>
-      <div class="jfilter">
-        <div class="jtabs jperiod" id="jPeriod" role="group" aria-label="기간 보기"></div>
-        <div class="jpick" id="jPick" hidden></div>
-        <div class="jtabs jresult" id="jResult" role="group" aria-label="결과 보기"></div>
-        <div class="jsyms" id="jSyms" role="group" aria-label="종목 필터"></div>
-      </div>
-      <div id="jList"></div>
-      <p class="jnote">진입할 때의 <b>근거 스냅샷</b>(가설·3중 점검·NEoWave·RSI)을 함께 저장하고, 청산할 때 실현 ROE를 계산해 <b>종료됨</b>으로 남깁니다. <b>기간 탭</b>에서 <b>전체·월별·주별</b>을 골라 달력 기준 달·주의 <b>수익·수익률·승률·건수</b>만 볼 수 있고, <b>수익률</b>은 실현 순손익 ÷ 그 기간 시작 자산(초기 시드 + 이전 누적 순손익)으로 계산해 <b>출금은 빼고</b> 셈합니다. 새 기록은 바이낸스 선물 <b>왕복 수수료</b>(시장가 0.10% · 지정가 0.04%)를 빼낸 <b>순손익</b>으로 자산현황을 계산하며, 수수료 정보가 없는 예전 기록은 기존 금액을 그대로 둡니다. 기록은 <span id="jSyncNote">이 기기 브라우저(localStorage)에 저장하고 구글 시트와 자동으로 맞춰 폰·PC에서 함께 봅니다.</span> 이 앱은 주문을 실행하지 않으므로 표시된 ROE·수수료는 계산값입니다.</p>
-    </section>
-  </div><!-- /page-journal -->
+    <div class="foot">
+      <p><b>코인 매매 타이밍 v2 (참고용)</b> — OKX 선물 퍼블릭 API 우선 · 막히면 바이낸스 선물 폴백. MA5·20·60·100 · 볼린저(20,2σ) · RSI(14) · %K(14) · CCI(20) · ATR(14) · 주봉 20주선 기준의 단순 참고 계산이며, 매매 판단·주문은 기존 매억남 기준(3중 점검 · 가설 zone · 손익비 3:1 · 1H 확정봉)을 따릅니다.</p>
+      <p><b>주의</b> 선물 5배 기준 참고용입니다 — <b>물타기 금지</b> · 손절가 이탈 시 즉시 정리 · 모든 판정은 투자 권유가 아닙니다.</p>
+    </div>
+  </div><!-- /page-timing -->
 </div>
 
 <nav class="bottomnav" id="bottomNav">
@@ -2362,8 +2599,8 @@ details.env-card[open] > summary .env-car{transform:rotate(180deg)}
   <button class="nav-item" data-go="analysisSec">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M4 14l5-5 3 3 6-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 20h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>판정
   </button>
-  <button class="nav-item" id="navEnv" data-go="envSec" data-open="envCard" type="button" aria-label="환경 신호등 펼치고 이동">
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><rect x="6.5" y="2.5" width="11" height="19" rx="4.5" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7.4" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor" opacity=".45"/><circle cx="12" cy="16.6" r="1.6" fill="currentColor" opacity=".45"/></svg>신호등
+  <button class="nav-item" id="navTiming" data-page="timing" type="button" aria-label="코인 매매 타이밍 페이지 열기">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="1.9"/><path d="M12 13l4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.5 3.2h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="13" r="1.5" fill="currentColor"/></svg>타이밍
   </button>
   <button class="nav-item" data-go="evSec">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M6 8h12M8 16h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>가설
@@ -16241,22 +16478,27 @@ function navGoTarget(b){
   return b.dataset.go ? document.getElementById(b.dataset.go) : null;
 }
 
-/* 1페이지 ↔ 2페이지 전환 */
+/* 1·2·3페이지 전환 (실시간 분석 · 매매기록 · ⏱ 타이밍) */
 function setPage(p){
-  const page = p === 'journal' ? 'journal' : 'live';
+  const page = p === 'journal' ? 'journal' : p === 'timing' ? 'timing' : 'live';
   state.page = page;
-  const pl = $('#page-live'), pj = $('#page-journal');
+  const pl = $('#page-live'), pj = $('#page-journal'), pt = $('#page-timing');
   if (pl) pl.hidden = page !== 'live';
   if (pj) pj.hidden = page !== 'journal';
+  if (pt) pt.hidden = page !== 'timing';
   $$('#pgBar .pg').forEach(b => {
     const on = b.dataset.page === page;
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  const nj = $('#navJournal');
-  $$('.nav-item').forEach(n => { if (n !== nj) n.classList.remove('on'); });
+  const nj = $('#navJournal'), nt = $('#navTiming');
+  $$('.nav-item').forEach(n => { if (n !== nj && n !== nt) n.classList.remove('on'); });
   if (nj) nj.classList.toggle('on', page === 'journal');
+  if (nt) nt.classList.toggle('on', page === 'timing');
+  /* ⏱ 타이밍 페이지에서는 상단 바를 브랜드 그대로 둡니다(실시간 페이지 전용 가격 바 접힘 방지) */
+  if (page !== 'live'){ const hdr = $('.topbar'); if (hdr) hdr.classList.remove('stuck'); }
   if (page === 'journal') renderJournal();
+  else if (page === 'timing'){ if (typeof tpShow === 'function') tpShow(); }
   else requestAnimationFrame(() => { drawChart(); renderLegend(); });
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
@@ -16424,7 +16666,7 @@ function renderAll(){
   computeMw();
   renderNeowave();
   renderPlanner(false);
-  if (state.page !== 'journal') drawChart();
+  if (state.page === 'live') drawChart();
   if (state.page === 'journal') renderJournal();
   updateAutoBar();
   applySymStatus();                  /* 6종목 버튼 색 — 선택 종목 분석 결과 + 캐시된 나머지 종목 */
@@ -16437,6 +16679,7 @@ function bindStickyPrice(){
   if ('IntersectionObserver' in window){
     const io = new IntersectionObserver(entries => {
       entries.forEach(en => {
+        if (state.page !== 'live'){ hdr.classList.remove('stuck'); return; }
         const on = !en.isIntersecting;
         hdr.classList.toggle('stuck', on);
         if (on) centerActiveTab($('#pbarSyms'), '.psym');
@@ -16564,6 +16807,7 @@ function bindMisc(){
     const io = new IntersectionObserver(entries => {
       entries.forEach(en => {
         if (!en.isIntersecting) return;
+        if (state.page !== 'live') return;      /* ⏱ 타이밍·매매기록 페이지에서는 하단 메뉴 활성(타이밍·기록)을 유지 */
         const id = en.target.id;
         /* 가설 시나리오(scnSec)는 진입 근거(evSec) 바로 아래라 같은 '가설' 탭으로 묶습니다 */
         const navId = (id === 'scnSec') ? 'evSec' : id;
@@ -16613,6 +16857,1183 @@ function migrateSymIds(){
     }
   } catch (e) { /* 저장값이 깨졌으면 그냥 새로 시작 */ }
 }
+
+/* ------------------------- ⏱ 코인 매매 타이밍 v2 (참고용) — 하단 «타이밍» 페이지 (2026-12-25) -------------------------
+   손성훈(@sonseonghun1) 님 지시(2026-12-25) — 독립 HTML 안을 Sond-coin-app 다크 테마에 맞춰 하단 메뉴 «타이밍» 페이지로 통합.
+   · 4탭 — 종합(3초 판단·XX/100·2×2 가격 박스·요약 배너·빠른 전환) | 차트(MA5·20·60·100·볼린저·RSI(14)·기준선·신호·OHLC 툴팁)
+            | 매크로·심리(공포·탐욕 다이얼+30일 추이·VIX/DXY/US10Y) | 스코어(4관점 합의 도넛·바·3전략 탭)
+   · 데이터 — OKX 선물 퍼블릭 API(1D·1W·1M·4H·1H · limit 300) 우선 → 바이낸스 선물(fapi) 폴백.
+              공포·탐욕과 거시 3종은 기존 환경 신호등 모듈(ENV_ST.fng · ENV_ST.macro · data/macro.json)을 그대로 재사용.
+   · 표시 전용 — 주문·매매기록·시트·기존 판정(entryGate·statusOfAnalysis·buildAnalysis·HYP_VERSION)을 읽지도 쓰지도 않습니다.
+   · 순수 계산 함수(tpClamp·tpSmaAt·tpStdAt·tpRsiSeries·tpBbSeries·tpMacroRisk·tpComputeStats·tpVerdictOf·tpScoreTitle·
+     tpStrategyContent·tpStrategyFits·tpSignalSeries)는 scripts/test-timing-page.py 가 quickjs 로 직접 부릅니다.
+   · 모든 판정에 «참고용» · 코인 5배 선물 특성상 «물타기 금지» 유지. */
+const TP_SYMS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE'];
+const TP_TFS = ['1D', '1W', '1M', '4H', '1H'];
+const TP_TF_LABEL = { '1D':'일봉', '1W':'주봉', '1M':'월봉', '4H':'4H', '1H':'1H' };
+const TP_META = {
+  BTC:{ c:'#f7931a', g:'₿' }, ETH:{ c:'#7a8cf0', g:'Ξ' }, SOL:{ c:'#9945ff', g:'◎' },
+  XRP:{ c:'#3aa9e0', g:'✕' }, BNB:{ c:'#f3ba2f', g:'B' }, DOGE:{ c:'#c9a23a', g:'Ð' }
+};
+const TP_COL = { up:'#22c55e', down:'#f43f5e', ma5:'#e5b45a', ma20:'#38bdf8', ma60:'#a78bfa', ma100:'#93a2b6', bb:'#94a3b8' };
+const TP_FONT = '"Noto Sans CJK KR","Noto Sans KR",-apple-system,"Apple SD Gothic Neo",sans-serif';
+const TP_LEV = 5;                 /* 선물 5배 기준 — 권장 비중(증거금) 계산 */
+const TP_OKX = 'https://www.okx.com';
+const TP_EVERY_MS = 60000;
+const TP = {
+  syms: TP_SYMS.slice(),
+  active: 'BTC',
+  tab: 'summary',
+  tf: '1D',
+  period: '120', zoom: null, pan: 0,
+  toggles: { ma:true, bb:true, sig:true, ref:true, log:false },
+  strategy: 2,
+  candles: {}, tfSrc: {}, tfAt: {}, ticker: {}, stats: {}, sigCache: {},
+  macroS: 50, liveN: 0, busy: false, at: 0, started: false,
+  hover: null, hoverX: 0, geo: null, msg: ''
+};
+window.__TP = TP;
+
+/* ---------------- 숫자·시각 도우미 ---------------- */
+function tpClamp(v, a, b){
+  if (a == null) a = 0; if (b == null) b = 100;
+  if (!envNum(v)) return a;
+  return Math.max(a, Math.min(b, v));
+}
+function tpFmtPrice(v){
+  if (!envNum(v)) return '—';
+  if (v >= 10000) return '$' + v.toLocaleString('en-US', { minimumFractionDigits:1, maximumFractionDigits:1 });
+  if (v >= 100) return '$' + v.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+  if (v >= 1) return '$' + v.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+  if (v >= 0.1) return '$' + v.toFixed(4);
+  if (v >= 0.01) return '$' + v.toFixed(5);
+  return '$' + v.toFixed(6);
+}
+function tpFmtAxis(v){
+  if (!envNum(v)) return '—';
+  if (v >= 10000) return Math.round(v).toLocaleString('en-US');
+  if (v >= 1000) return v.toLocaleString('en-US', { minimumFractionDigits:1, maximumFractionDigits:1 });
+  if (v >= 100) return v.toFixed(1);
+  if (v >= 1) return v.toFixed(2);
+  if (v >= 0.1) return v.toFixed(3);
+  if (v >= 0.01) return v.toFixed(4);
+  return v.toFixed(5);
+}
+function tpFmtChg(v){ if (!envNum(v)) return '—'; const r = Math.round(v * 100) / 100; if (r === 0) return '0.00%'; return (r > 0 ? '+' : '') + r.toFixed(2) + '%'; }
+function tpFmtPct(v){ if (!envNum(v)) return '—'; return (v >= 0 ? '+' : '') + v.toFixed(1) + '%'; }
+function tpFmtVol(v){
+  if (!envNum(v)) return '—';
+  if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return (v / 1e6).toFixed(2) + 'M';
+  if (v >= 1e3) return (v / 1e3).toFixed(1) + 'K';
+  return v.toFixed(2);
+}
+function tpKst(tsMs){
+  const d = new Date(tsMs + 9 * 3600 * 1000), q = n => (n < 10 ? '0' : '') + n;
+  return { y:d.getUTCFullYear(), m:d.getUTCMonth() + 1, d:d.getUTCDate(), h:d.getUTCHours(), mi:d.getUTCMinutes() };
+}
+function tpDay(tsMs){ const p = tpKst(tsMs), q = n => (n < 10 ? '0' : '') + n; return p.y + '-' + q(p.m) + '-' + q(p.d); }
+function tpDayTime(tsMs){ const p = tpKst(tsMs), q = n => (n < 10 ? '0' : '') + n; return p.y + '-' + q(p.m) + '-' + q(p.d) + ' ' + q(p.h) + ':' + q(p.mi); }
+function tpShort(tsMs){ const p = tpKst(tsMs), q = n => (n < 10 ? '0' : '') + n; return q(p.m) + '-' + q(p.d) + ' ' + q(p.h) + ':' + q(p.mi); }
+function tpEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m])); }
+function tpSymMeta(code){ return TP_META[code] || { c:'#64748b', g:String(code || '?').slice(0, 1) }; }
+
+/* ---------------- 지표 (순수 함수) ---------------- */
+function tpSmaAt(a, i, n){
+  if (!Array.isArray(a) || n <= 0 || i - n + 1 < 0) return NaN;
+  let s = 0;
+  for (let k = i - n + 1; k <= i; k++) s += a[k];
+  return s / n;
+}
+function tpStdAt(a, i, n){
+  const m = tpSmaAt(a, i, n);
+  if (!envNum(m)) return NaN;
+  let s = 0;
+  for (let k = i - n + 1; k <= i; k++){ const d = a[k] - m; s += d * d; }
+  return Math.sqrt(s / n);                 /* 모집단 표준편차 — 볼린저 표준 */
+}
+function tpSmaSeries(a, n){
+  const out = new Array(a.length).fill(null);
+  let s = 0;
+  for (let i = 0; i < a.length; i++){
+    s += a[i];
+    if (i >= n) s -= a[i - n];
+    if (i >= n - 1) out[i] = s / n;
+  }
+  return out;
+}
+function tpBbSeries(cl, n, k){
+  n = n || 20; k = k || 2;
+  const mid = tpSmaSeries(cl, n), up = new Array(cl.length).fill(null), lo = new Array(cl.length).fill(null);
+  for (let i = n - 1; i < cl.length; i++){
+    let s = 0;
+    for (let j = i - n + 1; j <= i; j++){ const d = cl[j] - mid[i]; s += d * d; }
+    const sd = Math.sqrt(s / n);
+    up[i] = mid[i] + k * sd; lo[i] = mid[i] - k * sd;
+  }
+  return { mid:mid, up:up, lo:lo };
+}
+function tpRsiSeries(cl, n){
+  n = n || 14;
+  const out = new Array(cl.length).fill(null);
+  if (cl.length <= n) return out;
+  let g = 0, l = 0;
+  for (let i = 1; i <= n; i++){ const d = cl[i] - cl[i - 1]; if (d > 0) g += d; else l -= d; }
+  let ag = g / n, al = l / n;
+  out[n] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  for (let i = n + 1; i < cl.length; i++){
+    const d = cl[i] - cl[i - 1];
+    ag = (ag * (n - 1) + Math.max(d, 0)) / n;
+    al = (al * (n - 1) + Math.max(-d, 0)) / n;
+    out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  }
+  return out;
+}
+/* 참고 신호 — RSI(14) 30/70 교차 + 볼린저 밴드 터치 반전 (단순 참고용, 쿨다운 5봉) */
+function tpSignalSeries(cs){
+  const sig = new Array(cs ? cs.length : 0).fill(null);
+  if (!cs || cs.length < 26) return sig;
+  const closes = cs.map(c => c.c);
+  const rsi = tpRsiSeries(closes, 14), bb = tpBbSeries(closes, 20, 2);
+  let lastIdx = -99;
+  for (let i = 21; i < cs.length; i++){
+    if (rsi[i] == null || rsi[i - 1] == null) continue;
+    if (i - lastIdx < 5) continue;
+    let type = null;
+    if (rsi[i - 1] >= 30 && rsi[i] < 30) type = 'buy';
+    else if (rsi[i - 1] <= 70 && rsi[i] > 70) type = 'short';
+    else if (bb.lo[i] != null){
+      if (cs[i].l <= bb.lo[i] && cs[i].c > cs[i].o && rsi[i] < 45) type = 'buy';
+      else if (cs[i].h >= bb.up[i] && cs[i].c < cs[i].o && rsi[i] > 55) type = 'short';
+    }
+    if (type){ sig[i] = type; lastIdx = i; }
+  }
+  return sig;
+}
+
+/* ---------------- 4관점 점수 · 판정 (순수 함수) ---------------- */
+/* 거시·심리 리스크 점수(0~100, 높을수록 롱에 우호적) — 거시 3종(macro.json) + 공포·탐욕 값 */
+function tpMacroRisk(fngLatest, macro){
+  if (!envNum(fngLatest) || !macro || !macro.items) return 50;
+  const it = macro.items;
+  const stScore = (item, ok, warn, alert, mult) => {
+    if (!item || !envNum(+item.value)) return 50;
+    let s = item.state === 'ok' ? ok : item.state === 'warn' ? warn : alert;
+    const chg = envNum(+item.change_pct) ? +item.change_pct : 0;
+    s += tpClamp(chg * mult, -12, 12);
+    return tpClamp(s);
+  };
+  const vix = stScore(it.VIX, 82, 45, 10, -2);      /* VIX 하락 = 리스크 완화 */
+  const dxy = stScore(it.DXY, 80, 45, 10, -10);     /* 달러 하락 = 리스크 완화 */
+  const us10 = stScore(it.US10Y, 80, 40, 10, -4);   /* 금리 하락 = 리스크 완화 */
+  const fv = fngLatest;
+  const fngS = fv < 20 ? 22 : fv < 25 ? 28 : fv < 45 ? 38 : fv <= 55 ? 55 : fv < 75 ? 65 : 35;
+  return Math.round(tpClamp(0.22 * vix + 0.26 * dxy + 0.26 * us10 + 0.26 * fngS));
+}
+/* 일봉·주봉 캔들 + 시세 → 지표·4관점 점수·가격 레벨 묶음. 일봉 30개 미만이면 null.
+   D·W 원소 = { t(ms), o, h, l, c, v } — 진행 중 봉(마지막)의 종가까지 포함해 계산합니다(현재가 기준). */
+function tpComputeStats(D, W, tk, macroS){
+  if (!Array.isArray(D) || D.length < 30) return null;
+  const n = D.length;
+  const closes = D.map(c => c.c), highs = D.map(c => c.h), lows = D.map(c => c.l), vols = D.map(c => c.v);
+  const last = (tk && envNum(tk.last)) ? tk.last : closes[n - 1];
+  const chg = (tk && envNum(tk.chg)) ? tk.chg : (closes[n - 1] / closes[n - 2] - 1) * 100;
+  const ma5 = tpSmaAt(closes, n - 1, 5), ma20 = tpSmaAt(closes, n - 1, 20), ma60 = tpSmaAt(closes, n - 1, 60), ma100 = tpSmaAt(closes, n - 1, 100);
+  const sd20 = tpStdAt(closes, n - 1, 20);
+  const bbUp = ma20 + 2 * sd20, bbLo = ma20 - 2 * sd20;
+  const pctB = tpClamp((last - bbLo) / ((bbUp - bbLo) || 1) * 100, -50, 150);
+  const rsiSer = tpRsiSeries(closes, 14), rsi = rsiSer[n - 1] != null ? rsiSer[n - 1] : 50;
+  const hh = Math.max.apply(null, highs.slice(-14)), ll = Math.min.apply(null, lows.slice(-14));
+  const stochK = hh !== ll ? (last - ll) / (hh - ll) * 100 : 50;
+  const tpArr = D.map(c => (c.h + c.l + c.c) / 3);
+  const tpS = tpSmaAt(tpArr, n - 1, 20);
+  let md = 0;
+  for (let k = n - 20; k < n; k++) md += Math.abs(tpArr[k] - tpS);
+  md /= 20;
+  const cci = md ? (tpArr[n - 1] - tpS) / (0.015 * md) : 0;
+  const trs = [];
+  for (let k = 1; k < n; k++){ const a = D[k], b = D[k - 1]; trs.push(Math.max(a.h - a.l, Math.abs(a.h - b.c), Math.abs(a.l - b.c))); }
+  const atr = trs.slice(-14).reduce((x, y) => x + y, 0) / 14;
+  let sma20w = NaN, dev20w = NaN;
+  if (Array.isArray(W) && W.length >= 20){
+    const wc = W.map(c => c.c);
+    sma20w = tpSmaAt(wc, wc.length - 1, 20);
+    if (envNum(sma20w) && sma20w > 0) dev20w = (last / sma20w - 1) * 100;
+  }
+  const baseV = vols.slice(-21, -1).reduce((x, y) => x + y, 0) / 20;
+  const volRatio = baseV > 0 ? vols[n - 1] / baseV : 1;
+  const cur = D[n - 1], prev = D[n - 2];
+  const closePos = cur.h > cur.l ? (cur.c - cur.l) / (cur.h - cur.l) * 100 : 50;
+  const bodyPct = (cur.c / prev.c - 1) * 100;
+  const high20 = Math.max.apply(null, highs.slice(-21, -1)), low20 = Math.min.apply(null, lows.slice(-21, -1));
+  const ma20prev = tpSmaAt(closes, n - 11, 20);
+  const ma20slope = envNum(ma20prev) ? (ma20 / ma20prev - 1) * 100 : 0;
+
+  /* 4관점 점수(0~100 · 높을수록 롱에 우호적) */
+  const cA = tpClamp(50 + (last / ma20 - 1) * 100 * 5);
+  const cB = tpClamp(50 + (ma20 / ma60 - 1) * 100 * 5);
+  const cC = tpClamp(50 + (ma60 / ma100 - 1) * 100 * 5);
+  const cD = envNum(dev20w) ? tpClamp(50 + dev20w * 2.5) : 50;
+  const cE = tpClamp(50 + ma20slope * 8);
+  const trend = Math.round(0.25 * cA + 0.20 * cB + 0.15 * cC + 0.25 * cD + 0.15 * cE);
+  const mB = tpClamp(100 - pctB), mK = tpClamp(100 - stochK), mC = tpClamp(50 - cci / 4), mR = tpClamp((70 - rsi) / 40 * 100);
+  const meanrev = Math.round(0.25 * mB + 0.20 * mK + 0.20 * mC + 0.35 * mR);
+  const fChg = tpClamp(50 + chg * 10);
+  const fVol = chg >= 0 ? tpClamp(50 + (volRatio - 1) * 60) : tpClamp(50 - (volRatio - 1) * 60);
+  const fPos = tpClamp(closePos), fBody = tpClamp(50 + bodyPct * 10);
+  const flow = Math.round(0.30 * fChg + 0.20 * fVol + 0.25 * fPos + 0.25 * fBody);
+  const mS = envNum(macroS) ? macroS : 50;
+  const total = Math.round((trend + meanrev + flow + mS) / 4);
+
+  /* 가격 레벨 — ATR 기반 (참고용) */
+  let entry;
+  if (ma20 < last - 0.25 * atr && ma20 > last - 3 * atr) entry = ma20; else entry = last - 1.0 * atr;
+  const stop = entry - 1.5 * atr;
+  const resC = [high20, bbUp, ma60].filter(v => envNum(v) && v > last * 1.005);
+  const resistance = resC.length ? Math.min.apply(null, resC) : last + 2 * atr;
+  const target = entry + 3.0 * atr;
+  const rr = (target - entry) / (entry - stop);
+  const atrPct = atr / last * 100;
+  const stopDistPct = (entry - stop) / entry * 100;
+  const marginPct = Math.min(20, Math.max(5, Math.round(3.5 / (stopDistPct * TP_LEV) * 100 / 5) * 5));
+
+  const trendCnt = [last > ma20, ma20 > ma60, ma60 > ma100, envNum(dev20w) && last > sma20w].filter(Boolean).length;
+  const heatCnt = [pctB >= 85, stochK >= 85, cci >= 130].filter(Boolean).length;
+  const trendWord = trendCnt <= 1 ? '약세' : trendCnt <= 3 ? '혼조' : '정배열';
+  const nFav = [trend, meanrev, flow, mS].filter(x => x >= 50).length;
+  return {
+    last:last, chg:chg, ma5:ma5, ma20:ma20, ma60:ma60, ma100:ma100, bbUp:bbUp, bbLo:bbLo, pctB:pctB,
+    rsi:rsi, stochK:stochK, cci:cci, atr:atr, atrPct:atrPct, sma20w:sma20w, dev20w:dev20w,
+    volRatio:volRatio, closePos:closePos, bodyPct:bodyPct, high20:high20, low20:low20, ma20slope:ma20slope,
+    trend:trend, meanrev:meanrev, flow:flow, macroS:mS, total:total,
+    entry:entry, stop:stop, resistance:resistance, target:target, rr:rr, marginPct:marginPct,
+    trendCnt:trendCnt, heatCnt:heatCnt, trendWord:trendWord, nFav:nFav, stopDistPct:stopDistPct,
+    lastTs:D[n - 1].t, dailyN:n
+  };
+}
+function tpPState(sc){ return sc >= 62 ? '진입' : sc >= 40 ? '대기' : '주의'; }
+function tpPColor(sc){ return sc >= 62 ? '#86efac' : sc >= 40 ? '#ffd79a' : '#ffb3c0'; }
+function tpPBg(sc){ return sc >= 62 ? 'rgba(34,197,94,.16)' : sc >= 40 ? 'rgba(245,158,11,.14)' : 'rgba(244,63,94,.16)'; }
+function tpVerdictOf(st){
+  if (st.total >= 68 && st.trend >= 60) return { main:'추세 확인 · 롱 우위', sub:'추세 정렬 · 분할 진입 검토 · 물타기 금지', cls:'bull' };
+  if (st.total >= 56 && st.trend >= 45) return { main:'눌림 대기 · 롱 우위', sub:'조정 시 분할 접근 · 물타기 금지', cls:'bull' };
+  if (st.trend < 42 && st.meanrev < 36) return { main:'반등 저항 · 숏 유리', sub:'과열권 반등 · 추세 약세 · 물타기 금지', cls:'bear' };
+  if (st.total >= 45) return { main:'관망 · 현금 사수', sub:'방향성 부족 · 관망 유지 · 물타기 금지', cls:'wait' };
+  if (st.trend < 45) return { main:'하락 추세 · 숏 우위', sub:'역배열 지속 · 롱 진입 보류 · 물타기 금지', cls:'bear' };
+  return { main:'관망 · 현금 사수', sub:'신호 혼재 · 관망 유지 · 물타기 금지', cls:'wait' };
+}
+function tpScoreDesc(total){
+  if (total >= 68) return '매수 우위 · 롱 검토';
+  if (total >= 56) return '매수 우위 · 분할 접근';
+  if (total >= 45) return '매수·매도 팽팽';
+  if (total >= 32) return '매도 우위 · 반등 경계';
+  return '매도 우위 · 숏 관점';
+}
+function tpScoreTitle(pers){
+  const nIn = pers.filter(x => x === '진입').length, nWarn = pers.filter(x => x === '주의').length;
+  if (nIn >= 3) return '진입 합의';
+  if (nIn === 2) return '선별 진입';
+  if (nWarn >= 3) return '회피 (숏 관점)';
+  return '대기 (관망)';
+}
+/* 3개 전략 탭 문구 — env = { fng, fl, vix, dxy } */
+function tpStrategyContent(st, i, env){
+  env = env || {};
+  const f = envNum(env.fng) ? env.fng : null, fl = env.fl || '—';
+  const ma20Rel = st.last >= st.ma20 ? '상회' : '하회';
+  const dev20 = envNum(st.dev20w) ? tpFmtPct(st.dev20w) : '—';
+  if (i === 0) return {
+    situation:'추세 ' + st.trendCnt + '/4 ' + st.trendWord + ' · MA20 ' + ma20Rel + ' · 20주선 대비 ' + dev20,
+    entry: st.trend >= 60 ? 'MA20 ' + tpFmtPrice(st.ma20) + ' 위 눌림 분할 진입 · 추격 진입 금지 · 물타기 금지'
+      : '관망 — MA20 ' + tpFmtPrice(st.ma20) + ' 회복·유지 확인 후 소액 분할 · 물타기 금지',
+    exit:'손절 ' + tpFmtPrice(st.stop) + ' 이탈 시 청산 · 1차 익절 ' + tpFmtPrice(st.target) + ' · 5배 물타기 금지'
+  };
+  if (i === 1) return {
+    situation:'공포·탐욕 ' + (f == null ? '—' : f) + ' (' + fl + ') · %B ' + st.pctB.toFixed(0) + ' · RSI ' + st.rsi.toFixed(1) + ' · %K ' + st.stochK.toFixed(0),
+    entry:'지지 ' + tpFmtPrice(st.entry) + ' 부근 소액 1차 · 계획된 분할 최대 3회 · 손실 중 추가 진입(물타기) 금지',
+    exit:'손절 ' + tpFmtPrice(st.stop) + ' 이탈 즉시 정리 · 반등 시 ' + tpFmtPrice(st.target) + ' 1차 익절 · 5배 물타기 금지'
+  };
+  return {
+    situation:'VIX ' + (env.vix || '—') + ' · DXY ' + (env.dxy || '—') + ' · 20주선 대비 ' + dev20,
+    entry:'현금 비중 유지 · ' + tpFmtPrice(st.entry) + ' 이하 소액 확인 · 추격·물타기 금지',
+    exit:tpFmtPrice(st.stop) + ' 이탈 시 관망 · 반등 시 비중 축소 · 5배 물타기 금지'
+  };
+}
+function tpStrategyFits(st, env){
+  env = env || {};
+  const fngV = envNum(env.fng) ? env.fng : 50;
+  const warnN = envNum(env.warnN) ? env.warnN : 0;
+  const fit0 = Math.round(tpClamp(st.trend * 0.85 + st.flow * 0.15));
+  const fit1 = Math.round(tpClamp(st.meanrev * 0.8 + (fngV <= 25 ? 15 : 0) + (envNum(st.dev20w) && st.dev20w < -20 ? 5 : 0), 0, 99));
+  const fit2 = Math.round(tpClamp(90 - Math.max(0, st.trend - 50) * 0.8 + warnN * 3 + (envNum(st.dev20w) && st.dev20w < 0 ? 6 : 0) + (st.heatCnt >= 2 ? 3 : 0), 10, 99));
+  return [fit0, fit1, fit2];
+}
+
+/* ---------------- 데이터 불러오기 (OKX 우선 → 바이낸스 선물 폴백) ---------------- */
+async function tpFetchOkxCandles(code, tf, limit){
+  const url = TP_OKX + '/api/v5/market/candles?instId=' + code + '-USDT-SWAP&bar=' + tf + '&limit=' + Math.min(limit || 300, 300);
+  const j = await envFetchJson(url, 9000);
+  if (!j || j.code !== '0' || !Array.isArray(j.data) || j.data.length < 2) throw new Error('OKX 응답 오류');
+  return j.data.map(a => ({ t:+a[0], o:+a[1], h:+a[2], l:+a[3], c:+a[4], v:+a[6], vq:+a[7], conf:String(a[8]) === '1' }))
+    .filter(c => envNum(c.c) && c.t > 0).sort((a, b) => a.t - b.t);
+}
+async function tpFetchBnCandles(code, tf, limit){
+  const iv = { '1D':'1d', '1W':'1w', '1M':'1M', '4H':'4h', '1H':'1h' }[tf] || '1d';
+  const d = await apiGet('/fapi/v1/klines?symbol=' + encodeURIComponent(code + 'USDT') + '&interval=' + iv + '&limit=' + Math.min(limit || 300, 500));
+  if (!Array.isArray(d) || d.length < 2) throw new Error('Binance 빈 응답');
+  const now = Date.now();
+  return d.map(a => ({ t:+a[0], o:+a[1], h:+a[2], l:+a[3], c:+a[4], v:+a[5], vq:+a[7], conf:+a[6] < now }))
+    .filter(c => envNum(c.c) && c.t > 0).sort((a, b) => a.t - b.t);
+}
+/* 캔들 — 캐시(50초) 사용, fresh=true면 다시 받음. 실패 시 캐시 유지, 없으면 null */
+async function tpCandles(code, tf, limit, fresh){
+  const c = TP.candles[code] = TP.candles[code] || {};
+  const at = TP.tfAt[code] = TP.tfAt[code] || {};
+  if (!fresh && Array.isArray(c[tf]) && c[tf].length && Date.now() - (at[tf] || 0) < 50000) return c[tf];
+  let res = null;
+  try { res = { cs: await tpFetchOkxCandles(code, tf, limit), src:'OKX' }; }
+  catch (e){
+    try { res = { cs: await tpFetchBnCandles(code, tf, limit), src:'Binance' }; } catch (e2){ res = null; }
+  }
+  if (res && res.cs.length >= 2){
+    c[tf] = res.cs; at[tf] = Date.now();
+    TP.tfSrc[code] = TP.tfSrc[code] || {};
+    TP.tfSrc[code][tf] = res.src;
+    TP.sigCache[code] = TP.sigCache[code] || {};
+    delete TP.sigCache[code][tf];
+    return res.cs;
+  }
+  return Array.isArray(c[tf]) && c[tf].length ? c[tf] : null;
+}
+async function tpLoadTickers(){
+  let need = [];
+  try {
+    const j = await envFetchJson(TP_OKX + '/api/v5/market/tickers?instType=SWAP', 9000);
+    if (j && j.code === '0' && Array.isArray(j.data)){
+      const map = {};
+      j.data.forEach(x => { map[x.instId] = x; });
+      TP.syms.forEach(code => {
+        const x = map[code + '-USDT-SWAP'];
+        if (x && envNum(+x.last) && envNum(+x.open24h) && +x.open24h > 0){
+          TP.ticker[code] = { last:+x.last, open24h:+x.open24h, chg:(+x.last / +x.open24h - 1) * 100,
+            high24h:+x.high24h, low24h:+x.low24h, vol24h:+x.volCcy24h, ts:+x.ts, src:'OKX' };
+        } else need.push(code);
+      });
+    } else need = TP.syms.slice();
+  } catch (e){ need = TP.syms.slice(); }
+  if (need.length){
+    await Promise.allSettled(need.map(async code => {
+      try {
+        const tj = await envFetchJson(TP_OKX + '/api/v5/market/ticker?instId=' + code + '-USDT-SWAP', 6000);
+        const x = tj && tj.code === '0' && tj.data && tj.data[0];
+        if (x && envNum(+x.last) && +x.open24h > 0){
+          TP.ticker[code] = { last:+x.last, open24h:+x.open24h, chg:(+x.last / +x.open24h - 1) * 100,
+            high24h:+x.high24h, low24h:+x.low24h, vol24h:+x.volCcy24h, ts:+x.ts, src:'OKX' };
+          return;
+        }
+      } catch (e){ /* OKX 단건 실패 → 바이낸스 폴백 */ }
+      try {
+        const tk = await fetchTicker(code + 'USDT');
+        if (tk && envNum(+tk.last)){
+          TP.ticker[code] = { last:+tk.last, open24h:+tk.open24h, chg:+tk.open24h > 0 ? (+tk.last / +tk.open24h - 1) * 100 : 0,
+            high24h:+tk.high24h, low24h:+tk.low24h, vol24h:+tk.volume, ts:+tk.closeTime, src:'Binance' };
+        }
+      } catch (e){ /* 이 종목은 기존 값 유지 */ }
+    }));
+  }
+  TP.liveN = TP.syms.filter(code => TP.ticker[code] && (TP.ticker[code].src === 'OKX' || TP.ticker[code].src === 'Binance')).length;
+}
+function tpComputeAll(){
+  TP.stats = {};
+  const fngV = (ENV_ST.fng && envNum(+ENV_ST.fng.latest)) ? +ENV_ST.fng.latest : NaN;
+  TP.macroS = tpMacroRisk(fngV, ENV_ST.macro);
+  TP.syms.forEach(code => {
+    const cb = TP.candles[code] || {};
+    TP.stats[code] = tpComputeStats(cb['1D'], cb['1W'], TP.ticker[code] || null, TP.macroS);
+  });
+}
+async function tpRefresh(force){
+  if (TP.busy) return;
+  TP.busy = true;
+  TP.msg = '';
+  tpRenderStatus();
+  if (TP.tab !== 'chart') tpRenderActive();
+  try {
+    await tpLoadTickers();
+    const jobs = TP.syms.map(code => Promise.allSettled([ tpCandles(code, '1D', 300, !!force), tpCandles(code, '1W', 140, !!force) ]));
+    await Promise.allSettled(jobs);
+    /* 공포·탐욕 · 거시 3종 — 기존 환경 신호등 모듈(ENV_ST) 값 재사용. 없거나 오래됐을 때만 직접 갱신 */
+    if (!ENV_ST.fng || !ENV_ST.macro || Date.now() - (ENV_ST.at || 0) > 120000){
+      try { await Promise.allSettled([ envLoadFng(), envLoadMacro() ]); } catch (e){ /* 실패해도 표시 전용 — 앱 무중단 */ }
+    }
+    TP.at = Date.now();
+    const anyStats = TP.syms.some(code => !!TP.stats[code]);
+    if (!anyStats){
+      const okAny = TP.syms.some(code => Array.isArray((TP.candles[code] || {})['1D']) && TP.candles[code]['1D'].length > 30);
+      if (!okAny) TP.msg = '데이터를 불러오지 못했습니다 — OKX·바이낸스 연결을 확인한 뒤 새로고침하세요.';
+    }
+  } catch (e){ TP.msg = '일부 데이터를 불러오지 못했습니다'; }
+  finally {
+    TP.busy = false;
+    tpComputeAll();
+    tpRenderAll();
+  }
+}
+
+/* ---------------- 렌더링 — 헤더·칩 ---------------- */
+function tpRenderStatus(){
+  const mode = $('#tpMode'), upd = $('#tpUpd');
+  if (mode){
+    if (TP.liveN > 0 && TP.liveN >= TP.syms.length){ mode.textContent = '실시간'; mode.className = 'tp-mode live'; }
+    else if (TP.liveN > 0){ mode.textContent = '일부 실시간'; mode.className = 'tp-mode live'; }
+    else { mode.textContent = TP.busy ? '불러오는 중' : '대기'; mode.className = 'tp-mode snap'; }
+  }
+  if (upd){
+    if (TP.busy && !TP.at) upd.textContent = '불러오는 중…';
+    else if (TP.at) upd.textContent = envKst(TP.at) + ' 갱신';
+    else upd.textContent = '불러오기 전';
+  }
+}
+function tpRenderChips(){
+  const el = $('#tpChips');
+  if (!el) return;
+  el.innerHTML = TP.syms.map(code =>
+    '<div class="tp-chip' + (code === TP.active ? ' on' : '') + '">' +
+      '<button type="button" class="tp-chip-main" data-tpsym="' + tpEsc(code) + '">' + tpEsc(code) + '</button>' +
+      '<button type="button" class="tp-chip-x" data-tprm="' + tpEsc(code) + '" aria-label="' + tpEsc(code) + ' 제거">×</button>' +
+    '</div>').join('');
+}
+function tpTimeSrc(code){
+  const tk = TP.ticker[code];
+  if (!tk) return '—';
+  return envKst(tk.ts) + ' · ' + tk.src;
+}
+
+/* ---------------- 렌더링 — 종합 탭 ---------------- */
+function tpRenderSummary(){
+  const pane = $('#tpPaneSummary');
+  if (!pane) return;
+  const code = TP.active, st = TP.stats[code];
+  if (!st){
+    pane.innerHTML = '<div class="tp-card"><div class="tp-kicker"><span>3초 판단 · ' + tpEsc(code) + '</span><span class="tp-ref">참고용</span></div>' +
+      '<div class="tp-empty">' + (TP.busy ? '캔들 데이터를 불러오는 중…' : (TP.msg || '데이터를 불러오지 못했습니다 — 잠시 후 새로고침하세요.')) + '</div>' +
+      '<div class="tp-footnote">참고용 · 투자 권유 아님 · 5x 선물 물타기 금지</div></div>';
+    return;
+  }
+  const v = tpVerdictOf(st);
+  const heatCls = st.heatCnt >= 3 ? 'hot' : st.heatCnt >= 1 ? 'warn' : 'ok';
+  const heatTxt = st.heatCnt >= 1 ? '과열 ' + st.heatCnt + '/3' + (st.heatCnt >= 3 ? ' 주의' : '') : '과열 0/3 정상';
+  const dev100 = (st.last / st.ma100 - 1) * 100;
+  const bannerT = (st.heatCnt >= 1 ? '과열 ' + st.heatCnt + '/3' : '과열 0/3 정상') +
+    ' · 20주선(' + (envNum(st.sma20w) ? tpFmtAxis(st.sma20w) : '—') + ') 대비 ' + tpFmtPct(st.dev20w);
+  const bannerS = '100선(' + tpFmtAxis(st.ma100) + ') 대비 ' + tpFmtPct(dev100) + ' · 매수 우호 관점 ' + st.nFav + '/4';
+
+  let html = '<div class="tp-card tp-sum">' +
+    '<div class="tp-kicker"><span>3초 판단 · ' + tpEsc(code) + '</span><span class="tp-ref">참고용</span></div>' +
+    '<div class="tp-sumtop">' +
+      '<div class="tp-sumleft"><div class="tp-verdict ' + v.cls + '">' + v.main + '</div><div class="tp-vsub">' + v.sub + '</div></div>' +
+      '<div class="tp-sumright"><div class="tp-score num">' + st.total + '<span>/100</span></div><div class="tp-sdesc">' + tpScoreDesc(st.total) + '</div></div>' +
+    '</div>' +
+    '<div class="tp-pxrow"><span class="tp-px num">' + tpFmtPrice(st.last) + '</span>' +
+      '<span class="tp-chg num ' + (st.chg >= 0 ? 'up' : 'down') + '">' + tpFmtChg(st.chg) + '</span>' +
+      '<span class="tp-pxmeta num">' + tpTimeSrc(code) + '</span></div>' +
+    '<div class="tp-badges">' +
+      '<span class="tp-bd warn">추세 ' + st.trendCnt + '/4 ' + st.trendWord + '</span>' +
+      '<span class="tp-bd ' + heatCls + '">' + heatTxt + '</span>' +
+      '<span class="tp-bd gray">코인 · 일봉</span></div>' +
+    '<div class="tp-grid4">' +
+      '<div class="tp-box"><div class="tp-box-l">1차 진입가</div><div class="tp-box-v num" style="color:#86efac">' + tpFmtPrice(st.entry) + '</div><div class="tp-box-s num">' + tpFmtPct((st.entry / st.last - 1) * 100) + '</div></div>' +
+      '<div class="tp-box"><div class="tp-box-l">손절가</div><div class="tp-box-v num" style="color:#ffb3c0">' + tpFmtPrice(st.stop) + '</div><div class="tp-box-s num">' + tpFmtPct((st.stop / st.last - 1) * 100) + '</div></div>' +
+      '<div class="tp-box"><div class="tp-box-l">1차 목표가</div><div class="tp-box-v num" style="color:#ffd79a">' + tpFmtPrice(st.target) + '</div><div class="tp-box-s num">손익비 1:' + st.rr.toFixed(1) + '</div></div>' +
+      '<div class="tp-box"><div class="tp-box-l">권장 비중</div><div class="tp-box-v num" style="color:#f2f6fc">≤' + st.marginPct + '%</div><div class="tp-box-s num">ATR ' + st.atrPct.toFixed(1) + '% · 5x</div></div>' +
+    '</div>' +
+    '<div class="tp-ybanner"><div class="tp-ybt">' + bannerT + '</div><div class="tp-ybs">' + bannerS + '</div></div>' +
+    '<div class="tp-footnote">참고용 · 투자 권유 아님 · 5x 선물 물타기 금지</div>' +
+  '</div>';
+
+  html += '<div class="tp-card tp-qs-card"><div class="tp-qsh"><b>관심 종목 · 빠른 전환</b><span>탭하면 바로 전환</span></div><div class="tp-qsgrid">';
+  TP.syms.forEach(s => {
+    const q = TP.stats[s], tk = TP.ticker[s], m = tpSymMeta(s);
+    if (!q || !tk) return;
+    html += '<button type="button" class="tp-qs' + (s === code ? ' on' : '') + '" data-tpqs="' + tpEsc(s) + '">' +
+      '<div class="tp-qs-top"><i class="tp-cico" style="background:' + m.c + '">' + tpEsc(m.g) + '</i><b class="tp-qs-sym">' + tpEsc(s) + '</b>' +
+      '<span class="tp-qs-sc num" style="color:' + tpPColor(q.total) + '">' + q.total + '</span></div>' +
+      '<div class="tp-qs-px num">' + tpFmtPrice(q.last) + '<em class="' + (q.chg >= 0 ? 'up' : 'down') + '">' + tpFmtChg(q.chg) + '</em></div></button>';
+  });
+  html += '</div></div>';
+  pane.innerHTML = html;
+}
+
+/* ---------------- 렌더링·그리기 — 차트 탭 ---------------- */
+function tpGetSeries(code, tf){
+  const cs = (TP.candles[code] || {})[tf];
+  if (!cs) return null;
+  const closes = cs.map(c => c.c);
+  return {
+    closes: closes,
+    ma5: tpSmaSeries(closes, 5), ma20: tpSmaSeries(closes, 20), ma60: tpSmaSeries(closes, 60), ma100: tpSmaSeries(closes, 100),
+    bb: tpBbSeries(closes, 20, 2),
+    rsi: tpRsiSeries(closes, 14)
+  };
+}
+function tpGetSignals(code, tf){
+  TP.sigCache[code] = TP.sigCache[code] || {};
+  if (TP.sigCache[code][tf]) return TP.sigCache[code][tf];
+  const sig = tpSignalSeries((TP.candles[code] || {})[tf] || null);
+  TP.sigCache[code][tf] = sig;
+  return sig;
+}
+function tpSetupCanvas(cv, cssW, cssH){
+  const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
+  cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+function tpRoundRect(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else { ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+}
+function tpHideTip(){ const t = $('#tpTip'); if (t) t.hidden = true; }
+function tpShowTip(idx){
+  const tip = $('#tpTip');
+  if (!tip) return;
+  const cs = (TP.candles[TP.active] || {})[TP.tf];
+  if (!cs || !cs[idx]) return;
+  const c = cs[idx], prev = cs[idx - 1];
+  const chg = prev ? (c.c / prev.c - 1) * 100 : 0;
+  const dt = (TP.tf === '4H' || TP.tf === '1H') ? tpDayTime(c.t) : tpDay(c.t);
+  tip.innerHTML = '<div class="tp-tip-d">' + dt + (idx === cs.length - 1 ? ' · 진행 중' : '') + '</div>' +
+    '<div class="tp-tip-g">' +
+      '<div><span>시</span><b>' + tpFmtAxis(c.o) + '</b></div><div><span>고</span><b>' + tpFmtAxis(c.h) + '</b></div>' +
+      '<div><span>저</span><b>' + tpFmtAxis(c.l) + '</b></div><div><span>종</span><b>' + tpFmtAxis(c.c) + '</b></div>' +
+      '<div><span>등락</span><b class="' + (chg >= 0 ? 'up' : 'down') + '">' + tpFmtChg(chg) + '</b></div>' +
+      '<div><span>거래량</span><b>' + tpFmtVol(c.v) + '</b></div>' +
+    '</div>';
+  tip.hidden = false;
+  const wrap = $('#tpCwrap');
+  const W = wrap ? wrap.clientWidth : 334;
+  const tw = tip.offsetWidth || 190;
+  let left = TP.hoverX + 10;
+  if (left + tw > W - 4) left = TP.hoverX - tw - 10;
+  left = Math.max(4, Math.min(W - tw - 4, left));
+  tip.style.left = left + 'px';
+}
+function tpRenderChartShell(){
+  const pane = $('#tpPaneChart');
+  if (!pane) return;
+  const toggles = [['ma', '이동평균'], ['bb', '볼린저'], ['sig', '신호'], ['ref', '기준선'], ['log', '로그']];
+  pane.innerHTML =
+    '<div class="tp-card tp-chart-card">' +
+      '<div class="tp-prow" id="tpTfRow">' + TP_TFS.map(tf => '<button type="button" class="tp-pill' + (tf === TP.tf ? ' on' : '') + '" data-tptf="' + tf + '">' + TP_TF_LABEL[tf] + '</button>').join('') + '</div>' +
+      '<div class="tp-prow"><span class="tp-plab">기간</span>' + [['60', '60봉'], ['120', '120봉'], ['250', '250봉'], ['all', '전체']].map(x => '<button type="button" class="tp-pill' + (TP.period === x[0] ? ' on' : '') + '" data-tpperiod="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
+      '<div class="tp-prow"><span class="tp-plab">표시</span>' + toggles.map(x => '<button type="button" class="tp-pill' + (TP.toggles[x[0]] ? ' on' : '') + '" data-tptog="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
+      '<div class="tp-cwrap" id="tpCwrap"><canvas id="tpCv" role="img" aria-label="코인 매매 타이밍 캔들 차트 — 누르거나 드래그하면 날짜별 OHLC를 보여 줍니다"></canvas><div class="tp-tip" id="tpTip" hidden></div></div>' +
+      '<div class="tp-rwrap" id="tpRwrap"><canvas id="tpCvRsi"></canvas></div>' +
+      '<div class="tp-cctl"><div class="tp-cctl-l">' +
+        '<button type="button" class="tp-ctl" id="tpOlder">◀ 과거</button><button type="button" class="tp-ctl" id="tpNewer">최근 ▶</button>' +
+        '<button type="button" class="tp-ctl sq" id="tpZi" aria-label="확대">+</button><button type="button" class="tp-ctl sq" id="tpZo" aria-label="축소">−</button>' +
+      '</div><span class="tp-ctl-info num" id="tpCtlInfo"></span></div>' +
+      '<div class="tp-legend">' +
+        '<span><i style="background:' + TP_COL.ma5 + '"></i>MA5</span><span><i style="background:' + TP_COL.ma20 + '"></i>MA20</span>' +
+        '<span><i style="background:' + TP_COL.ma60 + '"></i>MA60</span><span><i style="background:' + TP_COL.ma100 + '"></i>MA100</span>' +
+        '<span><i class="sq" style="background:' + TP_COL.up + '"></i>상승</span><span><i class="sq" style="background:' + TP_COL.down + '"></i>하락</span>' +
+      '</div>' +
+      '<div class="tp-cnote" id="tpCNote"></div>' +
+    '</div>';
+  ['tpCv', 'tpCvRsi'].forEach(cid => {
+    const cv = document.getElementById(cid);
+    if (!cv) return;
+    const move = e => {
+      const g = TP.geo;
+      if (!g) return;
+      const rect = cv.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      if (x < g.padL - 4 || x > g.W - g.padR + 4) return;
+      const idx = Math.max(g.start, Math.min(g.end - 1, Math.floor((x - g.padL) / g.slot) + g.start));
+      TP.hover = idx; TP.hoverX = g.xOf(idx);
+      tpDrawChart();
+      tpShowTip(idx);
+    };
+    cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (_) {} move(e); });
+    cv.addEventListener('pointermove', e => { if (TP.hover != null || e.pointerType === 'mouse') move(e); });
+    cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse'){ TP.hover = null; tpHideTip(); tpDrawChart(); } });
+  });
+  tpDrawChart();
+}
+function tpDrawChart(){
+  const wrapEl = $('#tpCwrap'), cvP = $('#tpCv'), cvR = $('#tpCvRsi');
+  if (!wrapEl || !cvP || !cvR) return;
+  const W = Math.max(200, wrapEl.clientWidth || 334), H = 250, HR = 72;
+  const ctx = tpSetupCanvas(cvP, W, H), ctxR = tpSetupCanvas(cvR, W, HR);
+  ctx.clearRect(0, 0, W, H); ctxR.clearRect(0, 0, W, HR);
+  const infoEl = $('#tpCtlInfo'), noteEl = $('#tpCNote');
+  const code = TP.active, tf = TP.tf;
+  const cs = (TP.candles[code] || {})[tf] || null;
+  if (!cs || cs.length < 10){
+    ctx.fillStyle = '#657488'; ctx.font = '600 12px ' + TP_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(TP.busy ? '캔들 데이터를 불러오는 중…' : '이 종목·타임프레임의 캔들 데이터가 없어요', W / 2, H / 2);
+    if (infoEl) infoEl.textContent = '—';
+    if (noteEl) noteEl.textContent = '참고용 · ' + TP_TF_LABEL[tf] + ' 캔들 기준 — 데이터를 불러오지 못했습니다.';
+    TP.geo = null; tpHideTip();
+    return;
+  }
+  const n = cs.length;
+  const ser = tpGetSeries(code, tf), sig = tpGetSignals(code, tf), st = TP.stats[code];
+
+  const baseCount = TP.period === 'all' ? n : Math.min(n, parseInt(TP.period, 10) || 120);
+  let count = Math.max(20, Math.min(n, TP.zoom == null ? baseCount : TP.zoom));
+  TP.pan = Math.max(0, Math.min(TP.pan || 0, Math.max(0, n - count)));
+  let end = Math.max(count, Math.min(n, n - TP.pan));
+  let start = Math.max(0, end - count);
+  end = Math.min(n, start + count);
+  count = end - start;
+  TP.pan = n - end;
+
+  const padL = 2, padR = 54, padT = 24, padB = 20;
+  const PW = W - padL - padR, PH = H - padT - padB;
+  const slot = PW / count;
+  const xOf = i => padL + (i - start + 0.5) * slot;
+
+  let vmin = Infinity, vmax = -Infinity;
+  const addVal = v => { if (envNum(v) && v > 0){ if (v < vmin) vmin = v; if (v > vmax) vmax = v; } };
+  for (let i = start; i < end; i++){ addVal(cs[i].l); addVal(cs[i].h); }
+  if (TP.toggles.ma) for (let i = start; i < end; i++){ addVal(ser.ma5[i]); addVal(ser.ma20[i]); addVal(ser.ma60[i]); addVal(ser.ma100[i]); }
+  if (TP.toggles.bb) for (let i = start; i < end; i++){ addVal(ser.bb.up[i]); addVal(ser.bb.lo[i]); }
+  const refs = st ? [
+    { v:st.target, label:'익절', color:'#f59e0b' },
+    { v:st.resistance, label:'저항', color:'#f43f5e' },
+    { v:st.entry, label:'지지', color:'#22c55e' }
+  ] : [];
+  if (TP.toggles.ref) refs.forEach(r => addVal(r.v));
+  if (!isFinite(vmin) || !isFinite(vmax)){ vmin = 0; vmax = 1; }
+  if (vmax === vmin){ vmax = vmax * 1.02 + 1e-9; vmin = vmin * 0.98; }
+  const isLog = !!TP.toggles.log;
+  let lo, hi;
+  if (isLog){ lo = Math.log(vmin); hi = Math.log(vmax); const p = (hi - lo) * 0.06; lo -= p; hi += p; }
+  else { const p = (vmax - vmin) * 0.06; lo = vmin - p; hi = vmax + p; }
+  const yOf = v => { const t = isLog ? (Math.log(v) - lo) / (hi - lo) : (v - lo) / (hi - lo); return padT + PH * (1 - t); };
+
+  ctx.lineWidth = 1; ctx.strokeStyle = '#1a2436';
+  ctx.font = '500 10px ' + TP_FONT; ctx.fillStyle = '#657488'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const NT = 4;
+  for (let k = 0; k <= NT; k++){
+    const t = k / NT, v = isLog ? Math.exp(lo + t * (hi - lo)) : lo + t * (hi - lo);
+    const y = Math.round(yOf(v)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillText(tpFmtAxis(v), W - padR + 6, y);
+  }
+  ctx.beginPath(); ctx.moveTo(padL, H - padB + 0.5); ctx.lineTo(W - padR, H - padB + 0.5); ctx.stroke();
+
+  if (TP.toggles.bb){
+    ctx.beginPath(); let s0 = false;
+    for (let i = start; i < end; i++){ const u = ser.bb.up[i]; if (u == null) continue; if (!s0){ ctx.moveTo(xOf(i), yOf(u)); s0 = true; } else ctx.lineTo(xOf(i), yOf(u)); }
+    for (let i = end - 1; i >= start; i--){ const l = ser.bb.lo[i]; if (l == null) continue; ctx.lineTo(xOf(i), yOf(l)); }
+    ctx.closePath(); ctx.fillStyle = 'rgba(148,163,184,.10)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(148,163,184,.38)'; ctx.lineWidth = 0.8;
+    [ser.bb.up, ser.bb.lo].forEach(arr => {
+      ctx.beginPath(); let t0 = false;
+      for (let i = start; i < end; i++){ const v = arr[i]; if (v == null) continue; if (!t0){ ctx.moveTo(xOf(i), yOf(v)); t0 = true; } else ctx.lineTo(xOf(i), yOf(v)); }
+      ctx.stroke();
+    });
+  }
+
+  const bw = Math.max(1.4, Math.min(11, slot * 0.62));
+  for (let i = start; i < end; i++){
+    const c = cs[i], x = xOf(i), col = c.c >= c.o ? TP_COL.up : TP_COL.down;
+    ctx.strokeStyle = col; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, yOf(c.h)); ctx.lineTo(x, yOf(c.l)); ctx.stroke();
+    const yO = yOf(c.o), yC = yOf(c.c), top = Math.min(yO, yC), bh = Math.max(1, Math.abs(yC - yO));
+    ctx.fillStyle = col; ctx.fillRect(x - bw / 2, top, bw, bh);
+  }
+
+  if (TP.toggles.ma){
+    const defs = [['ma5', TP_COL.ma5], ['ma20', TP_COL.ma20], ['ma60', TP_COL.ma60], ['ma100', TP_COL.ma100]];
+    ctx.lineWidth = 1.25; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    defs.forEach(d => {
+      const arr = ser[d[0]]; ctx.strokeStyle = d[1]; ctx.beginPath(); let t0 = false;
+      for (let i = start; i < end; i++){ const v = arr[i]; if (v == null) continue; if (!t0){ ctx.moveTo(xOf(i), yOf(v)); t0 = true; } else ctx.lineTo(xOf(i), yOf(v)); }
+      ctx.stroke();
+    });
+  }
+
+  if (TP.toggles.ref && refs.length){
+    const tags = [];
+    refs.forEach(r => {
+      const y = Math.max(4, Math.min(H - 4, yOf(r.v)));
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = r.color; ctx.lineWidth = 1.15;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR + 2, y); ctx.stroke(); ctx.restore();
+      tags.push({ y:y, v:r.v, label:r.label, color:r.color });
+    });
+    tags.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < tags.length; i++) if (tags[i].y - tags[i - 1].y < 17) tags[i].y = tags[i - 1].y + 17;
+    for (let i = tags.length - 2; i >= 0; i--) if (tags[i].y > tags[i + 1].y - 17) tags[i].y = tags[i + 1].y - 17;
+    ctx.font = '700 9.5px ' + TP_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    tags.forEach(t => {
+      const txt = t.label + ' ' + tpFmtAxis(t.v), tw = ctx.measureText(txt).width, boxW = tw + 9, boxH = 15;
+      const bx = W - boxW, by = Math.max(1, Math.min(H - boxH - 1, t.y - boxH / 2));
+      ctx.fillStyle = t.color; tpRoundRect(ctx, bx, by, boxW, boxH, 3); ctx.fill();
+      ctx.fillStyle = '#06101f'; ctx.fillText(txt, bx + boxW / 2, by + boxH / 2 + 0.5);
+    });
+  }
+
+  if (TP.toggles.sig){
+    ctx.font = '700 9px ' + TP_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let i = start; i < end; i++){
+      const s = sig[i];
+      if (!s) continue;
+      const x = xOf(i), isBuy = s === 'buy', txt = isBuy ? '매수' : '숏';
+      const tw = ctx.measureText(txt).width + 9, bh = 15;
+      const bx = Math.max(padL + 1, Math.min(W - padR - tw - 1, x - tw / 2));
+      let by = isBuy ? yOf(cs[i].l) + 4 : yOf(cs[i].h) - bh - 4;
+      by = Math.max(1, Math.min(H - padB - bh - 1, by));
+      ctx.fillStyle = isBuy ? '#16a34a' : '#dc2626';
+      tpRoundRect(ctx, bx, by, tw, bh, 4); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, bx + tw / 2, by + bh / 2 + 0.5);
+    }
+  }
+
+  if (TP.hover != null && TP.hover >= start && TP.hover < end){
+    const i = TP.hover, x = xOf(i), c = cs[i];
+    ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(233,239,248,.4)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, yOf(c.c)); ctx.lineTo(W - padR, yOf(c.c)); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = '#e9eff8'; ctx.beginPath(); ctx.arc(x, yOf(c.c), 2.6, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.font = '500 10.5px ' + TP_FONT; ctx.fillStyle = '#657488'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('차트를 누르거나 드래그하면 날짜별 OHLC를 보여드려요', padL + 4, 4);
+  }
+
+  ctx.font = '500 10px ' + TP_FONT; ctx.fillStyle = '#657488'; ctx.textBaseline = 'top';
+  const dstr = i => (tf === '4H' || tf === '1H') ? tpShort(cs[i].t) : tpDay(cs[i].t);
+  ctx.textAlign = 'left'; ctx.fillText(dstr(start), padL + 2, H - padB + 5);
+  ctx.textAlign = 'center'; ctx.fillText(dstr(Math.floor((start + end - 1) / 2)), padL + PW / 2, H - padB + 5);
+  ctx.textAlign = 'right'; ctx.fillText(dstr(end - 1), W - padR, H - padB + 5);
+
+  /* ---- RSI(14) ---- */
+  const rL = 2, rR = 54, rT = 20, rB = 6;
+  const RW = W - rL - rR, RH = HR - rT - rB;
+  const ry = v => rT + RH * (1 - v / 100);
+  ctxR.fillStyle = 'rgba(11,17,24,.7)'; ctxR.fillRect(rL, rT, RW, RH);
+  [70, 30].forEach(lv => {
+    const y = ry(lv);
+    ctxR.save(); ctxR.setLineDash([4, 3]); ctxR.strokeStyle = lv === 70 ? '#f87171' : '#60a5fa'; ctxR.lineWidth = 1;
+    ctxR.beginPath(); ctxR.moveTo(rL, y); ctxR.lineTo(W - rR, y); ctxR.stroke(); ctxR.restore();
+    ctxR.fillStyle = '#657488'; ctxR.font = '600 10px ' + TP_FONT; ctxR.textAlign = 'left'; ctxR.textBaseline = 'middle';
+    ctxR.fillText(String(lv), W - rR + 6, y);
+  });
+  ctxR.strokeStyle = '#f59e0b'; ctxR.lineWidth = 1.6; ctxR.lineJoin = 'round'; ctxR.beginPath();
+  let r0 = false;
+  for (let i = start; i < end; i++){
+    const v = ser.rsi[i];
+    if (v == null) continue;
+    const x = rL + (i - start + 0.5) * (RW / count);
+    if (!r0){ ctxR.moveTo(x, ry(v)); r0 = true; } else ctxR.lineTo(x, ry(v));
+  }
+  ctxR.stroke();
+  if (TP.hover != null && TP.hover >= start && TP.hover < end){
+    const x = rL + (TP.hover - start + 0.5) * (RW / count);
+    ctxR.save(); ctxR.setLineDash([3, 3]); ctxR.strokeStyle = 'rgba(233,239,248,.4)'; ctxR.lineWidth = 1;
+    ctxR.beginPath(); ctxR.moveTo(x, rT); ctxR.lineTo(x, rT + RH); ctxR.stroke(); ctxR.restore();
+  }
+  const rLast = ser.rsi[end - 1];
+  ctxR.fillStyle = '#cdd9ea'; ctxR.font = '700 11px ' + TP_FONT; ctxR.textAlign = 'left'; ctxR.textBaseline = 'top';
+  ctxR.fillText('RSI(14) ' + (rLast != null ? rLast.toFixed(1) : '—'), rL + 4, 4);
+
+  TP.geo = { W:W, H:H, padL:padL, padR:padR, padT:padT, padB:padB, PW:PW, PH:PH, slot:slot, start:start, end:end, count:count, n:n, xOf:xOf };
+  const srcStr = (TP.tfSrc[code] && TP.tfSrc[code][tf]) || '—';
+  if (infoEl) infoEl.textContent = tpDay(cs[start].t) + ' ~ ' + tpDay(cs[end - 1].t) + ' · ' + count + '봉';
+  if (noteEl) noteEl.textContent = '참고용 · ' + TP_TF_LABEL[tf] + ' · 데이터 ' + srcStr + ' · 신호는 RSI(14)·볼린저 기준의 단순 참고 신호입니다.';
+  if (TP.hover != null) tpShowTip(TP.hover);
+}
+
+/* ---------------- 렌더링 — 매크로·심리 탭 ---------------- */
+function tpPolar(cx, cy, r, deg){ const a = deg * Math.PI / 180; return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; }
+function tpFngZone(v){ return v < 25 ? 1 : v < 45 ? 2 : v <= 55 ? 3 : v < 75 ? 4 : 5; }
+function tpZoneColor(v){ return v < 25 ? '#ff5c7a' : v < 45 ? '#f59e0b' : v <= 55 ? '#c3d2e6' : v < 75 ? '#86efac' : '#4ade80'; }
+function tpGaugeSvg(v){
+  const cx = 150, cy = 126, r = 104;
+  const zones = [[0, 25, '#ef4444'], [25, 45, '#f59e0b'], [45, 55, '#94a3b8'], [55, 75, '#86efac'], [75, 100, '#22c55e']];
+  let arcs = '';
+  zones.forEach(z => {
+    const p1 = tpPolar(cx, cy, r, 180 - 1.8 * z[0]), p2 = tpPolar(cx, cy, r, 180 - 1.8 * z[1]);
+    arcs += '<path d="M ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' A ' + r + ' ' + r + ' 0 0 1 ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) + '" fill="none" stroke="' + z[2] + '" stroke-width="18"/>';
+  });
+  const ang = 180 - 1.8 * tpClamp(v, 0, 100);
+  const t = tpPolar(cx, cy, 78, ang), d = tpPolar(cx, cy, r, ang);
+  const col = tpZoneColor(v);
+  return '<svg viewBox="0 0 300 198" role="img" aria-label="공포탐욕 지수 ' + v + '">' + arcs +
+    '<text x="38" y="148" font-size="10" font-weight="700" fill="#657488" text-anchor="middle">0</text>' +
+    '<text x="262" y="148" font-size="10" font-weight="700" fill="#657488" text-anchor="middle">100</text>' +
+    '<line x1="' + cx + '" y1="' + cy + '" x2="' + t[0].toFixed(1) + '" y2="' + t[1].toFixed(1) + '" stroke="#e9eff8" stroke-width="3.5" stroke-linecap="round"/>' +
+    '<circle cx="' + d[0].toFixed(1) + '" cy="' + d[1].toFixed(1) + '" r="8" fill="#0b1118" stroke="' + col + '" stroke-width="4"/>' +
+    '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#e9eff8"/>' +
+    '<text x="' + cx + '" y="170" text-anchor="middle" font-size="38" font-weight="800" fill="#f2f6fc">' + v + '</text>' +
+    '<text x="' + cx + '" y="192" text-anchor="middle" font-size="13" font-weight="800" fill="' + col + '">' + tpEsc(tpFngKr(v)) + '</text>' +
+  '</svg>';
+}
+function tpFngKr(v){ return v < 25 ? '극단적 공포' : v < 45 ? '공포' : v <= 55 ? '중립' : v < 75 ? '탐욕' : '극단적 탐욕'; }
+function tpMacroValStr(key, v){
+  if (!envNum(v)) return '—';
+  return key === 'US10Y' ? v.toFixed(3) + '%' : v.toFixed(2);
+}
+function tpRenderMacro(){
+  const pane = $('#tpPaneMacro');
+  if (!pane) return;
+  const f = ENV_ST.fng, m = ENV_ST.macro;
+  let html = '';
+
+  /* 공포·탐욕 */
+  if (!f){
+    html += '<div class="tp-card"><div class="tp-mh"><b>공포·탐욕 지수</b><span class="src">Alternative.me</span><span class="tp-ref">참고용</span></div>' +
+      '<div class="tp-empty">공포·탐욕 지수를 불러오지 못했어요' + (ENV_ST.fngErr ? ' (' + tpEsc(ENV_ST.fngErr) + ')' : '') + ' — 잠시 후 새로고침하거나 아래 환경 신호등 카드를 확인하세요.</div></div>';
+  } else {
+    const latest = f.latest;
+    const dPrev = latest - f.prev, dWeek = latest - f.week, dMonth = latest - f.month;
+    const dHtml = d => '<em class="' + (d >= 0 ? 'up' : 'down') + '">' + (d > 0 ? '▲' : d < 0 ? '▼' : '–') + Math.abs(d) + '</em>';
+    const bars = f.series.map((x, i) => '<div class="tp-fbw"><span class="tp-fb z' + tpFngZone(x.v) + (i === f.series.length - 1 ? ' today' : '') + '" style="height:' + Math.max(5, x.v) + '%"></span></div>').join('');
+    const firstD = envKst(f.series[0].t, false), lastD = envKst(f.series[f.series.length - 1].t, false);
+    html += '<div class="tp-card tp-fng-card">' +
+      '<div class="tp-mh"><b>공포·탐욕 지수</b><span class="src">Alternative.me · ' + (ENV_ST.fngErr ? '오류' : '실시간') + '</span><span class="tp-ref">참고용</span></div>' +
+      '<div class="tp-gauge">' + tpGaugeSvg(latest) + '</div>' +
+      '<div class="tp-fstats">' +
+        '<div><span>전일</span><b class="num">' + f.prev + '</b>' + dHtml(dPrev) + '</div>' +
+        '<div><span>1주 전</span><b class="num">' + f.week + '</b>' + dHtml(dWeek) + '</div>' +
+        '<div><span>1개월 전</span><b class="num">' + f.month + '</b>' + dHtml(dMonth) + '</div>' +
+      '</div>' +
+      '<div class="tp-frange">30일 최소 <b>' + f.min + '</b> (' + envKst(f.minDay, false) + ') ~ 최대 <b>' + f.max + '</b> (' + envKst(f.maxDay, false) + ') · 평균 <b>' + f.avg.toFixed(1) + '</b></div>' +
+      '<div class="tp-fhead"><span>최근 30일 추이</span><span>' + firstD + ' ~ ' + lastD + '</span></div>' +
+      '<div class="tp-fbars">' + bars + '</div>' +
+      '<div class="tp-faxis"><span>' + firstD + '</span><span>' + lastD + '</span></div>' +
+    '</div>';
+  }
+
+  /* VIX · DXY · US10Y */
+  const items = envMacroItems(m);
+  if (!items.length){
+    html += '<div class="tp-card"><div class="tp-mh"><b>거시 지표 · VIX · DXY · US10Y</b><span class="src">data/macro.json</span><span class="tp-ref">참고용</span></div>' +
+      '<div class="tp-empty">거시 데이터(macro.json)를 불러오지 못했어요' + (ENV_ST.macroErr ? ' (' + tpEsc(ENV_ST.macroErr) + ')' : '') + ' — 잠시 후 새로고침하세요.</div></div>';
+  } else {
+    const cards = items.map(it => {
+      const c = it.chg || 0;
+      const cls = c > 0.005 ? 'up' : c < -0.005 ? 'down' : 'flat';
+      const arrow = c > 0.005 ? '▲' : c < -0.005 ? '▼' : '–';
+      const chgTxt = Math.abs(c) < 0.005 ? '0.00%' : arrow + ' ' + Math.abs(c).toFixed(2) + '%';
+      const stCls = it.state === 'ok' ? 'ok' : it.state === 'warn' ? 'warn' : 'alert';
+      return '<div class="tp-mm"><div class="tp-mm-top"><b>' + tpEsc(it.key) + '</b><span>' + tpEsc(it.sub) + '</span></div>' +
+        '<div class="tp-mm-v num">' + tpMacroValStr(it.key, it.value) + '</div>' +
+        '<div class="tp-mm-c num ' + cls + '">' + chgTxt + '</div>' +
+        '<span class="tp-mm-tag ' + stCls + '">' + tpEsc(it.stateKr) + '</span>' +
+        '<div class="tp-mm-rule">기준 ' + tpEsc(it.rule) + '</div></div>';
+    }).join('');
+    const upd = (m && m.updated_at ? String(m.updated_at).replace('T', ' ').slice(5, 16) : '—');
+    html += '<div class="tp-card"><div class="tp-mh"><b>거시 지표</b><span class="src">Yahoo Finance · ' + tpEsc(upd) + ' KST</span><span class="tp-ref">참고용</span></div>' +
+      '<div class="tp-mgrid">' + cards + '</div>' +
+      '<div class="tp-msrc">출처: data/macro.json · ' + (ENV_ST.macroErr ? '오류(' + tpEsc(ENV_ST.macroErr) + ')' : '하루 4회 자동 갱신') + ' · 기준값은 참고용 규칙이며 투자 판단의 근거가 아닙니다.</div></div>';
+
+    /* 거시 방어 해석 */
+    const warns = items.filter(it => it.state !== 'ok').map(it => it.key);
+    const lead = items.map(it => it.key + ' ' + tpMacroValStr(it.key, it.value) + ' ' + (it.stateKr || '')).join(' · ');
+    let advice;
+    if (warns.length === 0) advice = '거시 3종 모두 정상권 — 다만 과열 추격 진입은 금지하고 분할로만 접근하세요.';
+    else if (warns.length === 1) advice = warns[0] + '만 주의권 — 한 번에 크게 진입하기보다 분할 접근이 안전합니다.';
+    else advice = warns.join('·') + ' 주의권 — 달러·금리 부담이 남아 있어 반등 추격 진입보다 현금 비중 유지가 안전합니다.';
+    let fngLine;
+    if (!f) fngLine = '심리: 공포·탐욕 지수를 불러오지 못했습니다.';
+    else {
+      const v = f.latest;
+      if (v < 25) fngLine = '심리: 공포·탐욕 ' + v + ' (' + f.kr + ') — 패닉 구간. 역발상 분할 진입은 소액·단계별로만, 5배 선물 물타기는 금지입니다.';
+      else if (v < 45) fngLine = '심리: 공포·탐욕 ' + v + ' (' + f.kr + ') — 위축 구간. 반등 확인 후 소액 분할이 무난합니다.';
+      else if (v <= 55) fngLine = '심리: 공포·탐욕 ' + v + ' (' + f.kr + ') — 중립 구간. 방향성 확인이 필요합니다.';
+      else fngLine = '심리: 공포·탐욕 ' + v + ' (' + f.kr + ') — 탐욕 구간. 추격 진입·물타기 금지, 비중 축소를 검토하세요.';
+    }
+    html += '<div class="tp-card"><div class="tp-mh"><b>거시 방어 해석</b><span class="tp-ref">참고용</span></div>' +
+      '<div class="tp-mlead">' + lead + '</div>' +
+      '<p class="tp-mbody">' + advice + '</p>' +
+      '<p class="tp-mfng">' + fngLine + '</p>' +
+      '<div class="tp-mwarn">⚠ 5배 선물 — 물타기 금지 · 손절가 이탈 시 즉시 정리</div></div>';
+  }
+  pane.innerHTML = html;
+}
+
+/* ---------------- 렌더링 — 스코어 탭 ---------------- */
+function tpDonutSvg(score, color){
+  const r = 33, c = 2 * Math.PI * r, off = c * (1 - tpClamp(score, 0, 100) / 100);
+  return '<svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="종합 점수 ' + score + '/100">' +
+    '<circle cx="42" cy="42" r="' + r + '" fill="none" stroke="#152033" stroke-width="9"/>' +
+    '<circle cx="42" cy="42" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 42 42)"/>' +
+    '<text x="42" y="40" text-anchor="middle" font-size="20" font-weight="800" fill="#f2f6fc">' + score + '</text>' +
+    '<text x="42" y="54" text-anchor="middle" font-size="9" font-weight="700" fill="#657488">/100</text></svg>';
+}
+function tpEnvInfo(){
+  const f = ENV_ST.fng, m = ENV_ST.macro;
+  const mi = (m && m.items) || {};
+  let warnN = 0;
+  ['VIX', 'DXY', 'US10Y'].forEach(k => { if (mi[k] && mi[k].state && mi[k].state !== 'ok') warnN++; });
+  return {
+    fng: f && envNum(+f.latest) ? +f.latest : NaN,
+    fl: f ? f.kr : '—',
+    vix: mi.VIX ? tpMacroValStr('VIX', +mi.VIX.value) : '—',
+    dxy: mi.DXY ? tpMacroValStr('DXY', +mi.DXY.value) : '—',
+    warnN: warnN
+  };
+}
+function tpRenderScore(){
+  const pane = $('#tpPaneScore');
+  if (!pane) return;
+  const code = TP.active, st = TP.stats[code];
+  if (!st){
+    pane.innerHTML = '<div class="tp-card"><div class="tp-empty">' + (TP.busy ? '점수를 계산하는 중…' : (TP.msg || '데이터를 불러오지 못했습니다 — 잠시 후 새로고침하세요.')) + '</div></div>';
+    return;
+  }
+  const scores = [st.trend, st.meanrev, st.flow, st.macroS];
+  const pers = scores.map(tpPState);
+  const nIn = pers.filter(x => x === '진입').length, nWait = pers.filter(x => x === '대기').length, nWarn = pers.filter(x => x === '주의').length;
+  const title = tpScoreTitle(pers);
+  const advice = nIn >= 3 ? '합의 형성 · 분할 진입' : nIn >= 1 ? '선별 접근 · 보수적' : '보수적 접근';
+  const sub = '4개 관점 중 ' + (nIn ? '진입 ' + nIn + ' · ' : '') + '대기 ' + nWait + ' · 주의 ' + nWarn + ' · ' + advice;
+
+  const barDefs = [
+    { k:'추세 추종', d:'MA 정렬 · 20주선', v:st.trend },
+    { k:'평균 회귀 · 역발상', d:'%B · %K · CCI · RSI', v:st.meanrev },
+    { k:'수급 · 가격행동', d:'24h 등락 · 거래량 · 봉 마감', v:st.flow },
+    { k:'매크로 · 리스크', d:'VIX · DXY · US10Y · 공포탐욕', v:st.macroS }
+  ];
+  const bars = barDefs.map(b =>
+    '<div class="tp-brow"><div class="tp-btop"><span class="tp-bk">' + b.k + '<small>' + b.d + '</small></span>' +
+    '<span class="tp-br"><b class="num">' + b.v + '</b><em class="tp-pst" style="color:' + tpPColor(b.v) + ';background:' + tpPBg(b.v) + '">' + tpPState(b.v) + '</em></span></div>' +
+    '<div class="tp-btrack"><div class="tp-bfill" style="width:' + Math.max(2, b.v) + '%;background:' + tpPColor(b.v) + '"></div></div></div>').join('');
+
+  let noteOk, noteWarn;
+  const devMa20 = (st.last / st.ma20 - 1) * 100;
+  if (st.last >= st.ma20) noteOk = { t:'MA20 상회 ' + tpFmtPct(devMa20), d:'MA20 ' + tpFmtAxis(st.ma20) + ' 위 · 단기 반등 유지 (RSI ' + st.rsi.toFixed(1) + ')' };
+  else noteOk = { t:'MA20 하회 ' + tpFmtPct(devMa20), d:'MA20 ' + tpFmtAxis(st.ma20) + ' 아래 · 단기 반등 제한 (RSI ' + st.rsi.toFixed(1) + ')' };
+  if (envNum(st.dev20w) && st.dev20w < 0) noteWarn = { t:'20주선 하회', d:'20주선 ' + tpFmtAxis(st.sma20w) + ' 대비 ' + tpFmtPct(st.dev20w) + ' · 추세 약세 — 보수적 접근' };
+  else if (st.heatCnt >= 2) noteWarn = { t:'과열 ' + st.heatCnt + '/3', d:'%B ' + st.pctB.toFixed(0) + ' · %K ' + st.stochK.toFixed(0) + ' · CCI ' + st.cci.toFixed(0) + ' — 추격 진입 금지' };
+  else if (envNum(st.dev20w)) noteWarn = { t:'20주선 상회', d:'20주선 ' + tpFmtAxis(st.sma20w) + ' 대비 ' + tpFmtPct(st.dev20w) + ' · 추세 유지 확인' };
+  else noteWarn = { t:'추세 신호 부족', d:'주봉 데이터가 짧아 20주선을 계산하지 못했어요' };
+
+  const names = ['추세추종형', '역발상 분할형', '보수적 방어형'];
+  const env = tpEnvInfo();
+  const fits = tpStrategyFits(st, env);
+  const fit = fits[TP.strategy];
+  const fitCol = fit >= 65 ? '#86efac' : fit >= 40 ? '#ffd79a' : '#ffb3c0';
+  const fitBg = fit >= 65 ? 'rgba(34,197,94,.16)' : fit >= 40 ? 'rgba(245,158,11,.14)' : 'rgba(244,63,94,.16)';
+  const sc = tpStrategyContent(st, TP.strategy, env);
+
+  pane.innerHTML =
+    '<div class="tp-card">' +
+      '<div class="tp-schead"><b>다중 관점 스코어카드 — 매매법 4개 합의</b><span class="num">' + (st.lastTs ? tpDay(st.lastTs) : '') + '</span></div>' +
+      '<div class="tp-sctop"><div class="tp-donut">' + tpDonutSvg(st.total, tpPColor(st.total)) + '</div>' +
+        '<div class="tp-sctitle"><div class="tp-sct">' + title + '</div><div class="tp-scs">' + sub + '</div></div></div>' +
+      '<div class="tp-bars">' + bars + '</div>' +
+      '<div class="tp-notes">' +
+        '<div class="tp-note"><span class="ic ok">✓</span><div><b>' + noteOk.t + '</b><span>' + noteOk.d + '</span></div></div>' +
+        '<div class="tp-note"><span class="ic bad">!</span><div><b>' + noteWarn.t + '</b><span>' + noteWarn.d + '</span></div></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="tp-card">' +
+      '<div class="tp-stgtabs">' + names.map((n, i) => '<button type="button" class="tp-pill' + (TP.strategy === i ? ' on' : '') + '" data-tpstg="' + i + '">' + n + '</button>').join('') + '</div>' +
+      '<div class="tp-stghead"><b>' + names[TP.strategy] + '</b><span class="tp-fit" style="color:' + fitCol + ';background:' + fitBg + '">적합도 ' + fit + '</span></div>' +
+      '<div class="tp-stgbox"><div class="tp-stgl">상황</div><div class="tp-stgv">' + sc.situation + '</div></div>' +
+      '<div class="tp-stgbox"><div class="tp-stgl">진입</div><div class="tp-stgv">' + sc.entry + '</div></div>' +
+      '<div class="tp-stgbox"><div class="tp-stgl">손절 · 익절</div><div class="tp-stgv">' + sc.exit + '</div></div>' +
+      '<div class="tp-wstrip">⚠ 5배 선물 원칙 — <b>물타기 금지</b> · 손절가 이탈 시 즉시 정리 · 손실 중 추가 진입 금지</div>' +
+      '<div class="tp-stgfoot">적합도는 현재 지표와 해당 매매법의 일치도(참고용)입니다. 투자 권유가 아닙니다.</div>' +
+    '</div>';
+}
+
+/* ---------------- 탭 · 이벤트 ---------------- */
+function tpRenderActive(){
+  if (!TP.started) tpRenderChips();
+  if (TP.tab === 'summary') tpRenderSummary();
+  else if (TP.tab === 'chart'){ /* 차트는 캔버스 크기 때문에 페이지가 보일 때 그립니다 */ }
+  else if (TP.tab === 'macro') tpRenderMacro();
+  else if (TP.tab === 'score') tpRenderScore();
+}
+function tpRenderAll(){
+  tpRenderStatus();
+  tpRenderChips();
+  tpRenderActive();
+  if (TP.tab === 'chart' && state.page === 'timing' && !$('#page-timing').hidden) tpRenderChartShell();
+}
+function tpSetTab(tab){
+  if (['summary', 'chart', 'macro', 'score'].indexOf(tab) < 0) return;
+  TP.tab = tab; TP.hover = null; tpHideTip();
+  $$('#tpTabs button').forEach(b => {
+    const on = b.dataset.tptab === tab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  $('#tpPaneSummary').hidden = tab !== 'summary';
+  $('#tpPaneChart').hidden = tab !== 'chart';
+  $('#tpPaneMacro').hidden = tab !== 'macro';
+  $('#tpPaneScore').hidden = tab !== 'score';
+  if (tab === 'summary') tpRenderSummary();
+  else if (tab === 'chart') tpRenderChartShell();
+  else if (tab === 'macro') tpRenderMacro();
+  else if (tab === 'score') tpRenderScore();
+}
+function tpSetActive(code){
+  if (TP.syms.indexOf(code) < 0 || code === TP.active) return;
+  TP.active = code; TP.pan = 0; TP.zoom = null; TP.hover = null; tpHideTip();
+  tpRenderChips(); tpRenderActive();
+  if (TP.tab === 'chart') tpRenderChartShell();
+}
+function tpRemove(code){
+  if (TP.syms.length <= 1){ toast('⏱ 타이밍', '최소 1개 종목은 유지해야 해요.'); return; }
+  TP.syms = TP.syms.filter(s => s !== code);
+  if (TP.active === code){ TP.active = TP.syms[0]; TP.pan = 0; TP.zoom = null; TP.hover = null; }
+  tpComputeAll(); tpRenderAll();
+  if (TP.tab === 'chart') tpRenderChartShell();
+}
+async function tpFetchSymbol(tick){
+  try {
+    const tj = await envFetchJson(TP_OKX + '/api/v5/market/ticker?instId=' + tick + '-USDT-SWAP', 6000);
+    const x = tj && tj.code === '0' && tj.data && tj.data[0];
+    if (x && envNum(+x.last) && +x.open24h > 0){
+      const d = await tpFetchOkxCandles(tick, '1D', 300), w = await tpFetchOkxCandles(tick, '1W', 140);
+      if (d.length >= 30) return {
+        ticker:{ last:+x.last, open24h:+x.open24h, chg:(+x.last / +x.open24h - 1) * 100, high24h:+x.high24h, low24h:+x.low24h, vol24h:+x.volCcy24h, ts:+x.ts, src:'OKX' },
+        candles:{ '1D':d, '1W':w }, tfSrc:{ '1D':'OKX', '1W':'OKX' }, src:'OKX'
+      };
+    }
+  } catch (e){ /* OKX 실패 → 바이낸스 폴백 */ }
+  try {
+    const tk = await fetchTicker(tick + 'USDT');
+    if (tk && envNum(+tk.last)){
+      const d = await tpFetchBnCandles(tick, '1D', 300), w = await tpFetchBnCandles(tick, '1W', 140);
+      if (d.length >= 30) return {
+        ticker:{ last:+tk.last, open24h:+tk.open24h, chg:+tk.open24h > 0 ? (+tk.last / +tk.open24h - 1) * 100 : 0, high24h:+tk.high24h, low24h:+tk.low24h, vol24h:+tk.volume, ts:+tk.closeTime, src:'Binance' },
+        candles:{ '1D':d, '1W':w }, tfSrc:{ '1D':'Binance', '1W':'Binance' }, src:'Binance'
+      };
+    }
+  } catch (e){ /* 둘 다 실패 */ }
+  return null;
+}
+async function tpSearchAdd(){
+  const inp = $('#tpSearch');
+  const tick = String(inp ? inp.value : '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!tick) return;
+  if (TP.syms.indexOf(tick) >= 0){ TP.active = tick; if (inp) inp.value = ''; tpRenderChips(); tpRenderActive(); if (TP.tab === 'chart') tpRenderChartShell(); return; }
+  toast('⏱ ' + tick + ' 조회 중…');
+  const r = await tpFetchSymbol(tick);
+  if (!r){ toast('⏱ ' + tick + ' 종목을 찾지 못했어요', 'OKX·바이낸스 선물에 없는 티커입니다 (예: BTC, ETH, ADA).'); return; }
+  TP.syms.push(tick);
+  TP.ticker[tick] = r.ticker;
+  TP.candles[tick] = r.candles;
+  TP.tfSrc[tick] = r.tfSrc;
+  TP.tfAt[tick] = { '1D':Date.now(), '1W':Date.now() };
+  TP.sigCache[tick] = {};
+  if (inp) inp.value = '';
+  TP.active = tick; TP.pan = 0; TP.zoom = null; TP.tf = '1D'; TP.hover = null;
+  TP.liveN = TP.syms.filter(c => TP.ticker[c] && (TP.ticker[c].src === 'OKX' || TP.ticker[c].src === 'Binance')).length;
+  tpComputeAll(); tpRenderAll();
+  if (TP.tab === 'chart') tpRenderChartShell();
+  toast('⏱ ' + tick + ' 추가 · ' + r.src + ' 실시간');
+}
+async function tpSetTf(tf){
+  if (TP_TFS.indexOf(tf) < 0 || tf === TP.tf) return;
+  TP.tf = tf; TP.pan = 0; TP.zoom = null; TP.hover = null; tpHideTip();
+  const code = TP.active;
+  const have = ((TP.candles[code] || {})[tf] || []).length;
+  if (have < 10){
+    if (TP.tab === 'chart') tpRenderChartShell();   /* 로딩 문구 */
+    await tpCandles(code, tf, 300, true);
+  }
+  if (TP.tab === 'chart' && TP.tf === tf) tpRenderChartShell();
+}
+function tpAdjustPan(dir){
+  const g = TP.geo;
+  if (!g) return;
+  const step = Math.max(1, Math.round(g.count / 2));
+  TP.pan = dir > 0 ? Math.min(g.n - g.count, TP.pan + step) : Math.max(0, TP.pan - step);
+  TP.hover = null; tpHideTip(); tpDrawChart();
+}
+function tpZoom(factor){
+  const g = TP.geo;
+  if (!g) return;
+  TP.zoom = Math.max(20, Math.min(g.n, Math.round(g.count * factor)));
+  TP.hover = null; tpHideTip(); tpDrawChart();
+}
+function tpOpenEnv(){
+  const card = document.getElementById('envCard');
+  if (card && card.tagName === 'DETAILS' && !card.open) card.open = true;
+  const sec = document.getElementById('envSec');
+  if (sec && sec.scrollIntoView) requestAnimationFrame(() => sec.scrollIntoView({ behavior:'smooth', block:'start' }));
+  if (typeof envRender === 'function') envRender();
+  if (typeof envRefresh === 'function' && Date.now() - (ENV_ST.at || 0) > 20000) envRefresh();
+}
+function tpOnClick(e){
+  const t = e.target;
+  if (!t || !t.closest) return;
+  let b;
+  if ((b = t.closest('[data-tptab]'))){ tpSetTab(b.dataset.tptab); return; }
+  if ((b = t.closest('[data-tprm]'))){ tpRemove(b.dataset.tprm); return; }
+  if ((b = t.closest('[data-tpsym]'))){ tpSetActive(b.dataset.tpsym); return; }
+  if ((b = t.closest('[data-tpqs]'))){ tpSetActive(b.dataset.tpqs); return; }
+  if ((b = t.closest('[data-tptf]'))){ tpSetTf(b.dataset.tptf); return; }
+  if ((b = t.closest('[data-tpperiod]'))){
+    TP.period = b.dataset.tpperiod; TP.zoom = null; TP.pan = 0; TP.hover = null; tpHideTip();
+    tpRenderChartShell(); return;
+  }
+  if ((b = t.closest('[data-tptog]'))){
+    const k = b.dataset.tptog;
+    TP.toggles[k] = !TP.toggles[k];
+    b.classList.toggle('on', !!TP.toggles[k]);
+    tpDrawChart(); return;
+  }
+  if ((b = t.closest('[data-tpstg]'))){ TP.strategy = +b.dataset.tpstg; tpRenderScore(); return; }
+  if (t.closest('#tpOlder')){ tpAdjustPan(1); return; }
+  if (t.closest('#tpNewer')){ tpAdjustPan(-1); return; }
+  if (t.closest('#tpZi')){ tpZoom(0.72); return; }
+  if (t.closest('#tpZo')){ tpZoom(1.38); return; }
+  if (t.closest('#tpEnvJump')){ tpOpenEnv(); return; }
+  if (t.closest('#tpRefresh')){ tpRefresh(true); return; }
+}
+function tpStart(){
+  if (TP.started) return;
+  TP.started = true;
+  const code = String(state.sym || '').replace(/USDT$/, '');
+  if (TP.syms.indexOf(code) >= 0) TP.active = code;
+  const root = document.getElementById('page-timing');
+  if (root) root.addEventListener('click', tpOnClick);
+  const form = document.getElementById('tpSearchForm');
+  if (form) form.addEventListener('submit', e => { e.preventDefault(); tpSearchAdd(); });
+  const inp = document.getElementById('tpSearch');
+  if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); tpSearchAdd(); } });
+  tpRenderStatus(); tpRenderChips();
+  if (typeof setInterval === 'function'){
+    setInterval(() => {
+      if (document.hidden || state.page !== 'timing' || TP.busy) return;
+      if (Date.now() - (TP.at || 0) > TP_EVERY_MS) tpRefresh(false);
+    }, 20000);
+  }
+}
+/* 페이지가 보일 때 호출 (setPage('timing')) */
+function tpShow(){
+  if (!TP.started) tpStart();
+  if (!TP.at){
+    if (!TP.busy) tpRefresh(true);
+    tpRenderStatus(); tpRenderChips();
+    if (TP.tab === 'summary') tpRenderSummary();
+    else if (TP.tab === 'macro') tpRenderMacro();
+    else if (TP.tab === 'score') tpRenderScore();
+  } else {
+    if (Date.now() - TP.at > 45000 && !TP.busy) tpRefresh(false);
+    tpRenderStatus(); tpRenderChips();
+  }
+  requestAnimationFrame(() => {
+    if (TP.tab === 'chart') tpRenderChartShell();
+  });
+}
+window.addEventListener('resize', () => {
+  if (state.page === 'timing' && TP.tab === 'chart' && TP.geo){
+    TP.geo = null; tpDrawChart();
+  }
+});
 
 /* ------------------------- 🚦 환경 신호등 (참고) — A안 1~3단계 + 2단계 필터 배지 (2026-12-25) -------------------------
    손성훈 님 최종 승인(v2 미리보기) 반영. 매억남 기준이 기본이고 신호등은 참고 배지입니다.
@@ -17221,6 +18642,7 @@ function init(){
   loadEvents();
   startMacroGuideClock();
   envStart();
+  tpStart();                /* ⏱ 코인 매매 타이밍 v2 — 하단 «타이밍» 페이지 초기화 (표시 전용) */
   loadAll();
   updatePlanLabel();
   if (hypResetNotice){

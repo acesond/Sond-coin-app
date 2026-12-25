@@ -334,7 +334,10 @@ check('<details class="env-card" id="envCard">' in ENV_SEC, "카드가 <details 
 check(re.search(r'<details[^>]*id="envCard"[^>]*\bopen\b', ENV_SEC) is None, "카드가 처음부터 펼쳐져 있습니다 — 기본 접힘이어야 합니다")
 check("open" not in ENV_SEC[ENV_SEC.find("<details"):ENV_SEC.find(">", ENV_SEC.find("<details"))], "details 에 open 속성이 있습니다")
 check(ENV_SEC.startswith('<section id="envSec"') and ENV_SEC.rstrip().endswith('</section>'), "카드가 <section id=\"envSec\"> … </section> 이 아닙니다")
-check(HTML.find('id="checkSec"') < HTML.find('id="envSec"') < HTML.find('<div class="foot">'), "기존 체크리스트·foot 사이 자리가 아닙니다 — 기존 화면 순서 보존")
+# 2026-12-25 — 하단 «타이밍» 페이지(page-timing)로 승격: 종합|차트|매크로·심리|스코어 4탭 아래 · 타이밍 페이지 foot 위에 그대로 수록
+_pT = HTML.find('id="page-timing"')
+check(_pT > 0 and _pT < HTML.find('id="envSec"') < HTML.find('<div class="foot">', HTML.find('id="envSec"')), "타이밍 페이지 안(4탭 아래·foot 위) 자리가 아닙니다 — 하단 «타이밍» 페이지 수록")
+check(HTML.count('id="envSec"') == 1 and HTML.count('id="envCard"') == 1, "환경 신호등 카드(#envSec/#envCard)가 중복되거나 사라졌습니다")
 check('<span class="env-ref">참고</span>' in ENV_SEC, "'참고' 배지가 없습니다")
 check("매억남 기준이 기본 · 신호등은 참고용" in ENV_SEC, "필수 문구 «매억남 기준이 기본 · 신호등은 참고용» 이 없습니다")
 check("3중 점검 · 가설 zone · 손익비 3:1 · 1H 확정봉" in ENV_SEC, "1단계 진입 자격 문구가 없습니다")
