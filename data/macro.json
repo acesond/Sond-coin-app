@@ -1,0 +1,56 @@
+{
+  "updated_at": "2026-12-25T21:24:04+09:00",
+  "source": "Yahoo Finance chart API",
+  "alert": false,
+  "alert_keys": [],
+  "warn_keys": [
+    "DXY",
+    "US10Y"
+  ],
+  "items": {
+    "VIX": {
+      "symbol": "^VIX",
+      "label": "VIX",
+      "sub": "변동성 지수",
+      "value": 14.82,
+      "prev": 15.68,
+      "change_pct": -5.485,
+      "bp": -86.0,
+      "state": "ok",
+      "state_kr": "정상",
+      "rule": "≥25 또는 +15%↑",
+      "asof": "2026-12-25T03:15:00+09:00"
+    },
+    "DXY": {
+      "symbol": "DX-Y.NYB",
+      "label": "DXY",
+      "sub": "달러 인덱스",
+      "value": 106.064,
+      "prev": 106.37,
+      "change_pct": -0.288,
+      "bp": -30.6,
+      "state": "warn",
+      "state_kr": "주의",
+      "rule": "≥107 또는 +0.8%↑",
+      "asof": "2026-12-25T08:04:34+09:00"
+    },
+    "US10Y": {
+      "symbol": "^TNX",
+      "label": "미 10년물",
+      "sub": "미 국채 수익률",
+      "value": 5.028,
+      "prev": 5.028,
+      "change_pct": 0.0,
+      "bp": 0.0,
+      "state": "warn",
+      "state_kr": "주의",
+      "rule": "≥5.2% 또는 +10bp↑",
+      "asof": "2026-12-25T04:59:54+09:00"
+    }
+  },
+  "rules": {
+    "VIX": "≥25 또는 +15%↑",
+    "DXY": "≥107 또는 +0.8%↑",
+    "US10Y": "≥5.2% 또는 +10bp↑"
+  }
+}

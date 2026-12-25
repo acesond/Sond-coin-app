@@ -15,11 +15,29 @@
 - `crypto-events.json` — 코인·거시 주요 일정 원본(시장 자극 요약 `stimulus_summary`, 자세히 보기 풀이 `detail`)
 - `scripts/ntfy_alert.py` — 6종목 3중 점검을 파이썬으로 다시 계산해 3/3 타점 도달일 때만 ntfy 푸시를 보내는 감시 스크립트 (NEoWave·1D 역추세는 본문 참고 줄로만). 같은 스크립트가 웹앱 «자동 후보»의 **자동 1(4H 모노웨이브 추세 재개)** 근접도 함께 감시합니다.
 - `.github/workflows/coin-alert.yml` — 15분마다 위 스크립트를 실행하는 GitHub Actions 워크플로 (`actions/cache`에 60분 쿨다운 상태 저장)
+- `data/macro.json` — 거시 3종(VIX·DXY·US10Y) 스냅샷. `scripts/fetch_macro.py` 가 만들고 `.github/workflows/macro-snapshot.yml` 이 하루 4회 자동 갱신합니다(«🚦 환경 신호등(참고)» 카드 입력값)
 - `scripts/apps-script-sync.gs` — 구글 시트 동기화 서버 코드(Apps Script V8). v2부터 매매기록·자산과 **분리해 예약주문**도 저장합니다(`예약주문`·`_OrdersJSON` 탭). 예약주문 시트에 `감시 기준`(가설 / 🤖 자동 1 / 직접 입력) 칸이 있습니다. 시트 배포 방법은 파일 머리말 참고.
 - `scripts/order_watch.py` — 시트의 **미체결 예약주문**만 읽어 관점 변경·무효화를 판정하는 CLI. 종료 코드로만 알리는 `check.sh`(피클 예약 작업)가 이 파일을 씁니다.
 - `scripts/binance_sync.py` — 바이낸스 **조회 전용 API**로 실제 잔액·포지션·미체결 주문·체결 내역을 읽어 시트에 자동 동기화하는 스크립트 (아래 «바이낸스 자동 동기화» 참고).
 - `scripts/binance-sync.workflow.yml` — 그 스크립트를 정기 실행하는 GitHub Actions 워크플로 원본. `.github/workflows/binance-sync.yml` 로 옮겨야 동작합니다(파일 안 설명 참고).
-- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-live-avail.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-chip-expected-return.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` · `test-entry-method-label.py` · `test-entry-guide.py` · `test-auto1-chart.py` · `test-chart-dragpan.py` · `test-chart-ypan.py` · `test-entry-zone.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·진입 설명(왜·지금 할 일·손절과 목표)·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지)·진입 구간(채널) 판정·손익비·예약주문 2건 테스트(모두 가짜 서버·가짜 네트워크).
+- `scripts/test-sync-harness.py` · `test-gonow-alert.py` · `test-apps-script-orders.py` · `test-order-watch.py` · `test-asset-adjust.py` · `test-manual-close.py` · `test-tp1hold.py` · `test-fx-krw.py` · `test-tp1be-label.py` · `test-trade-basis.py` · `test-position-margin.py` · `test-live-avail.py` · `test-reach-eta.py` · `test-chart-crosshair.py` · `test-period-calendar.py` · `test-return-excl-withdraw.py` · `test-margin-heal.py` · `test-initial-fixed.py` · `test-trade-src.py` · `test-binance-sync.py` · `test-binance-tabs.py` · `test-binance-live.py` · `test-tf-badges.py` · `test-chip-cand-rr.py` · `test-chip-expected-return.py` · `test-macro-guide.py` · `test-hyp-units.py` · `test-entry-timing-label.py` · `test-entry-method-label.py` · `test-entry-guide.py` · `test-auto1-chart.py` · `test-chart-dragpan.py` · `test-chart-ypan.py` · `test-entry-zone.py` · `test-env-traffic-light.py` · `test-fetch-macro.py` — 동기화·시트·감시·자산 보정·수동 청산·1차 익절 후 2차 유지중·환율(원화 환산)·청산 가격 표기(1차 익절·본절)·차트보기 진입 근거 4종·진행 중 포지션 증거금(가용 자산)·도달 예상 시간(ATR 기반 범위·캡·횡보·역추세)·차트 십자선 좌표(커서 y 가격·현재가 대비 %·CHG/Range·거래량 배수)·주별/월별 달력 기간 보기(#95)·출금 제외 수익률(#96)·초기 금액 734 고정(#103)·매매기록 출처 선택(#104)·일정 대응 지침(#107)·바이낸스 실시간 자산 연동(`?action=binance`)·가설/진입근거 «확인 봉»(타임프레임) 표시·종목 칩 후보 손익비 표시·타점 순위 우선 정렬·진입 설명(왜·지금 할 일·손절과 목표)·가설값 자릿수와 index.html↔ntfy_alert.py 사본 일치(2026-12-04 LEVELS 소수점 누락 재발 방지)·진입 구간(채널) 판정·손익비·예약주문 2건 테스트(모두 가짜 서버·가짜 네트워크).
+
+## 🚦 환경 신호등 (참고) — A안 1~3단계 + 2단계 필터 배지 (2026-12-25 추가)
+
+손성훈 님 최종 승인(`v2 미리보기` 기반)으로, **매억남 기준이 기본**인 화면은 그대로 두고 **참고용** 환경 신호등 카드를 메인 화면 하단(체크리스트·foot 사이)에 **기본 접힘** `details` 카드로 붙였습니다. 펼치면 한눈에 확인합니다.
+
+- **1단계 · 공포·탐욕 지수** — `https://api.alternative.me/fng/?limit=30` 실시간 조회. 현재 값 + 분류(극단적 공포~극단적 탐욕) + 전일/1주 전/1개월 전 + 30일 최소~최대·평균 + 30일 스파크라인. 실패하면 안내 문구만 표시(앱 무중단).
+- **2단계 · 6종목 보조지표** — 일봉 **확정 마감봉** 기준 `%B(20,2σ)` · `%K(14)` · `CCI(20)` · `RSI(14)` + **주봉 20주선(SMA20) 이격률**. 기존 `fetchCandles`(바이낸스 선물)를 그대로 쓰고, fapi 가 451(지역 제한) 등으로 막히면 OKX 퍼블릭 API(`BTC-USDT-SWAP …`)로 자동 폴백합니다. 6종목 각각 숏·롱 방향별 **1줄 배지 + 이유 칩 + 보조지표 세부 수치**를 표시합니다.
+- **3단계 · 거시 3종(VIX · DXY · US10Y)** — `.github/workflows/macro-snapshot.yml` 이 하루 4회(`cron '17 0,6,12,18 * * *'`, KST 09:17·15:17·21:17·03:17) `scripts/fetch_macro.py` 를 돌려 `data/macro.json` 을 자동 커밋·푸시합니다(Yahoo chart API `^VIX` · `DX-Y.NYB` · `^TNX`). 웹앱은 `fetch('./data/macro.json')` 으로 읽기만 하고, 실패하면 안내 문구만 표시합니다.
+- **2단계 필터 참고 배지** (v2 임계값 그대로) —
+  - 1단계(진입 자격) = 매억남 기본 `3중 점검 3/3 · 가설 zone 안 · 손익비 3:1 · 1H 확정봉` — 미충족이면 **`⏸️ 대기`** (환경이 🟢여도 진입 금지). 대기 배지 옆에 원래 환경(`환경 🟢 순풍` 등)을 참고 칩으로 함께 보여 줍니다.
+  - 과열 = `%B ≥ 96 · %K ≥ 85 · CCI ≥ 140 · RSI ≥ 73` (`N/4↑`) / 과매도 = `%B ≤ 2 · %K ≤ 15 · CCI ≤ −130 · RSI ≤ 28` (`N/4↓`)
+  - 거시 경보 = `VIX ≥ 25 또는 +15%↑ · DXY ≥ 107 또는 +0.8%↑ · US10Y ≥ 5.2% 또는 +10bp↑`
+  - **`🔴 경고`**(재확인·보류) = 거시 경보 + 20주선 역방향 + 극단 과열/과매도 `3/4` 동시 (롱=과열 `3/4↑`, 숏=과매도 `3/4↓`)
+  - **`🟡 주의`**(비중 절반·보수적) = 20주선 역방향 또는 추격 위험 단기 과열/과매도(`2/4↑` 또는 `%K ≥ 85` 롱 / `2/4↓` 또는 `%K ≤ 15` 숏) · 1H 마감 확인
+  - **`🟢 순풍`**(계획 비중 그대로) = 20주선 추세 일치(하락장 속 숏 / 상승장 속 롱) + 경고·주의 없음 (하락장 숏 + 반등 과열 `1/4↑`는 되짚음 저항 유리로 🟢 유지)
+- **표시 전용** — 주문·매매기록·시트·저장값을 읽지도 쓰지도 않고, 기존 매억남 판정·가설(`HYP_VERSION`)·알림(`ntfy_alert.py`)은 그대로입니다. 임계값 규칙 표와 기준값은 펼침 안에서 확인합니다. 필수 문구 **«매억남 기준이 기본 · 신호등은 참고용»** 이 접힌 헤더와 펼침 배너에 있습니다. 역추세 권고 문구(`찐공포`·`분할 매수`·`물타기`·`저점매수`)는 넣지 않았습니다.
+- **테스트** — `scripts/test-env-traffic-light.py` (지표 계산·`envJudge` 경계값·`envStage1Ok`·거시/공포탐욕 파싱·화면 계약·금지 단어 0건) · `scripts/test-fetch-macro.py` (Yahoo 파싱·정상/주의/경보 경계·실패 시 기존 값 유지·워크플로 계약).
 
 ## 진입 설명 — 왜 이 가격 · 지금 할 일 · 손절과 목표 (2026-12-17 추가)
 

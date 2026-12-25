@@ -1657,6 +1657,143 @@ html.locked .lock{display:flex}
 @media (max-width:420px){
   .lock-card{padding:22px 16px 18px}
 }
+/* ---------- 🚦 환경 신호등 (참고) — A안 1~3단계 + 2단계 필터 배지 (2026-12-25) · 기본 접힘 · 표시 전용 ---------- */
+.env-sec{margin-top:2px}
+details.env-card{background:linear-gradient(180deg,#121c2d,#0d1522 58%); border:1px solid #2c3e59; border-radius:var(--r); margin:14px 0 6px; overflow:hidden; box-shadow:0 10px 26px -22px #000}
+details.env-card > summary{list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; padding:9px 12px; -webkit-tap-highlight-color:transparent}
+details.env-card > summary::-webkit-details-marker{display:none}
+details.env-card[open] > summary{border-bottom:1px solid rgba(30,42,60,.9)}
+details.env-card > summary:focus-visible{outline:2px solid #5b8cff; outline-offset:-2px; border-radius:12px}
+.env-ref{flex:none; display:inline-flex; align-items:center; font-size:10px; font-weight:900; letter-spacing:-.1px; padding:2px 6px; border-radius:6px; color:#ffd79a; background:rgba(245,158,11,.15); border:1px solid rgba(245,158,11,.36); white-space:nowrap}
+.env-sum-main{flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:1px}
+.env-sum-t{display:flex; align-items:baseline; gap:6px; min-width:0; font-size:12.5px; font-weight:800; letter-spacing:-.25px; color:#e3ecf9; white-space:nowrap; overflow:hidden}
+.env-sum-t > span:first-child{flex:none}
+.env-sum-dot{font-size:10px; font-weight:700; color:#93a2b6; overflow:hidden; text-overflow:ellipsis; min-width:0}
+.env-sum-s{display:block; font-size:9.5px; color:var(--dim2); letter-spacing:-.05px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.env-car{flex:none; font-style:normal; font-size:11.5px; color:#8ea6c6; transition:transform .18s ease}
+details.env-card[open] > summary .env-car{transform:rotate(180deg)}
+.env-body{padding:8px 10px 10px}
+.env-note{margin:0 2px 6px; padding:5px 8px; border-radius:9px; background:rgba(245,158,11,.09); border:1px solid rgba(245,158,11,.26); font-size:10px; line-height:1.45; color:#ffd79a; font-weight:700}
+.env-note[hidden]{display:none}
+.env-wait{padding:8px 2px; font-size:10px; color:var(--dim2); text-align:center}
+.env-banner{padding:8px 9px 8px; border-radius:13px; background:linear-gradient(160deg, rgba(91,140,255,.15), rgba(91,140,255,.04) 58%, rgba(34,197,94,.05)); border:1px solid rgba(91,140,255,.30)}
+.env-bn-head{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; color:#cfe0ff; letter-spacing:-.2px; line-height:1.3}
+.env-bn-ic{flex:none; width:16px; height:16px; border-radius:50%; display:grid; place-items:center; font-size:10px; font-weight:900; font-style:normal; background:rgba(91,140,255,.22); border:1px solid rgba(91,140,255,.4); color:#dbe9ff}
+.env-bn-head b{color:#eaf2ff; font-weight:900}
+.env-bn-head .acc{color:#ffd79a}
+.env-step{margin-top:6px; display:flex; align-items:flex-start; gap:6px; padding:4px 7px; border-radius:10px; background:rgba(9,14,23,.66); border:1px solid rgba(38,54,78,.9)}
+.env-step-n{flex:none; font-size:9px; font-weight:900; color:#0a1020; background:#7ea6ff; border-radius:5px; padding:1px 5px; margin-top:1px; white-space:nowrap; line-height:1.45}
+.env-step-n.env-g{background:#6ee7a0}
+.env-step-b{flex:1 1 0; min-width:0}
+.env-step-l{display:flex; align-items:baseline; justify-content:space-between; gap:6px}
+.env-step-l b{font-size:11px; font-weight:800; color:#e3ecf9; letter-spacing:-.2px; line-height:1.3; white-space:nowrap}
+.env-step-b > span{display:block; font-size:10px; color:#93a2b6; line-height:1.35; margin-top:1px; letter-spacing:-.05px}
+.env-step-r{flex:none; font-size:10px; font-weight:800; color:#ffd79a; white-space:nowrap; letter-spacing:-.1px}
+.env-step-r.env-s2r{color:#bfe9cf}
+.env-sub-h{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; margin:11px 2px 4px}
+.env-sub-h span{font-size:12px; font-weight:800; letter-spacing:-.2px; color:#cdd9ea}
+.env-sub-h em{font-style:normal; font-size:10px; font-weight:600; color:var(--dim2); letter-spacing:-.05px}
+.env-card2{background:var(--card); border:1px solid var(--line); border-radius:13px; padding:2px 10px; overflow:hidden}
+.env-mx-row{padding:6px 0 5px; border-bottom:1px solid rgba(30,42,60,.75)}
+.env-mx-row:last-child{border-bottom:0}
+.env-mx-top{display:flex; align-items:center; gap:5px; flex-wrap:wrap; row-gap:2px}
+.env-cico{flex:none; width:18px; height:18px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:10.5px; font-weight:900; color:#0a0f18; background:var(--cc)}
+.env-sym-n{font-size:12px; font-weight:800; letter-spacing:-.1px; color:#e3ecf9; width:35px}
+.env-px{font-size:12.5px; font-weight:800; letter-spacing:-.3px; color:#f2f6fc; white-space:nowrap}
+.env-trend{margin-left:auto; font-size:10px; font-weight:800; color:#9dc0ff; background:rgba(91,140,255,.10); border:1px solid rgba(91,140,255,.25); border-radius:5px; padding:0 4px; line-height:1.65; white-space:nowrap; letter-spacing:-.2px}
+.env-oc{font-size:10px; font-weight:700; color:var(--dim2); white-space:nowrap; padding:0 5px; line-height:1.65; border-radius:5px; background:#0c1420; border:1px solid var(--line)}
+.env-oc b{font-weight:900; font-size:10.5px}
+.env-oc b.on{color:#ffb547}
+.env-oc b.off{color:var(--dim2)}
+.env-sig-row{display:flex; align-items:center; gap:4px; flex-wrap:wrap; row-gap:2px; margin-top:3px}
+.env-side{flex:none; width:22px; font-size:9px; font-weight:900; color:#c3d2e6; text-align:center; border-radius:5px; padding:1px 0; background:rgba(100,116,139,.18); border:1px solid rgba(100,116,139,.36); line-height:1.35}
+.env-badge{flex:none; display:inline-flex; align-items:center; gap:2px; font-size:10px; font-weight:900; padding:1px 6px; border-radius:6px; letter-spacing:-.15px; white-space:nowrap; border:1px solid transparent; line-height:1.35}
+.env-badge.green{color:#86efac; background:rgba(34,197,94,.14); border-color:rgba(34,197,94,.38)}
+.env-badge.yellow{color:#ffd79a; background:rgba(245,158,11,.14); border-color:rgba(245,158,11,.38)}
+.env-badge.red{color:#ffb3c0; background:rgba(244,63,94,.16); border-color:rgba(244,63,94,.42)}
+.env-badge.wait{color:#b4c2d6; background:rgba(100,116,139,.18); border-color:rgba(100,116,139,.42)}
+.env-chip{font-size:9px; font-weight:700; color:#93a2b6; background:#0c1420; border:1px solid var(--line); border-radius:4px; padding:0 4px; line-height:1.55; white-space:nowrap; letter-spacing:-.1px}
+.env-chip.env-chip-env{color:#cfe0ff; border-color:rgba(91,140,255,.28)}
+.env-chip.env-chip-dim{color:#ffd79a; border-color:rgba(245,158,11,.28)}
+.env-ind-detail{display:flex; align-items:baseline; gap:6px; margin-top:3px; font-size:11px; white-space:nowrap}
+.env-ind-detail > span{display:inline-flex; align-items:baseline; gap:2px; min-width:0}
+.env-ind-detail small{font-size:9px; font-weight:700; color:var(--dim2); letter-spacing:0}
+.env-ind-detail b{font-size:11px; font-weight:800; color:#d6e2f2; letter-spacing:-.2px}
+.env-ind-detail b.hot{color:#ffb547}
+.env-ind-detail b.cold{color:#7fb2ff}
+.env-ind-detail .env-ww{margin-left:auto}
+.env-fine{margin:4px 2px 0; font-size:10px; line-height:1.45; color:var(--dim2); letter-spacing:-.05px}
+.env-rtable{border:1px solid var(--line); border-radius:13px; background:var(--card); overflow:hidden}
+.env-rtr{display:grid; grid-template-columns:56px 1fr 62px; gap:6px; padding:5px 9px; border-top:1px solid rgba(30,42,60,.75); align-items:start}
+.env-rtr.env-rhead{border-top:0; background:#0c1420; font-size:8.5px; font-weight:800; color:var(--dim2); padding:3px 9px; letter-spacing:.02em}
+.env-c-st{font-size:10px; font-weight:900; white-space:nowrap; letter-spacing:-.2px; padding-top:1px}
+.env-rtr.env-red .env-c-st, .env-rtr.env-red .env-rec{color:#ffb3c0}
+.env-rtr.env-yel .env-c-st, .env-rtr.env-yel .env-rec{color:#ffd79a}
+.env-rtr.env-grn .env-c-st, .env-rtr.env-grn .env-rec{color:#86efac}
+.env-rtr.env-wait-r .env-c-st, .env-rtr.env-wait-r .env-rec{color:#b4c2d6}
+.env-c-cond{font-size:10px; line-height:1.42; color:#d6e2f2; letter-spacing:-.1px}
+.env-c-cond b{color:#fff; font-weight:800}
+.env-c-cond small{display:block; font-size:10px; color:var(--dim2); margin-top:1px; line-height:1.4}
+.env-rec{font-size:9px; font-weight:800; line-height:1.35; text-align:right; white-space:nowrap}
+.env-rhead .env-rec{color:var(--dim2); font-weight:800}
+.env-basis{margin-top:5px; padding:2px 10px}
+.env-bs{display:flex; gap:7px; padding:4px 0; border-bottom:1px solid rgba(30,42,60,.75)}
+.env-bs:last-child{border-bottom:0}
+.env-bs-k{flex:none; width:56px; font-size:10px; font-weight:800; color:#9dc0ff; line-height:1.45; padding-top:1px; letter-spacing:-.1px}
+.env-bs-v{flex:1 1 0; min-width:0; font-size:10px; line-height:1.45; color:#d6e2f2; letter-spacing:-.1px}
+.env-bs-v b{color:#fff; font-weight:800}
+.env-bs-v em{display:block; font-style:normal; font-size:9px; color:var(--dim2); margin-top:1px}
+.env-bs-v .env-ok{color:#86efac; font-weight:800}
+.env-mm-grid{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:7px}
+.env-mm-grid.env-mm-miss{display:block; padding:8px 9px; border-radius:12px; background:var(--card); border:1px solid var(--line); font-size:10px; color:var(--dim2); line-height:1.45}
+.env-mm-card{padding:6px 8px 5px; border-radius:13px; background:linear-gradient(180deg,#121b2c,#0d1522); border:1px solid var(--line); min-width:0}
+.env-mm-h{display:flex; align-items:baseline; gap:3px; flex-wrap:wrap}
+.env-mm-h b{font-size:10.5px; font-weight:800; color:#e3ecf9; letter-spacing:-.25px; white-space:nowrap}
+.env-mm-sub{font-size:8px; color:var(--dim2); white-space:nowrap}
+.env-mm-v{font-size:17px; font-weight:800; color:#f2f6fc; letter-spacing:-.5px; margin-top:2px; line-height:1.15; white-space:nowrap}
+.env-mm-c{font-size:10px; font-weight:800; color:#9fb0c8; margin-top:1px; white-space:nowrap}
+.env-mm-c.up{color:#ffb3c0}
+.env-mm-c.down{color:#86efac}
+.env-mm-p{font-size:8.5px; color:var(--dim2); margin-top:1px; white-space:nowrap}
+.env-mm-tag{display:inline-block; margin-top:3px; font-size:8.5px; font-weight:800; padding:1px 5px; border-radius:5px; white-space:nowrap; letter-spacing:-.15px}
+.env-mm-tag.ok{color:#86efac; background:rgba(34,197,94,.13); border:1px solid rgba(34,197,94,.34)}
+.env-mm-tag.warn{color:#ffd79a; background:rgba(245,158,11,.13); border:1px solid rgba(245,158,11,.34)}
+.env-mm-tag.alert{color:#ffb3c0; background:rgba(244,63,94,.16); border:1px solid rgba(244,63,94,.42)}
+.env-mm-rule{display:block; font-size:8px; color:var(--dim2); margin-top:2px; line-height:1.35; letter-spacing:-.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.env-verdict{margin-top:5px; padding:4px 9px; border-radius:10px; background:rgba(34,197,94,.08); border:1px solid rgba(34,197,94,.26); font-size:10px; line-height:1.45; color:#bfe9cf; font-weight:700; letter-spacing:-.1px}
+.env-verdict b{color:#dff7e7; font-weight:900}
+.env-verdict.alert{background:rgba(244,63,94,.10); border-color:rgba(244,63,94,.36); color:#ffc5cf}
+.env-verdict.alert b{color:#ffe1e7}
+.env-verdict.off{background:rgba(100,116,139,.10); border-color:rgba(100,116,139,.30); color:#b4c2d6}
+.env-fng{margin-top:5px; padding:5px 10px 4px}
+.env-fm-top{display:flex; align-items:center; gap:5px; flex-wrap:wrap}
+.env-fm-em{font-size:12px}
+.env-fm-t{font-size:10.5px; font-weight:800; color:#e3ecf9; letter-spacing:-.15px}
+.env-fm-t b{font-size:15px; font-weight:800; margin:0 2px 0 3px; letter-spacing:-.3px; color:#ff8095}
+.env-fm-t b.env-greed{color:#7ee2a2}
+.env-fm-t b.env-neu{color:#c3d2e6}
+.env-fm-at{font-size:8.5px; color:var(--dim2); margin-left:auto; white-space:nowrap}
+.env-pill{font-size:10px; font-weight:800; padding:1px 5px; border-radius:5px; letter-spacing:-.1px; white-space:nowrap}
+.env-pill.fear{color:#ffb3c0; background:rgba(244,63,94,.14); border:1px solid rgba(244,63,94,.32)}
+.env-pill.neu{color:#c3d2e6; background:rgba(100,116,139,.16); border:1px solid rgba(100,116,139,.36)}
+.env-pill.greed{color:#86efac; background:rgba(34,197,94,.14); border:1px solid rgba(34,197,94,.34)}
+.env-fm-d{font-size:10px; color:var(--dim); margin-top:1px; letter-spacing:-.05px}
+.env-fm-bars{display:flex; align-items:flex-end; gap:1.5px; height:18px; margin-top:3px; border-bottom:1px solid var(--line2)}
+.env-fb{flex:1 1 0; display:block; border-radius:1.5px 1.5px 0 0; min-width:0}
+.env-fb.env-z1{background:linear-gradient(180deg,#ff5c7a,#d63856)}
+.env-fb.env-z2{background:linear-gradient(180deg,#f59e0b,#c97d08)}
+.env-fb.env-z3{background:#64748b}
+.env-fb.env-z4{background:linear-gradient(180deg,#86efac,#4ade80)}
+.env-fb.env-z5{background:linear-gradient(180deg,#4ade80,#22c55e)}
+.env-fb.today{box-shadow:0 0 0 1px #ffd0da, 0 0 8px rgba(255,92,122,.55)}
+.env-fm-scale{display:flex; justify-content:space-between; font-size:8px; color:var(--dim2); margin-top:1px}
+.env-src{margin-top:9px; padding:6px 10px; border-radius:12px; background:#0c131f; border:1px solid var(--line)}
+.env-src > b{display:block; font-size:10.5px; font-weight:800; color:#9dc0ff; letter-spacing:-.1px; margin-bottom:3px}
+.env-src ul{margin:0; padding:0; list-style:none}
+.env-src li{position:relative; padding-left:8px; font-size:10px; line-height:1.42; color:var(--dim2); margin-top:2px}
+.env-src li::before{content:""; position:absolute; left:0; top:6px; width:3px; height:3px; border-radius:50%; background:#3a4d6d}
+.env-src li b{color:#93a2b6; font-weight:800}
+.env-warn{margin-top:4px; padding:3px 8px; border-radius:8px; background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.24); font-size:10px; line-height:1.45; color:#ffd79a; font-weight:700}
 @media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
 </style>
 </head>
@@ -2096,6 +2233,92 @@ html.locked .lock{display:flex}
       </div>
     </div>
     <div id="clGroups"></div>
+  </section>
+
+  <!-- ===== 🚦 환경 신호등 (참고) — A안 1~3단계 + 2단계 필터 배지 (2026-12-25) · 기본 접힘 · 표시 전용 =====
+       매억남 기준이 기본 · 신호등은 참고용 — 1단계(매억남 기본) 미충족이면 환경이 🟢여도 ⏸️ 대기 -->
+  <section id="envSec" class="env-sec" aria-labelledby="envTitleH2">
+    <details class="env-card" id="envCard">
+      <summary id="envSummary" aria-label="환경 신호등 참고 카드 펼치기·접기">
+        <span class="env-ref">참고</span>
+        <span class="env-sum-main">
+          <span class="env-sum-t"><span id="envTitleH2">🚦 환경 신호등</span><span class="env-sum-dot" id="envSumTxt">불러오는 중…</span></span>
+          <span class="env-sum-s">매억남 기준이 기본 · 신호등은 참고용</span>
+        </span>
+        <i class="env-car" aria-hidden="true">▾</i>
+      </summary>
+      <div class="env-body" id="envBody">
+        <div class="env-note" id="envNote">공포·탐욕 · 6종목 보조지표 · 거시 3종을 불러오는 중입니다.</div>
+
+        <div class="env-banner">
+          <div class="env-bn-head"><i class="env-bn-ic">i</i><span>매억남 기준이 <b>기본</b> · 신호등은 <b class="acc">참고용</b></span></div>
+          <div class="env-step">
+            <span class="env-step-n">1단계</span>
+            <div class="env-step-b">
+              <div class="env-step-l"><b>진입 자격 — 매억남 기본</b><span class="env-step-r">미충족 → ⏸️ 대기</span></div>
+              <span>3중 점검 · 가설 zone · 손익비 3:1 · 1H 확정봉</span>
+            </div>
+          </div>
+          <div class="env-step">
+            <span class="env-step-n env-g">2단계</span>
+            <div class="env-step-b">
+              <div class="env-step-l"><b>환경 신호등 — 참고 배지</b><span class="env-step-r env-s2r">🟢 순풍 · 🟡 주의 · 🔴 경고</span></div>
+              <span>1단계 통과 시에만 배지 표시 — 미충족이면 환경이 🟢여도 ⏸️ 대기</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="env-sub-h"><span>🚦 6종목 환경 신호등</span><em>숏 타점 시 / 롱 타점 시 방향별 · 1D 확정봉 · 주봉 20주선</em></div>
+        <div class="env-card2" id="envMatrix"><div class="env-wait">6종목 계산 중…</div></div>
+        <div class="env-fine" id="envFine">불러오는 중…</div>
+
+        <div class="env-sub-h"><span>📐 신호등 임계값 규칙</span><em>참고용 · 1H 확정봉 기준</em></div>
+        <div class="env-rtable">
+          <div class="env-rtr env-rhead"><span>상태</span><span>판정 조건 (해당 시)</span><span class="env-rec">권고</span></div>
+          <div class="env-rtr env-red">
+            <span class="env-c-st">🔴 경고</span>
+            <span class="env-c-cond"><b>거시 경보 + 20주선 역방향 + 극단 과열/과매도 3/4 동시</b><small>롱이면 과열 3/4↑ · 숏이면 과매도 3/4↓ · 거시 경보 = VIX·DXY·US10Y 임계 돌파 또는 급등</small></span>
+            <span class="env-rec">재확인<br>보류</span>
+          </div>
+          <div class="env-rtr env-yel">
+            <span class="env-c-st">🟡 주의</span>
+            <span class="env-c-cond"><b>20주선 역방향(예: 하락장 속 롱) 또는 추격 위험 단기 과열/과매도</b><small>2/4↑ 또는 %K ≥ 85 상태에서 롱 / 2/4↓ 또는 %K ≤ 15 상태에서 숏 · 1H 마감 확인</small></span>
+            <span class="env-rec">비중 절반<br>보수적</span>
+          </div>
+          <div class="env-rtr env-grn">
+            <span class="env-c-st">🟢 순풍</span>
+            <span class="env-c-cond"><b>20주선 추세와 타점 방향 일치 + 위 경고·주의 없음</b><small>하락장 속 숏 / 상승장 속 롱 · 하락장 숏 + 반등 과열 1/4↑는 되짚음 저항 유리</small></span>
+            <span class="env-rec">계획 비중<br>그대로</span>
+          </div>
+          <div class="env-rtr env-wait-r">
+            <span class="env-c-st">⏸️ 대기</span>
+            <span class="env-c-cond"><b>1단계 진입 자격 미충족</b><small>3중 점검 · 가설 zone · 손익비 3:1 · 1H 확정봉 중 하나라도 빠지면 환경이 🟢여도 진입 금지</small></span>
+            <span class="env-rec">진입 금지</span>
+          </div>
+        </div>
+        <div class="env-card2 env-basis">
+          <div class="env-bs"><span class="env-bs-k">추세 기준</span><span class="env-bs-v"><b>주봉 20주선</b> — 현재가 &lt; 20주선 = 하락 / ≥ 20주선 = 상승 추세<em id="envTrendToday">—</em></span></div>
+          <div class="env-bs"><span class="env-bs-k">과열 / 과매도</span><span class="env-bs-v num"><b>과열</b> %B ≥ 96 · %K ≥ 85 · CCI ≥ 140 · RSI ≥ 73 (N/4↑)<br><b>과매도</b> %B ≤ 2 · %K ≤ 15 · CCI ≤ −130 · RSI ≤ 28 (N/4↓)</span></div>
+          <div class="env-bs"><span class="env-bs-k">거시 경보</span><span class="env-bs-v num"><b>VIX ≥ 25 또는 +15%↑ · DXY ≥ 107 또는 +0.8%↑ · US10Y ≥ 5.2% 또는 +10bp↑</b><em id="envMacroToday">—</em></span></div>
+          <div class="env-bs"><span class="env-bs-k">되짚음 저항</span><span class="env-bs-v">하락장 숏 + 반등 과열 1/4↑ = 되짚음 저항 유리 → <span class="env-ok">🟢 순풍 유지</span></span></div>
+        </div>
+
+        <div class="env-sub-h"><span>🛡 거시 3종 · 😨 공포·탐욕</span><em>신호등 입력값 · VIX·DXY·US10Y / Alternative.me</em></div>
+        <div class="env-mm-grid" id="envMacro"><div class="env-wait">거시 데이터 불러오는 중…</div></div>
+        <div class="env-verdict off" id="envMacroVerdict">거시 데이터 불러오는 중…</div>
+        <div class="env-card2 env-fng" id="envFng"><div class="env-wait">공포·탐욕 지수 불러오는 중…</div></div>
+
+        <div class="env-src">
+          <b>계산 기준 · 출처</b>
+          <ul>
+            <li><b>공포·탐욕</b> Alternative.me 무료 API (30일) — 현재 값 · 분류 · 전일/1주/1개월 전 · 30일 최소~최대/평균 · 30일 추이</li>
+            <li><b>보조지표</b> 바이낸스 선물 일봉 확정봉 %B(20,2σ) · %K(14) · CCI(20) · RSI(14) · 주봉 20주선 확정 20개 단순평균 (fapi 가 막히면 OKX 선물 폴백)</li>
+            <li><b>거시 3종</b> data/macro.json — GitHub Actions 하루 4회 갱신 (Yahoo Finance ^VIX · DX-Y.NYB · ^TNX)</li>
+          </ul>
+          <div class="env-warn">참고용 보조지표입니다 — 매매 판단·주문은 기존 매억남 기준(3중 점검 · 가설 zone · 손익비 3:1 · 1H 확정봉)을 따릅니다. 신호등은 참고 배지로, 매매를 강제하지 않습니다.</div>
+        </div>
+      </div>
+    </details>
   </section>
 
   <div class="foot">
@@ -16369,6 +16592,549 @@ function migrateSymIds(){
   } catch (e) { /* 저장값이 깨졌으면 그냥 새로 시작 */ }
 }
 
+/* ------------------------- 🚦 환경 신호등 (참고) — A안 1~3단계 + 2단계 필터 배지 (2026-12-25) -------------------------
+   손성훈 님 최종 승인(v2 미리보기) 반영. 매억남 기준이 기본이고 신호등은 참고 배지입니다.
+   · 1단계 공포·탐욕 — Alternative.me 무료 API (30일) · 실패 시 안내 문구만, 앱 무중단
+   · 2단계 6종목 보조지표 — 일봉 확정봉 %B(20,2) · %K(14) · CCI(20) · RSI(14) · 주봉 20주선 이격률
+     기존 fetchCandles 재사용, 바이낸스 fapi 가 451 등으로 막히면 OKX 퍼블릭 API 폴백
+   · 3단계 거시 3종 — data/macro.json (GitHub Actions 하루 4회 갱신) · 실패 시 안내 문구만
+   · 2단계 필터 참고 배지 — 1단계 진입 자격(매억남 기본) 미충족이면 ⏸️ 대기 우선,
+     통과 시 🟢 순풍 / 🟡 주의 / 🔴 경고 (v2 미리보기 임계값 그대로)
+   · 표시 전용 — 주문·매매기록·시트·저장값을 읽지도 쓰지도 않습니다.
+   · 순수 함수(envSma·envStdev·envPctB·envRsi·envStochK·envCci·envCalcIndicators·envJudge·
+     envStage1Ok·envMacroAlert·envFngOf)는 scripts/test-env-traffic-light.py 가 직접 부릅니다. */
+const ENV_SYMS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE'];
+const ENV_DP = { BTC:1, ETH:2, SOL:2, XRP:4, BNB:2, DOGE:5 };
+const ENV_COLOR = { BTC:'#f7931a', ETH:'#7a8cf0', SOL:'#9945ff', XRP:'#3aa9e0', BNB:'#f3ba2f', DOGE:'#c9a23a' };
+const ENV_GLYPH = { BTC:'₿', ETH:'Ξ', SOL:'◎', XRP:'✕', BNB:'B', DOGE:'Ð' };
+const ENV_TH_UP = { pctB:96, stochK:85, cci:140, rsi:73 };     /* 과열 기준 (N/4↑) */
+const ENV_TH_DN = { pctB:2, stochK:15, cci:-130, rsi:28 };     /* 과매도 기준 (N/4↓) */
+const ENV_FNG_URL = 'https://api.alternative.me/fng/?limit=30';
+const ENV_MACRO_URL = './data/macro.json';
+const ENV_OKX = 'https://www.okx.com';
+const ENV_EVERY_MS = 5 * 60 * 1000;
+const ENV_LVL = { green:{ ico:'🟢', label:'순풍' }, yellow:{ ico:'🟡', label:'주의' }, red:{ ico:'🔴', label:'경고' }, wait:{ ico:'⏸️', label:'대기' } };
+const ENV_FNG_KR = { 'Extreme Fear':'극단적 공포', 'Fear':'공포', 'Neutral':'중립', 'Greed':'탐욕', 'Extreme Greed':'극단적 탐욕' };
+const ENV_ST = { fng:null, fngErr:'', macro:null, macroErr:'', coins:{}, at:0, busy:false, open:false, bound:false };
+
+/* ---------- 지표 (확정 마감봉 기준 · 미리보기 v1 계산식 그대로) ---------- */
+function envNum(v){ return typeof v === 'number' && isFinite(v); }
+function envSma(arr, n){
+  if (!Array.isArray(arr) || n <= 0 || arr.length < n) return NaN;
+  let s = 0;
+  for (let i = arr.length - n; i < arr.length; i++) s += arr[i];
+  return s / n;
+}
+function envStdev(arr, n){
+  const m = envSma(arr, n);
+  if (!envNum(m)) return NaN;
+  let s = 0;
+  for (let i = arr.length - n; i < arr.length; i++){ const d = arr[i] - m; s += d * d; }
+  return Math.sqrt(s / n);                    /* 모집단 표준편차 — 볼린저 밴드 표준 */
+}
+function envPctB(closes, n, k){
+  n = n || 20; k = k || 2;
+  if (!Array.isArray(closes) || closes.length < n) return { pctB:NaN, mid:NaN, upper:NaN, lower:NaN };
+  const mid = envSma(closes, n), sd = envStdev(closes, n);
+  const upper = mid + k * sd, lower = mid - k * sd;
+  const width = upper - lower;
+  const last = closes[closes.length - 1];
+  return { pctB: width > 0 ? (last - lower) / width * 100 : 50, mid, upper, lower };
+}
+function envRsi(closes, n){
+  n = n || 14;
+  if (!Array.isArray(closes) || closes.length < n + 1) return NaN;
+  let g = 0, l = 0;
+  for (let i = 1; i <= n; i++){ const d = closes[i] - closes[i - 1]; if (d >= 0) g += d; else l -= d; }
+  g /= n; l /= n;
+  let out = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  for (let i = n + 1; i < closes.length; i++){
+    const d = closes[i] - closes[i - 1];
+    g = (g * (n - 1) + Math.max(d, 0)) / n;
+    l = (l * (n - 1) + Math.max(-d, 0)) / n;
+    out = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  }
+  return out;
+}
+function envStochK(cs, n){
+  n = n || 14;
+  if (!Array.isArray(cs) || cs.length < n) return NaN;
+  const seg = cs.slice(-n);
+  let hh = -Infinity, ll = Infinity;
+  for (let i = 0; i < seg.length; i++){ if (seg[i].h > hh) hh = seg[i].h; if (seg[i].l < ll) ll = seg[i].l; }
+  if (!(hh > ll)) return 50;
+  return (cs[cs.length - 1].c - ll) / (hh - ll) * 100;
+}
+function envCci(cs, n){
+  n = n || 20;
+  if (!Array.isArray(cs) || cs.length < n) return NaN;
+  const tp = cs.map(x => (x.h + x.l + x.c) / 3);
+  const s = envSma(tp, n);
+  let md = 0;
+  for (let i = tp.length - n; i < tp.length; i++) md += Math.abs(tp[i] - s);
+  md /= n;
+  return md ? (tp[tp.length - 1] - s) / (0.015 * md) : 0;
+}
+/* 일봉·주봉 캔들(확정·미확정 모두) + 최신 체결가 → 지표 묶음. 일봉 확정봉 20개 미만이면 null.
+   conf === false 인 봉(진행 중)은 계산에서 뺍니다 — 확정 마감봉 기준. */
+function envCalcIndicators(daily, weekly, lastPrice){
+  const d = (Array.isArray(daily) ? daily : []).filter(c => c && envNum(c.c) && c.conf !== false);
+  const w = (Array.isArray(weekly) ? weekly : []).filter(c => c && envNum(c.c) && c.conf !== false);
+  if (d.length < 20) return null;
+  const closes = d.map(c => c.c);
+  const bb = envPctB(closes, 20, 2);
+  const stochK = envStochK(d, 14);
+  const cci = envCci(d, 20);
+  const rsi = envRsi(closes, 14);
+  const sma20w = envSma(w.map(c => c.c), 20);
+  const lastClose = closes[closes.length - 1];
+  const px = (envNum(lastPrice) && lastPrice > 0) ? lastPrice : lastClose;
+  const dev20w = (envNum(sma20w) && sma20w > 0) ? (px / sma20w - 1) * 100 : NaN;
+  const up = (bb.pctB >= ENV_TH_UP.pctB ? 1 : 0) + (stochK >= ENV_TH_UP.stochK ? 1 : 0) + (cci >= ENV_TH_UP.cci ? 1 : 0) + (rsi >= ENV_TH_UP.rsi ? 1 : 0);
+  const dn = (bb.pctB <= ENV_TH_DN.pctB ? 1 : 0) + (stochK <= ENV_TH_DN.stochK ? 1 : 0) + (cci <= ENV_TH_DN.cci ? 1 : 0) + (rsi <= ENV_TH_DN.rsi ? 1 : 0);
+  return { pctB:bb.pctB, stochK:stochK, cci:cci, rsi:rsi, sma20w:sma20w, dev20wPct:dev20w,
+    mid20:bb.mid, upper:bb.upper, lower:bb.lower, up:up, dn:dn, last:px, lastClose:lastClose,
+    days:d.length, weeks:w.length,
+    lastDay: d[d.length - 1].t || 0, lastWeek: w.length ? (w[w.length - 1].t || 0) : 0 };
+}
+
+/* ---------- 거시 3종 (data/macro.json) ---------- */
+const ENV_MACRO_DEF = [ ['VIX', 'VIX', '변동성 지수'], ['DXY', 'DXY', '달러 인덱스'], ['US10Y', '미 10년물', '미 국채 수익률'] ];
+function envMacroItems(macro){
+  const items = (macro && macro.items) || {};
+  const out = [];
+  ENV_MACRO_DEF.forEach(function(def){
+    const it = items[def[0]];
+    if (!it || !envNum(+it.value)) return;
+    const st = (it.state === 'alert' || it.state === 'warn') ? it.state : 'ok';
+    out.push({ key:def[0], name:it.label || def[1], sub:it.sub || def[2], value:+it.value, prev:(+it.prev || +it.value),
+      chg: envNum(+it.change_pct) ? +it.change_pct : 0, bp: envNum(+it.bp) ? +it.bp : 0,
+      state:st, stateKr:(it.state_kr || ({ ok:'정상', warn:'주의', alert:'경보' })[st]), rule:it.rule || '', asof:it.asof || '', stale:!!it.stale });
+  });
+  return out;
+}
+/* 거시 경보 = VIX ≥25 또는 +15%↑ · DXY ≥107 또는 +0.8%↑ · US10Y ≥5.2% 또는 +10bp↑ (v2 임계값 그대로) */
+function envMacroAlertKeys(macro){
+  const it = (macro && macro.items) || {};
+  const keys = [];
+  const v = it.VIX, d = it.DXY, t = it.US10Y;
+  if (v && envNum(+v.value) && (+v.value >= 25 || +v.change_pct >= 15)) keys.push('VIX');
+  if (d && envNum(+d.value) && (+d.value >= 107 || +d.change_pct >= 0.8)) keys.push('DXY');
+  if (t && envNum(+t.value) && (+t.value >= 5.2 || +t.bp >= 10)) keys.push('US10Y');
+  return keys;
+}
+function envMacroAlert(macro){ return envMacroAlertKeys(macro).length > 0; }
+
+/* ---------- 공포·탐욕 (Alternative.me · 30일) ---------- */
+function envFngZone(v){ if (v < 25) return 1; if (v < 45) return 2; if (v <= 55) return 3; if (v < 75) return 4; return 5; }
+/* API 응답(data, 최신이 앞) → 현재 값·분류·전일/1주/1개월 전·30일 최소~최대/평균·30일 스파크라인용 시계열(오래된→최신) */
+function envFngOf(data){
+  const list = (Array.isArray(data) ? data : []).filter(x => x && envNum(+x.value) && envNum(+x.timestamp)).slice(0, 30);
+  if (!list.length) return null;
+  const ser = list.slice().reverse().map(function(x){
+    return { t:+x.timestamp * 1000, v:+x.value, en:String(x.value_classification || ''), kr: ENV_FNG_KR[x.value_classification] || String(x.value_classification || '') };
+  });
+  const vals = ser.map(x => x.v);
+  const latest = +list[0].value;
+  const prev = list[1] ? +list[1].value : latest;
+  const week = list[7] ? +list[7].value : latest;
+  const month = list[29] ? +list[29].value : vals[0];
+  let mn = vals[0], mx = vals[0], mnD = ser[0].t, mxD = ser[0].t, sum = 0;
+  ser.forEach(function(x){
+    sum += x.v;
+    if (x.v < mn){ mn = x.v; mnD = x.t; }
+    if (x.v > mx){ mx = x.v; mxD = x.t; }
+  });
+  return { latest:latest, kr: ENV_FNG_KR[list[0].value_classification] || String(list[0].value_classification || ''),
+    en:String(list[0].value_classification || ''), prev:prev, week:week, month:month,
+    min:mn, max:mx, avg:sum / vals.length, minDay:mnD, maxDay:mxD, zone:envFngZone(latest),
+    series:ser, at:+list[0].timestamp * 1000, n:list.length };
+}
+
+/* ---------- 2단계 필터 판정 ----------
+   1단계 진입 자격(매억남 기본) = 3중 점검 3/3 + 가설 zone 안 + 손익비 3:1 + 1H 확정봉 확인.
+   미충족이면 환경이 🟢여도 ⏸️ 대기 (진입 금지). */
+function envStage1Ok(a, side, gateFn){
+  if (!a || !a.gate) return false;
+  const best = side === 'short' ? (a.nS || 0) : (a.nL || 0);
+  if (best < 3) return false;                                     /* 3중 점검 3/3 */
+  const zm = a.zoneMatch && a.zoneMatch[side];
+  if (!zm || !zm.inZone) return false;                            /* 가설 zone 안 */
+  let g = a.gate;
+  if (g.side !== side){
+    if (typeof gateFn !== 'function') return false;
+    g = gateFn(side, a.price, a.sym, (a.tfs && a.tfs['1H'] && a.tfs['1H'].cs) || []);
+  }
+  if (!g || g.stage !== 'hit' || !g.rrOk) return false;           /* 진입 자리 도달 + 손익비 3:1 */
+  if (!g.confirmOk) return false;                                 /* 1H 확정봉 확인 */
+  return true;
+}
+/* st = envCalcIndicators 결과 · side = 'short' | 'long' · macroAlert = 거시 경보 여부 · stage1Ok = 1단계 통과 여부
+   (stage1Ok === false 이면 1단계 대기 우선 — 환경이 🟢여도 ⏸️ 대기).
+   🔴 경고 = 거시 경보 + 20주선 역방향 + 극단 과열/과매도 3/4 동시
+   🟡 주의 = 20주선 역방향 또는 추격 위험 단기 과열/과매도 (2/4↑·%K≥85 롱 / 2/4↓·%K≤15 숏)
+   🟢 순풍 = 20주선 추세 일치 + 경고·주의 없음 (하락장 숏 + 반등 과열 1/4↑는 되짚음 저항 유리로 🟢 유지) */
+function envJudge(st, side, macroAlert, stage1Ok){
+  if (!st) return null;
+  const below = (envNum(st.sma20w) && envNum(st.last)) ? st.last < st.sma20w : null;
+  const aligned = below == null ? false : ((side === 'short' && below) || (side === 'long' && !below));
+  const up = st.up || 0, dn = st.dn || 0, k = envNum(st.stochK) ? st.stochK : NaN;
+  const extreme = (side === 'long' && up >= 3) || (side === 'short' && dn >= 3);
+  const chase = (side === 'long' && (up >= 2 || k >= 85)) || (side === 'short' && (dn >= 2 || k <= 15));
+  let lvl;
+  if (macroAlert && !aligned && extreme) lvl = 'red';
+  else if (!aligned || chase) lvl = 'yellow';
+  else lvl = 'green';
+  const envLvl = lvl;
+  const chips = [];
+  if (macroAlert) chips.push('거시 경보');
+  if (side === 'short'){
+    chips.push(aligned ? '하락 추세 일치' : '상승 추세 역방향');
+    if (aligned && up >= 1){ chips.push('반등 과열 ' + up + '/4↑'); chips.push('되짚음 저항 유리'); }
+    else if (aligned) chips.push('과열 ' + up + '/4');
+    if (dn >= 2) chips.push('과매도 ' + dn + '/4↓');
+    if (envNum(k) && k <= 15) chips.push('%K ' + k.toFixed(1) + '≤15');
+  } else {
+    chips.push(aligned ? '상승 추세 일치' : '역추세(하락장 속 롱)');
+    if (envNum(k) && k >= 85) chips.push('단기 과열 %K ' + k.toFixed(1) + '≥85');
+    if (up >= 2) chips.push('과열 ' + up + '/4↑');
+    if (up < 2 && !(envNum(k) && k >= 85)) chips.push('%K ' + (envNum(k) ? k.toFixed(1) : '—') + '<85 · 과열 ' + up + '/4');
+  }
+  const out = { lvl:lvl, ico:ENV_LVL[lvl].ico, label:ENV_LVL[lvl].label, chips:chips, aligned:aligned,
+    envLvl:envLvl, envIco:ENV_LVL[envLvl].ico, envLabel:ENV_LVL[envLvl].label };
+  if (stage1Ok === false){
+    out.lvl = 'wait'; out.ico = ENV_LVL.wait.ico; out.label = ENV_LVL.wait.label;
+    out.chips = ['1단계 미충족 — 매억남 기본 대기', '환경 ' + ENV_LVL[envLvl].ico + ' ' + ENV_LVL[envLvl].label].concat(chips);
+  }
+  return out;
+}
+
+/* ---------- 표시 도우미 ---------- */
+function envComma(s){ return String(s).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function envFmtPrice(v, dp){
+  if (!envNum(v)) return '—';
+  const d = envNum(dp) ? dp : (v >= 1000 ? 1 : v >= 100 ? 2 : v >= 1 ? 4 : 5);
+  const parts = v.toFixed(d).split('.');
+  return '$' + envComma(parts[0]) + (parts[1] ? '.' + parts[1] : '');
+}
+function envFmtSma(v){
+  if (!envNum(v)) return '—';
+  if (v >= 1000) return '$' + envComma(Math.round(v));
+  if (v >= 10) return '$' + v.toFixed(2);
+  if (v >= 1) return '$' + v.toFixed(4);
+  return '$' + v.toFixed(5);
+}
+function envKst(ts, withTime){
+  if (!envNum(ts) || ts <= 0) return '—';
+  const d = new Date(ts + 9 * 3600 * 1000);
+  const p = n => (n < 10 ? '0' : '') + n;
+  const hh = p(d.getUTCHours()), mm = p(d.getUTCMinutes());
+  return withTime === false ? (p(d.getUTCMonth() + 1) + '/' + p(d.getUTCDate()))
+    : (p(d.getUTCMonth() + 1) + '/' + p(d.getUTCDate()) + ' ' + hh + ':' + mm);
+}
+function envMmdd(ts){
+  if (!envNum(ts) || ts <= 0) return '—';
+  const d = new Date(ts + 9 * 3600 * 1000);
+  const p = n => (n < 10 ? '0' : '') + n;
+  return p(d.getUTCMonth() + 1) + '/' + p(d.getUTCDate());
+}
+function envErrTxt(e){ return String(e && e.message ? e.message : e).slice(0, 60); }
+
+/* ---------- 데이터 불러오기 ---------- */
+async function envFetchJson(url, ms){
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const tm = ctrl ? setTimeout(() => ctrl.abort(), ms || 10000) : null;
+  try {
+    const r = await fetch(url, ctrl ? { cache:'no-store', signal:ctrl.signal } : { cache:'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { if (tm) clearTimeout(tm); }
+}
+async function envLoadFng(){
+  try {
+    const j = await envFetchJson(ENV_FNG_URL, 10000);
+    const f = envFngOf(j && j.data);
+    if (!f) throw new Error('빈 응답');
+    ENV_ST.fng = f; ENV_ST.fngErr = '';
+  } catch (e){ ENV_ST.fngErr = envErrTxt(e); }
+}
+async function envLoadMacro(){
+  try {
+    const j = await envFetchJson(ENV_MACRO_URL, 8000);
+    if (!j || !j.items) throw new Error('형식 오류');
+    ENV_ST.macro = j; ENV_ST.macroErr = '';
+  } catch (e){ ENV_ST.macroErr = envErrTxt(e); }
+}
+/* OKX 선물 폴백 — 바이낸스 fapi 가 451(지역 제한) 등으로 막힐 때 같은 모양({t,o,h,l,c,v,conf})으로 */
+async function envOkxCandles(code, bar, limit){
+  const iv = bar === '1W' ? '1W' : '1D';
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const tm = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+  try {
+    const url = ENV_OKX + '/api/v5/market/candles?instId=' + code + '-USDT-SWAP&bar=' + iv + '&limit=' + Math.min(limit || 100, 300);
+    const r = await fetch(url, ctrl ? { cache:'no-store', signal:ctrl.signal } : { cache:'no-store' });
+    if (!r.ok) throw new Error('OKX HTTP ' + r.status);
+    const j = await r.json();
+    if (!j || j.code !== '0' || !Array.isArray(j.data) || !j.data.length) throw new Error('OKX 응답 오류');
+    return j.data.map(a => ({ t:+a[0], o:+a[1], h:+a[2], l:+a[3], c:+a[4], v:+a[5], conf: String(a[8]) === '1' }))
+      .filter(c => envNum(c.c) && c.t > 0).sort((a, b) => a.t - b.t);
+  } finally { if (tm) clearTimeout(tm); }
+}
+/* 캔들 — 기존 앱 fetchCandles(바이낸스 선물) 우선, 막히면 OKX 선물 폴백 */
+async function envCandles(code, bar, limit){
+  try {
+    const cs = await fetchCandles(code + 'USDT', bar, limit);
+    if (!Array.isArray(cs) || cs.length < 25) throw new Error('빈 캔들');
+    return { cs:cs, src:'binance' };
+  } catch (e){
+    return { cs: await envOkxCandles(code, bar, limit), src:'okx' };
+  }
+}
+function envLivePrice(code){
+  try {
+    const id = code + 'USDT';
+    if (state && id === state.sym && state.ticker && envNum(+state.ticker.last)) return +state.ticker.last;
+    const c = (typeof symCache === 'object' && symCache) ? symCache[id] : null;
+    if (c && c.ticker && envNum(+c.ticker.last) && Date.now() - (c.tickAt || 0) < 180000) return +c.ticker.last;
+  } catch (e) { /* 시세를 못 읽으면 마지막 캔들 종가로 */ }
+  return NaN;
+}
+async function envLoadCoin(code){
+  try {
+    const r = await Promise.all([ envCandles(code, '1Dutc', 100), envCandles(code, '1W', 60) ]);
+    const dcs = r[0].cs, wcs = r[1].cs;
+    const lastRow = dcs.length ? dcs[dcs.length - 1] : null;
+    let px = envLivePrice(code);
+    if (!envNum(px) && lastRow) px = lastRow.c;
+    const ind = envCalcIndicators(dcs, wcs, px);
+    if (!ind) throw new Error('확정봉 부족');
+    ENV_ST.coins[code] = { ind:ind, src:r[0].src, wsrc:r[1].src, err:'', at:Date.now() };
+  } catch (e){
+    const old = ENV_ST.coins[code] || {};
+    old.err = envErrTxt(e);
+    ENV_ST.coins[code] = old;
+  }
+}
+async function envRefresh(force){
+  if (ENV_ST.busy) return;
+  ENV_ST.busy = true;
+  try {
+    const jobs = [ envLoadFng(), envLoadMacro() ].concat(ENV_SYMS.map(code => envLoadCoin(code)));
+    await Promise.allSettled(jobs);
+    ENV_ST.at = Date.now();
+    envRender();
+  } catch (e) { /* 참고 카드 — 실패해도 앱 화면은 그대로 */ }
+  finally { ENV_ST.busy = false; }
+}
+
+/* ---------- 1단계(진입 자격) 연결 — 기존 분석 결과를 그대로 씁니다 ---------- */
+function envStage1For(code, side){
+  try {
+    const id = code + 'USDT';
+    let a = null;
+    if (state && id === state.sym && state.ana && state.ana.sym === id) a = state.ana;
+    else { const c = altCtx(id); if (c) a = buildAnalysis(c); }
+    if (!a) return false;
+    return envStage1Ok(a, side, entryGate);
+  } catch (e){ return false; }
+}
+function envVerdictsOf(code){
+  const c = ENV_ST.coins[code];
+  if (!c || !c.ind) return null;
+  const macroAlert = ENV_ST.macro ? envMacroAlert(ENV_ST.macro) : false;
+  const out = { ind:c.ind, src:c.src, wsrc:c.wsrc };
+  ['short', 'long'].forEach(function(side){
+    out[side] = envJudge(c.ind, side, macroAlert, envStage1For(code, side));
+  });
+  return out;
+}
+
+/* ---------- 화면에 그리기 ---------- */
+function envRenderSummary(){
+  const t = $('#envSumTxt'); if (!t) return;
+  const parts = [];
+  let ready = 0; const cnt = { green:0, yellow:0, red:0, wait:0 };
+  ENV_SYMS.forEach(function(code){
+    const v = envVerdictsOf(code); if (!v) return;
+    ready++; cnt[v.short.lvl]++; cnt[v.long.lvl]++;
+  });
+  if (ready === ENV_SYMS.length) parts.push('🟢' + cnt.green + ' 🟡' + cnt.yellow + ' 🔴' + cnt.red + ' ⏸️' + cnt.wait);
+  else if (ready) parts.push(ready + '/' + ENV_SYMS.length + ' 계산');
+  if (ENV_ST.fng) parts.push('공포·탐욕 ' + ENV_ST.fng.latest);
+  if (ENV_ST.macro){
+    const ak = envMacroAlertKeys(ENV_ST.macro);
+    parts.push(ak.length ? '거시 경보(' + ak.join('·') + ')' : '거시 정상');
+  }
+  t.textContent = parts.length ? parts.join(' · ') : '불러오는 중…';
+}
+function envRenderMatrix(){
+  const host = $('#envMatrix'); if (!host) return;
+  const macroAlert = ENV_ST.macro ? envMacroAlert(ENV_ST.macro) : false;
+  let html = '';
+  ENV_SYMS.forEach(function(code){
+    const c = ENV_ST.coins[code];
+    const color = ENV_COLOR[code] || '#5b8cff', glyph = ENV_GLYPH[code] || '•';
+    if (!c || !c.ind){
+      const msg = (c && c.err) ? ('불러오기 실패 — ' + escHtml(c.err)) : '계산 중…';
+      html += '<div class="env-mx-row"><div class="env-mx-top"><i class="env-cico" style="--cc:' + color + '">' + glyph + '</i><b class="env-sym-n">' + code + '</b><span class="env-trend">' + msg + '</span></div></div>';
+      return;
+    }
+    const ind = c.ind;
+    const sh = envJudge(ind, 'short', macroAlert, envStage1For(code, 'short'));
+    const lo = envJudge(ind, 'long', macroAlert, envStage1For(code, 'long'));
+    const arrow = !envNum(ind.dev20wPct) ? '·' : (ind.dev20wPct < 0 ? '▼' : '▲');
+    const chipsOf = function(j){
+      return j.chips.map(function(t, i){
+        const dim = (i === 0 && j.lvl === 'wait') || /거시 경보/.test(t);
+        const cls = dim ? ' env-chip-dim' : (/^환경 /.test(t) ? ' env-chip-env' : '');
+        return '<span class="env-chip' + cls + '">' + escHtml(t) + '</span>';
+      }).join('');
+    };
+    const clsOf = function(k, th){ return ind[k] >= th ? 'hot' : (ind[k] <= ENV_TH_DN[k] ? 'cold' : ''); };
+    html += '<div class="env-mx-row">'
+      + '<div class="env-mx-top"><i class="env-cico" style="--cc:' + color + '">' + glyph + '</i><b class="env-sym-n">' + code + '</b>'
+      + '<span class="env-px num">' + envFmtPrice(ind.last, ENV_DP[code]) + '</span>'
+      + '<span class="env-trend num">' + arrow + ' 20주선 ' + (envNum(ind.dev20wPct) ? (ind.dev20wPct >= 0 ? '+' : '') + ind.dev20wPct.toFixed(1) + '%' : '—') + '</span>'
+      + '<span class="env-oc num">과열 <b class="' + (ind.up > 0 ? 'on' : 'off') + '">' + ind.up + '</b>/4</span></div>'
+      + '<div class="env-sig-row"><span class="env-side">숏</span><span class="env-badge ' + sh.lvl + '">' + sh.ico + ' ' + sh.label + '</span>' + chipsOf(sh) + '</div>'
+      + '<div class="env-sig-row"><span class="env-side">롱</span><span class="env-badge ' + lo.lvl + '">' + lo.ico + ' ' + lo.label + '</span>' + chipsOf(lo) + '</div>'
+      + '<div class="env-ind-detail num">'
+      + '<span><small>%B</small><b class="' + clsOf('pctB', ENV_TH_UP.pctB) + '">' + (envNum(ind.pctB) ? ind.pctB.toFixed(1) : '—') + '</b></span>'
+      + '<span><small>%K</small><b class="' + clsOf('stochK', ENV_TH_UP.stochK) + '">' + (envNum(ind.stochK) ? ind.stochK.toFixed(1) : '—') + '</b></span>'
+      + '<span><small>CCI</small><b class="' + clsOf('cci', ENV_TH_UP.cci) + '">' + (envNum(ind.cci) ? ind.cci.toFixed(1) : '—') + '</b></span>'
+      + '<span><small>RSI</small><b class="' + clsOf('rsi', ENV_TH_UP.rsi) + '">' + (envNum(ind.rsi) ? ind.rsi.toFixed(1) : '—') + '</b></span>'
+      + '<span class="env-ww"><small>20주선</small><b>' + envFmtSma(ind.sma20w) + '</b></span>'
+      + '</div></div>';
+  });
+  host.innerHTML = html;
+  const ready = ENV_SYMS.map(code => ENV_ST.coins[code]).filter(c => c && c.ind);
+  const below = ready.filter(c => envNum(c.ind.sma20w) && c.ind.last < c.ind.sma20w).length;
+  const devs = ready.map(c => c.ind.dev20wPct).filter(envNum).sort((a, b) => a - b);
+  const rng = devs.length ? (devs[0].toFixed(1) + '% ~ ' + devs[devs.length - 1].toFixed(1) + '%') : '';
+  const fine = $('#envFine');
+  if (fine){
+    if (!ready.length) fine.textContent = '6종목 보조지표를 불러오는 중…';
+    else {
+      const ak = ENV_ST.macro ? envMacroAlertKeys(ENV_ST.macro) : [];
+      const okx = ready.some(c => c.src === 'okx');
+      fine.textContent = '거시 경보 ' + (ak.length ? '있음(' + ak.join('·') + ')' : '없음')
+        + ' · ' + below + '/' + ready.length + ' 종목 주봉 20주선 아래' + (rng ? ' (' + rng + ')' : '')
+        + ' · 1단계(매억남 기본) 통과 시에만 🟢🟡🔴 배지 — 미충족이면 환경이 🟢여도 ⏸️ 대기'
+        + ' · 캔들 ' + (okx ? 'OKX 폴백' : 'Binance') + ' · ' + envKst(ENV_ST.at) + ' 갱신';
+    }
+  }
+  const today = $('#envTrendToday');
+  if (today) today.textContent = ready.length ? ('오늘 ' + below + '/' + ready.length + ' 종목 하락(20주선 아래)' + (rng ? ' (이격 ' + rng + ')' : '') + ' · 주봉 20주선 확정 종가 기준') : '—';
+}
+function envRenderMacro(){
+  const host = $('#envMacro'), vd = $('#envMacroVerdict'), today = $('#envMacroToday');
+  if (!host) return;
+  if (!ENV_ST.macro){
+    if (ENV_ST.macroErr){
+      host.className = 'env-mm-grid env-mm-miss';
+      host.innerHTML = '거시 데이터를 불러오지 못했습니다 (' + escHtml(ENV_ST.macroErr) + ') — VIX · DXY · US10Y 없이 신호등은 과열·추세만 참고합니다.';
+    }
+    if (vd){ vd.className = 'env-verdict off'; vd.textContent = ENV_ST.macroErr ? '거시 데이터 없음 — 신호등은 나머지 지표만 참고용으로 표시합니다.' : '거시 데이터 불러오는 중…'; }
+    if (today) today.textContent = ENV_ST.macroErr ? '거시 데이터 없음 — 다음 갱신 때 다시 불러옵니다.' : '—';
+    return;
+  }
+  const items = envMacroItems(ENV_ST.macro);
+  host.className = 'env-mm-grid';
+  let html = '';
+  items.forEach(function(m){
+    const is10 = m.key === 'US10Y';
+    const vTxt = is10 ? m.value.toFixed(3) + '%' : m.value.toFixed(2);
+    const pTxt = is10 ? m.prev.toFixed(3) + '%' : m.prev.toFixed(2);
+    const up = m.chg > 0.0005, down = m.chg < -0.0005;
+    const cTxt = (up ? '▲ ' : down ? '▼ ' : '• ') + ((up || down) ? ((m.chg >= 0 ? '+' : '') + m.chg.toFixed(2) + '%') : '0.00%')
+      + (is10 ? ' (' + (m.bp >= 0 ? '+' : '') + m.bp.toFixed(1) + 'bp)' : '');
+    html += '<div class="env-mm-card"><div class="env-mm-h"><b>' + escHtml(m.name) + '</b><span class="env-mm-sub">' + escHtml(m.sub) + '</span></div>'
+      + '<div class="env-mm-v num">' + vTxt + '</div>'
+      + '<div class="env-mm-c num' + (up ? ' up' : down ? ' down' : '') + '">' + cTxt + '</div>'
+      + '<div class="env-mm-p num">전일 ' + pTxt + '</div>'
+      + '<div class="env-mm-tag ' + m.state + '">' + escHtml(m.stateKr) + (m.stale ? ' · 이전 값' : '') + '</div>'
+      + '<span class="env-mm-rule">경보 ' + escHtml(m.rule) + '</span></div>';
+  });
+  host.innerHTML = html;
+  const ak = envMacroAlertKeys(ENV_ST.macro);
+  const wk = items.filter(m => m.state === 'warn').map(m => m.name);
+  if (vd){
+    if (ak.length){
+      vd.className = 'env-verdict alert';
+      vd.innerHTML = '오늘 거시 경보 <b>있음</b> — ' + escHtml(ak.join(' · ')) + ' 임계 돌파·급등 → 환경 신호등 🔴 경고 조건에 반영됩니다.';
+    } else {
+      vd.className = 'env-verdict';
+      vd.innerHTML = '오늘 거시 경보 <b>없음</b> — VIX·DXY·US10Y 모두 임계·급등 조건 미충족' + (wk.length ? ' (' + escHtml(wk.join('·')) + '은 주의권)' : '');
+    }
+  }
+  if (today){
+    today.textContent = '오늘 ' + items.map(function(m){
+      const is10 = m.key === 'US10Y';
+      return m.name + ' ' + (is10 ? m.value.toFixed(3) + '%' : m.value.toFixed(2)) + ' ' + m.stateKr
+        + ' (' + (m.chg >= 0 ? '+' : '') + m.chg.toFixed(2) + '%' + (is10 ? ' · ' + (m.bp >= 0 ? '+' : '') + m.bp.toFixed(1) + 'bp' : '') + ')';
+    }).join(' · ') + ' → ' + (ak.length ? '경보 조건 충족' : '급등·돌파 미충족')
+      + (ENV_ST.macro.updated_at ? ' · ' + envKst(Date.parse(ENV_ST.macro.updated_at) || 0) + ' 갱신' : '');
+  }
+}
+function envRenderFng(){
+  const host = $('#envFng'); if (!host) return;
+  if (!ENV_ST.fng){
+    if (ENV_ST.fngErr) host.innerHTML = '<div class="env-wait">공포·탐욕 지수를 불러오지 못했습니다 (' + escHtml(ENV_ST.fngErr) + ') — 잠시 후 다시 시도합니다.</div>';
+    return;
+  }
+  const f = ENV_ST.fng;
+  const mx = Math.max.apply(null, f.series.map(x => x.v)) || 1;
+  const bars = f.series.map(function(x, i){
+    const h = Math.max(2.5, x.v / mx * 18).toFixed(1);
+    return '<i class="env-fb env-z' + envFngZone(x.v) + (i === f.series.length - 1 ? ' today' : '') + '" style="height:' + h + 'px" title="' + envMmdd(x.t) + ' · ' + x.v + '"></i>';
+  }).join('');
+  const tone = f.latest < 45 ? 'fear' : f.latest > 55 ? 'greed' : 'neu';
+  const bCls = f.latest > 55 ? ' env-greed' : f.latest >= 45 ? ' env-neu' : '';
+  host.innerHTML = '<div class="env-fm-top"><span class="env-fm-em">😨</span><span class="env-fm-t">공포·탐욕 <b class="num' + bCls + '">' + f.latest + '</b><span class="env-pill ' + tone + '">' + escHtml(f.kr) + '</span></span><span class="env-fm-at num">' + envKst(f.at) + ' 기준</span></div>'
+    + '<div class="env-fm-d num">전일 ' + f.prev + ' · 1주 전 ' + f.week + ' · 1개월 전 ' + f.month + ' · 30일 ' + f.min + '~' + f.max + ' (평균 ' + f.avg.toFixed(1) + ') · 최저 ' + envMmdd(f.minDay) + ' · 최고 ' + envMmdd(f.maxDay) + '</div>'
+    + '<div class="env-fm-bars" role="img" aria-label="최근 30일 공포·탐욕 지수 추이">' + bars + '</div>'
+    + '<div class="env-fm-scale num"><span>30일 전 ' + envMmdd(f.series[0].t) + '</span><span>오늘 ' + envMmdd(f.series[f.series.length - 1].t) + '</span></div>';
+}
+function envRender(){
+  const body = $('#envBody'); if (!body) return;
+  envRenderSummary();
+  envRenderMatrix();
+  envRenderMacro();
+  envRenderFng();
+  const note = $('#envNote');
+  if (note){
+    const errs = [];
+    if (ENV_ST.fngErr) errs.push('공포·탐욕 ' + ENV_ST.fngErr);
+    if (ENV_ST.macroErr) errs.push('거시 ' + ENV_ST.macroErr);
+    ENV_SYMS.forEach(function(code){ const c = ENV_ST.coins[code]; if (c && c.err) errs.push(code + ' ' + c.err); });
+    const anyData = ENV_ST.fng || ENV_ST.macro || Object.keys(ENV_ST.coins).length > 0;
+    if (errs.length && anyData){
+      note.hidden = false;
+      note.textContent = '일부 데이터를 불러오지 못했습니다 — ' + errs.join(' / ') + ' (나머지 값은 그대로 참고)';
+    } else if (anyData){ note.hidden = true; }
+  }
+}
+function envBind(){
+  if (ENV_ST.bound) return;
+  const card = $('#envCard'); if (!card) return;
+  ENV_ST.bound = true;
+  ENV_ST.open = !!card.open;
+  card.addEventListener('toggle', function(){
+    ENV_ST.open = !!card.open;
+    if (!card.open) return;
+    envRender();
+    if (Date.now() - (ENV_ST.at || 0) > 20000) envRefresh();
+    setTimeout(function(){ if (card.open) envRender(); }, 1500);
+    setTimeout(function(){ if (card.open) envRender(); }, 5000);
+  });
+}
+function envStart(){
+  envBind();
+  envRender();
+  envRefresh();
+  if (typeof setInterval === 'function') setInterval(function(){ if (!document.hidden) envRefresh(); }, ENV_EVERY_MS);
+}
+
 function init(){
   migrateSymIds();
   loadChecklist();
@@ -16432,6 +17198,7 @@ function init(){
   bindEvtToggle();
   loadEvents();
   startMacroGuideClock();
+  envStart();
   loadAll();
   updatePlanLabel();
   if (hypResetNotice){
