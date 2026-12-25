@@ -10,8 +10,10 @@
   2) 지표·점수 순수 함수(quickjs 직접 호출) — SMA·표준편차·볼린저·RSI·tpComputeStats(4관점 점수·ATR 가격 레벨)·tpMacroRisk·
      tpVerdictOf·tpScoreTitle·tpStrategyContent(전 전략 물타기 금지)·tpStrategyFits·tpSignalSeries
   3) 화면 계약 — 4탭 패널·타임프레임 5·기간 4·토글 5(이동평균·볼린저·신호·기준선·로그)·전략 3탭·🟠 다크 테마 tp- CSS
+     · 📘 지금 이렇게 하면 돼요 실전 행동 가이드(2026-12-26) — short/long/wait 3방향 문구·가격 연동·확인 3줄·걸 주문·무효 조건·«판정 탭 열기»
   4) 실제 브라우저 390×844 (playwright 있으면) — 하단 바 9칸(겹침·잘림·두 줄 꺾임 0건) · 타이밍 페이지 4탭 전환 ·
-     차트 캔버스·토글·기간·종목 전환·제거·티커 검색 추가(없는 티커 메시지) · 🚦 환경 신호등 펼침 · 가로 넘침 0 · 페이지 오류 0.
+     차트 캔버스·토글·기간·종목 전환·제거·티커 검색 추가(없는 티커 메시지) · 🚦 환경 신호등 펼침 · 📘 가이드 카드(3초 판단 바로 아래) 3방향·
+     환경 상태 표시·«판정 탭 열기» → #analysisSec 이동 · 가로 넘침 0 · 페이지 오류 0.
      외부 API 요청은 끊어(abort) 네트워크 없이 돌립니다 — 화면 구조·동작만 확인."""
 import json
 import math
@@ -364,6 +366,69 @@ fits_up = jget("tpStrategyFits(%s, ENV_REAL)" % json.dumps(st_up))
 ok("tpStrategyFits — 상승 추세에선 추세추종형이 방어형보다 높음", fits_up[0] > fits_up[2], fits_up)
 ok("tpStrategyFits — 하락 추세에선 보수적 방어형이 가장 높음", fits[2] >= max(fits[0], fits[1]), fits)
 
+# --- 📘 지금 이렇게 하면 돼요 — 실전 행동 가이드 (2026-12-26 추가 · 방향별 문구·실시간 가격 자동 연동)
+ENV_OK = "{lvl:'green', ico:'🟢', label:'순풍'}"
+g_short = jget("tpActionGuide(D_DN_S_ST, 'BTC', %s)" % ENV_OK)
+ok("📘 가이드 — 제목 «📘 지금 이렇게 하면 돼요» · bias=short · 버튼·안내 문구",
+   g_short["title"] == "📘 지금 이렇게 하면 돼요" and g_short["bias"] == "short" and
+   g_short["btn"] == "판정 탭 열기" and g_short["note"] == "참고용 · 실제 매매는 매억남 기준 우선", g_short)
+ok("📘 가이드 숏 — 1줄 결론(진입가 자동 연동)",
+   g_short["conclusion"] == ("지금 시장가로 바로 들어가지 말고 대기! %s 부근 반등 저항 + 1H 확정봉이 뜰 때만 숏을 보세요." % tp_fmt_price_py(st_dn_s["entry"])),
+   g_short["conclusion"])
+ok("📘 가이드 — 들어가기 전 꼭 확인 3줄(① 판정 탭·다르면 패스 ② 환경 신호등 ▾ 실제 종목 상태 ③ 1H 확정봉 마감)",
+   len(g_short["checks"]) == 3 and
+   g_short["checks"][0]["b"] == "판정 탭" and "매억남 기본" in g_short["checks"][0]["t"] and "다르면 패스" in g_short["checks"][0]["t"] and
+   g_short["checks"][1]["b"] == "환경 신호등 ▾" and "BTC 숏 환경 신호등 🟢 순풍 (참고)" in g_short["checks"][1]["t"] and "🔴 경고면 비중 축소·보류" in g_short["checks"][1]["t"] and
+   g_short["checks"][2]["b"] == "1H 확정봉 마감" and "꼬리만 닿고 안 닫힌 봉에서는 진입 금지" in g_short["checks"][2]["t"], g_short["checks"])
+rows_s = g_short["orderRows"]
+ok("📘 가이드 숏 — 걸 주문 5줄(방향·진입가·손절가·1차 목표가·권장 비중)에 실시간 가격·손익비·비중 연동",
+   [r["k"] for r in rows_s] == ["방향", "진입가", "손절가", "1차 목표", "권장 비중"] and
+   "숏" in rows_s[0]["v"] and "5배" in rows_s[0]["v"] and
+   tp_fmt_price_py(st_dn_s["entry"]) in rows_s[1]["v"] and "숏 지정가" in rows_s[1]["v"] and
+   tp_fmt_price_py(st_dn_s["stop"]) in rows_s[2]["v"] and "위로" in rows_s[2]["v"] and
+   tp_fmt_price_py(st_dn_s["target"]) in rows_s[3]["v"] and "1차 익절" in rows_s[3]["v"] and "손익비 1:2.0" in rows_s[3]["v"] and
+   ("≤%d%%" % st_dn_s["marginPct"]) in rows_s[4]["v"] and "5배" in rows_s[4]["v"], rows_s)
+ok("📘 가이드 숏 — 필수 경고 «진입과 동시에 손절 예약 주문 필수 · 물타기(추가 매수/매도) 절대 금지»",
+   g_short["orderWarn"] == "진입과 동시에 손절 예약 주문 필수 · 물타기(추가 매수/매도) 절대 금지", g_short["orderWarn"])
+ok("📘 가이드 숏 — 무효 조건(손절가 위 1H 마감 또는 판정 변경)",
+   g_short["invalid"] == (tp_fmt_price_py(st_dn_s["stop"]) + " 위로 1H 봉이 마감되거나 매억남 판정이 바뀌면 이 시나리오는 취소"), g_short["invalid"])
+
+ctx.eval("var ST_UP_J=%s; var ST_WAIT_J=%s;" % (json.dumps(st_up), json.dumps(st_wait)))
+g_long = jget("tpActionGuide(ST_UP_J, 'ETH', null)")
+g_long_entry = jget("tpFmtPrice(ST_UP_J.entry)"); g_long_stop = jget("tpFmtPrice(ST_UP_J.stop)")
+ok("📘 가이드 롱 — 1줄 결론(눌림 지지 진입가) · 확인 ②는 환경 정보 없으면 숏 🟢 순풍 / 롱 🟡 주의 기준",
+   g_long["bias"] == "long" and
+   g_long["conclusion"] == ("급하게 추격 매수하지 말고 %s 눌림 지지 + 1H 확정봉 확인 후에만 롱을 보세요." % g_long_entry) and
+   "숏은 🟢 순풍 / 롱은 🟡 주의" in g_long["checks"][1]["t"] and "🔴 경고면 비중 축소·보류" in g_long["checks"][1]["t"], g_long)
+ok("📘 가이드 롱 — 걸 주문은 롱 지정가·손절 아래·목표·손익비 1:2.0 · 무효 조건은 손절가 아래 1H 마감",
+   "롱" in g_long["orderRows"][0]["v"] and "롱 지정가" in g_long["orderRows"][1]["v"] and g_long_entry in g_long["orderRows"][1]["v"] and
+   "아래로" in g_long["orderRows"][2]["v"] and g_long_stop in g_long["orderRows"][2]["v"] and "손익비 1:2.0" in g_long["orderRows"][3]["v"] and
+   g_long["invalid"] == (g_long_stop + " 아래로 1H 봉이 마감되거나 매억남 판정이 바뀌면 이 시나리오는 취소") and
+   g_long["orderWarn"] == g_short["orderWarn"], g_long)
+
+g_wait = jget("tpActionGuide(ST_WAIT_J, 'SOL', null)")
+ok("📘 가이드 관망 — 1줄 결론 · 걸 주문 없음 안내 · 무효 조건(방향 재포착) · 가격 0개",
+   g_wait["bias"] == "wait" and
+   g_wait["conclusion"] == "지금은 방향 우위 없음 — 포지션 없이 현금 들고 대기하세요." and
+   g_wait["orderRows"] == [] and g_wait["orderWarn"] == "" and
+   g_wait["orderEmpty"] == "지금은 걸 주문이 없어요. 추세 방향이 잡힐 때까지 신규 진입을 멈추고 관망하세요." and
+   g_wait["invalid"] == "방향이 다시 잡히면 그때 새 진입 기준이 열립니다." and
+   "$" not in (g_wait["conclusion"] + g_wait["orderEmpty"] + g_wait["invalid"]) and
+   g_wait["checks"][1]["b"] == "환경 신호등 ▾" and "참고만" in g_wait["checks"][1]["t"], g_wait)
+ok("tpActionGuide — 통계 없으면 null", jcall("tpActionGuide(null, 'BTC', null) === null"))
+
+h_short = jget("tpGuideHtml(tpActionGuide(D_DN_S_ST, 'BTC', %s), 'BTC')" % ENV_OK)
+h_wait = jget("tpGuideHtml(tpActionGuide(ST_WAIT_J, 'SOL', null), 'SOL')")
+ok("tpGuideHtml 숏 — 카드 제목·4단계 라벨·주문 5줄·경고·«판정 탭 열기» 버튼·매억남 기준 우선 안내",
+   'id="tpGuide"' in h_short and 'data-bias="short"' in h_short and "📘 지금 이렇게 하면 돼요" in h_short and
+   all(x in h_short for x in ("지금 당장 할 일", "들어가기 전 꼭 확인", "진입한다면 바로 걸 주문", "이럴 땐 바로 포기")) and
+   h_short.count('class="tp-gor"') == 5 and 'class="tp-gwarn"' in h_short and 'class="tp-gwait"' not in h_short and
+   'id="tpGoJudge"' in h_short and '>판정 탭 열기</button>' in h_short and "참고용 · 실제 매매는 매억남 기준 우선" in h_short and
+   '<li><b>① 판정 탭</b>' in h_short and 'class="tp-gchk"' in h_short, h_short[:400])
+ok("tpGuideHtml 관망 — 주문 줄·경고 없이 관망 안내만 · «판정 탭 열기» 버튼과 안내는 그대로",
+   'data-bias="wait"' in h_wait and 'class="tp-gwait"' in h_wait and 'class="tp-gor"' not in h_wait and 'class="tp-gwarn"' not in h_wait and
+   'id="tpGoJudge"' in h_wait and "📘 지금 이렇게 하면 돼요" in h_wait and "지금은 걸 주문이 없어요" in h_wait, h_wait[:400])
+
 # --- 신호 시리즈 (RSI 30/70 교차)
 ctx.eval("var SIG_UP = tpSignalSeries(D_UP); var SIG_DN = tpSignalSeries(D_DN);")
 s_up = jget("SIG_UP"); s_dn = jget("SIG_DN")
@@ -396,6 +461,19 @@ ok("종합 탭 — 3초 판단 · XX /100 · 2×2 방향 가격 박스(1차 롱/
 ok("종합 탭 — 방향 배지(롱 관점 · 숏 관점 · 관망 · 방향 없음)", all(x in TP_MOD for x in ("'롱 관점'", "'숏 관점'", "'관망 · 방향 없음'")))
 ok("종합 탭 — 관망 구간 2×2 는 방향·저항선·지지선·진입 계획(없음) — 롱·숏 숫자를 보여 주지 않음",
    all(x in TP_MOD for x in (">방향<", ">저항선<", ">지지선<", ">진입 계획<", "롱·숏 우위 없음", "bias === 'wait'")))
+ok("종합 탭 — 📘 지금 이렇게 하면 돼요 실전 가이드 카드(제목·4단계·«판정 탭 열기»·매억남 기준 우선 안내)",
+   all(x in TP_MOD for x in ("📘 지금 이렇게 하면 돼요", "지금 당장 할 일", "들어가기 전 꼭 확인", "진입한다면 바로 걸 주문", "이럴 땐 바로 포기",
+                             "판정 탭 열기", "참고용 · 실제 매매는 매억남 기준 우선", "function tpActionGuide(", "function tpGuideHtml(", "function tpGuideEnvFor(")) and
+   "tpGuideHtml(tpActionGuide(st, code, tpGuideEnvFor(code, bias)), code)" in TP_MOD)
+ok("가이드 카드는 3초 판단 카드 바로 아래 — tp-sum 다음 · 빠른 전환(tp-qs-card) 앞",
+   TP_MOD.find('<div class="tp-card tp-sum">') < TP_MOD.find("html += tpGuideHtml(tpActionGuide(st, code") < TP_MOD.find('<div class="tp-card tp-qs-card">') and
+   TP_MOD.count("html += tpGuideHtml(") == 1 and "tp-card tp-guide" in TP_MOD and 'id="tpGoJudge"' in TP_MOD)
+ok("가이드 CSS — tp-guide·tp-gcon(bear/bull/wait)·tp-gchk·tp-gord·tp-gwarn·tp-gwait·tp-gbtn·tp-gnote",
+   all(("." + c) in TP_CSS for c in ("tp-guide", "tp-guide-t", "tp-gcon", "tp-gchk", "tp-gord", "tp-gwarn", "tp-gwait", "tp-gbtn", "tp-gnote")) and
+   ".tp-gcon.bear" in TP_CSS and ".tp-gcon.bull" in TP_CSS and ".tp-gcon.wait" in TP_CSS)
+ok("가이드 «판정 탭 열기» — 기존 setPage('live') + navGoTarget 재사용 · 하단 판정 탭(data-go=\"analysisSec\") 대상",
+   "t.closest('#tpGoJudge')" in TP_MOD and "setPage('live')" in TP_MOD and "navGoTarget(navBtn)" in TP_MOD and
+   'data-go="analysisSec"' in TP_MOD and "document.getElementById('analysisSec')" in TP_MOD)
 ok("매크로·심리 탭 — 공포·탐욕 다이얼 + 30일 추이 + VIX/DXY/US10Y + 해석 + 참고용",
    "tpGaugeSvg" in TP_MOD and "최근 30일 추이" in TP_MOD and "거시 지표" in TP_MOD and "VIX" in TP_MOD and "DXY" in TP_MOD and
    "US10Y" in TP_MOD and "거시 방어 해석" in TP_MOD and "tp-ref\">참고용" in TP_MOD)
@@ -556,6 +634,32 @@ def browser_tests():
             ok("브라우저 — XX /100 점수 · 요약 배너 · 빠른 전환 칩",
                "/100" in cards4["score"] and "20주선" in cards4["banner"] and "100선" in cards4["banner"] and cards4["qs"] >= 1, cards4)
 
+            # 📘 지금 이렇게 하면 돼요 — 3초 판단 카드 바로 아래 · 관망 시나리오
+            gw = pg.evaluate("""() => {
+              const pane = document.querySelector('#tpPaneSummary');
+              const kids = [...pane.children].map(e => e.id || e.className);
+              const g = document.querySelector('#tpGuide');
+              return { kids, present: !!g, bias: g ? g.dataset.bias : '', title: g ? (g.querySelector('.tp-guide-t') || {}).textContent : '',
+                con: g ? (g.querySelector('.tp-gcon') || {}).textContent : '',
+                checks: g ? [...g.querySelectorAll('.tp-gchk li')].map(e => e.textContent) : [],
+                rows: g ? g.querySelectorAll('.tp-gor').length : -1, wait: g ? (g.querySelector('.tp-gwait') || {}).textContent : '',
+                warn: g ? (g.querySelector('.tp-gwarn') || {}).textContent : '', inv: g ? (g.querySelector('.tp-ginv') || {}).textContent : '',
+                btn: g ? (g.querySelector('#tpGoJudge') || {}).textContent : '', btnN: g ? g.querySelectorAll('button').length : -1,
+                note: g ? (g.querySelector('.tp-gnote') || {}).textContent : '' };
+            }""")
+            ok("브라우저 — 📘 가이드 카드가 3초 판단 카드 바로 아래(2번째 카드) · 빠른 전환 앞",
+               gw["present"] and gw["kids"][0].startswith("tp-card tp-sum") and gw["kids"][1] == "tpGuide" and "tp-qs-card" in gw["kids"][2], gw["kids"])
+            ok("브라우저 — 관망 가이드: 제목·1줄 결론·걸 주문 없음·무효 조건·버튼 1개·매억남 기준 우선 안내",
+               gw["title"] == "📘 지금 이렇게 하면 돼요" and gw["bias"] == "wait" and
+               gw["con"] == "지금은 방향 우위 없음 — 포지션 없이 현금 들고 대기하세요." and
+               gw["rows"] == 0 and not gw["warn"] and
+               gw["wait"] == "지금은 걸 주문이 없어요. 추세 방향이 잡힐 때까지 신규 진입을 멈추고 관망하세요." and
+               gw["inv"] == "방향이 다시 잡히면 그때 새 진입 기준이 열립니다." and
+               gw["btn"] == "판정 탭 열기" and gw["btnN"] == 1 and gw["note"] == "참고용 · 실제 매매는 매억남 기준 우선", gw)
+            ok("브라우저 — 가이드 확인 3줄(① 판정 탭·다르면 패스 ② 환경 신호등 ▾ ③ 1H 확정봉 마감)",
+               len(gw["checks"]) == 3 and "판정 탭" in gw["checks"][0] and "다르면 패스" in gw["checks"][0] and
+               "환경 신호등 ▾" in gw["checks"][1] and "1H 확정봉 마감" in gw["checks"][2] and "꼬리만 닿고 안 닫힌 봉" in gw["checks"][2], gw["checks"])
+
             # --- 숏 우위 판정 시나리오 — 큰 문구가 «반등 저항 · 숏 유리» 일 때 2×2 가격 박스도 숏 방향이어야 합니다 ---
             seed_dn = mk_candles(dn_closes2); seed_wdn = mk_weekly(dn_closes2)
             short_res = pg.evaluate("""(arg) => {
@@ -569,10 +673,15 @@ def browser_tests():
               tpComputeAll(); tpRenderAll();
               const st = TP.stats.BTC; const v = tpVerdictOf(st);
               const boxes = [...document.querySelectorAll('#tpPaneSummary .tp-box')].map(b => [b.querySelector('.tp-box-l').textContent, b.querySelector('.tp-box-v').textContent, (b.querySelector('.tp-box-s') || {}).textContent || '']);
-              return { total: st.total, main: v.main, cls: v.cls, bias: st.bias, last: st.last, entry: st.entry, stop: st.stop, target: st.target, rr: st.rr,
+              const gg = document.querySelector('#tpGuide');
+              const guide = gg ? { bias: gg.dataset.bias, con: (gg.querySelector('.tp-gcon') || {}).textContent || '',
+                checks: [...gg.querySelectorAll('.tp-gchk li')].map(e => e.textContent),
+                rows: [...gg.querySelectorAll('.tp-gor')].map(e => [e.querySelector('.tp-gok').textContent, e.querySelector('.tp-gov').textContent]),
+                warn: (gg.querySelector('.tp-gwarn') || {}).textContent || '', inv: (gg.querySelector('.tp-ginv') || {}).textContent || '' } : null;
+              return { total: st.total, main: v.main, cls: v.cls, bias: st.bias, last: st.last, entry: st.entry, stop: st.stop, target: st.target, rr: st.rr, marginPct: st.marginPct,
                 boxes, entryFmt: tpFmtPrice(st.entry), stopFmt: tpFmtPrice(st.stop), targetFmt: tpFmtPrice(st.target),
                 badge: [...document.querySelectorAll('#tpPaneSummary .tp-badges .tp-bd')].map(e => e.textContent),
-                sdesc: (document.querySelector('#tpPaneSummary .tp-sdesc') || {}).textContent || '',
+                sdesc: (document.querySelector('#tpPaneSummary .tp-sdesc') || {}).textContent || '', guide,
                 sw: document.documentElement.scrollWidth, vw: window.innerWidth };
             }""", {"d": seed_dn, "w": seed_wdn, "last": dn_closes2[-1] + 0.5, "now": 1798200000000, "macro": real_macro})
             ok("브라우저 — 숏 시나리오 판정 «반등 저항 · 숏 유리» · bias='short'",
@@ -588,6 +697,18 @@ def browser_tests():
             ok("브라우저 — 숏 판정 배지 «숏 관점» · 점수 설명에 매수·롱 문구 없음",
                "숏 관점" in short_res["badge"] and "매도 우위" in short_res["sdesc"] and "매수" not in short_res["sdesc"] and "롱" not in short_res["sdesc"], (short_res["badge"], short_res["sdesc"]))
             ok("브라우저 — 숏 시나리오 가로 넘침 없음", short_res["sw"] <= short_res["vw"] + 0.5, (short_res["sw"], short_res["vw"]))
+            gs = short_res["guide"]
+            ok("브라우저 — 숏 가이드: 결론·걸 주문 5줄·진입/손절/목표/손익비/비중 실시간 연동·경고·무효 조건",
+               gs is not None and gs["bias"] == "short" and
+               gs["con"] == ("지금 시장가로 바로 들어가지 말고 대기! %s 부근 반등 저항 + 1H 확정봉이 뜰 때만 숏을 보세요." % short_res["entryFmt"]) and
+               [r[0] for r in gs["rows"]] == ["방향", "진입가", "손절가", "1차 목표", "권장 비중"] and
+               short_res["entryFmt"] in gs["rows"][1][1] and short_res["stopFmt"] in gs["rows"][2][1] and
+               short_res["targetFmt"] in gs["rows"][3][1] and "손익비 1:2.0" in gs["rows"][3][1] and
+               ("≤%d%%" % int(short_res["marginPct"])) in gs["rows"][4][1] and "5배" in gs["rows"][4][1] and
+               gs["warn"].endswith("진입과 동시에 손절 예약 주문 필수 · 물타기(추가 매수/매도) 절대 금지") and
+               gs["inv"] == (short_res["stopFmt"] + " 위로 1H 봉이 마감되거나 매억남 판정이 바뀌면 이 시나리오는 취소"), gs)
+            ok("브라우저 — 숏 가이드 확인 ②는 환경 정보 없으면 일반 기준(숏 🟢 순풍 / 롱 🟡 주의) 표시",
+               gs is not None and any("숏은 🟢 순풍 / 롱은 🟡 주의" in c and "🔴 경고면 비중 축소·보류" in c for c in gs["checks"]), gs["checks"] if gs else None)
 
             # --- 롱 우위 판정 시나리오 — 2×2 가격 박스가 롱 방향(target > entry > sl)이어야 합니다 ---
             long_macro = json.loads(json.dumps(real_macro))
@@ -606,10 +727,15 @@ def browser_tests():
               tpComputeAll(); tpRenderAll();
               const st = TP.stats.BTC; const v = tpVerdictOf(st);
               const boxes = [...document.querySelectorAll('#tpPaneSummary .tp-box')].map(b => [b.querySelector('.tp-box-l').textContent, b.querySelector('.tp-box-v').textContent]);
+              const gg = document.querySelector('#tpGuide');
+              const guide = gg ? { bias: gg.dataset.bias, con: (gg.querySelector('.tp-gcon') || {}).textContent || '',
+                checks: [...gg.querySelectorAll('.tp-gchk li')].map(e => e.textContent),
+                rows: [...gg.querySelectorAll('.tp-gor')].map(e => [e.querySelector('.tp-gok').textContent, e.querySelector('.tp-gov').textContent]),
+                warn: (gg.querySelector('.tp-gwarn') || {}).textContent || '', inv: (gg.querySelector('.tp-ginv') || {}).textContent || '' } : null;
               return { main: v.main, cls: v.cls, bias: st.bias, last: st.last, entry: st.entry, stop: st.stop, target: st.target, rr: st.rr,
                 boxes, entryFmt: tpFmtPrice(st.entry), stopFmt: tpFmtPrice(st.stop), targetFmt: tpFmtPrice(st.target),
                 badge: [...document.querySelectorAll('#tpPaneSummary .tp-badges .tp-bd')].map(e => e.textContent),
-                sdesc: (document.querySelector('#tpPaneSummary .tp-sdesc') || {}).textContent || '' };
+                sdesc: (document.querySelector('#tpPaneSummary .tp-sdesc') || {}).textContent || '', guide };
             }""", {"d": seed_d, "w": seed_w, "last": up_closes[-1] + 2.0, "now": 1798200000000, "macro": long_macro})
             ok("브라우저 — 롱 시나리오 판정 «눌림 대기 · 롱 우위» · bias='long'",
                "롱 우위" in long_res["main"] and long_res["cls"] == "bull" and long_res["bias"] == "long", long_res)
@@ -619,6 +745,14 @@ def browser_tests():
                long_res["boxes"][0][1] == long_res["entryFmt"] and long_res["boxes"][1][1] == long_res["stopFmt"] and long_res["boxes"][2][1] == long_res["targetFmt"], long_res)
             ok("브라우저 — 롱 판정 배지 «롱 관점» · 점수 설명 매수 우위",
                "롱 관점" in long_res["badge"] and "매수 우위" in long_res["sdesc"] and "매도 우위" not in long_res["sdesc"], (long_res["badge"], long_res["sdesc"]))
+            gl = long_res["guide"]
+            ok("브라우저 — 롱 가이드: 추격 금지 결론·눌림 지지 진입가·손절/목표/손익비·아래로 무효 조건",
+               gl is not None and gl["bias"] == "long" and
+               gl["con"] == ("급하게 추격 매수하지 말고 %s 눌림 지지 + 1H 확정봉 확인 후에만 롱을 보세요." % long_res["entryFmt"]) and
+               "롱 지정가" in gl["rows"][1][1] and long_res["entryFmt"] in gl["rows"][1][1] and
+               long_res["stopFmt"] in gl["rows"][2][1] and "아래로" in gl["rows"][2][1] and
+               long_res["targetFmt"] in gl["rows"][3][1] and "손익비 1:2.0" in gl["rows"][3][1] and
+               gl["inv"] == (long_res["stopFmt"] + " 아래로 1H 봉이 마감되거나 매억남 판정이 바뀌면 이 시나리오는 취소"), gl)
 
             # 4탭 전환
             for tab, pane, sel in (("chart", "Chart", "#tpCv"), ("macro", "Macro", ".tp-pane#tpPaneMacro"), ("score", "Score", ".tp-pane#tpPaneScore"), ("summary", "Summary", ".tp-pane#tpPaneSummary")):
@@ -672,6 +806,45 @@ def browser_tests():
                     pg.wait_for_timeout(200)
                     ok("브라우저 — 전략 탭 «역발상 분할형» 선택 시 제목·물타기 금지 표시",
                        pg.evaluate("document.querySelector('.tp-stghead b').textContent") == "역발상 분할형" and "물타기 금지" in pg.evaluate("document.getElementById('tpPaneScore').textContent"))
+
+            # 📘 가이드 확인 ② — 해당 종목의 실제 환경 신호등 상태가 있으면 표시 · «판정 탭 열기» 이동
+            env_dom = pg.evaluate("""(arg) => {
+              const TP = window.__TP;
+              /* 20초 자동 새로고침이 로컬 data/macro.json(주의 포함)으로 덮어쓰지 않게 롱 시나리오를 다시 심고 at 을 현재로 */
+              TP.ticker['BTC'] = { last: arg.last, open24h: arg.last / 1.03, chg: 3.0, high24h: arg.last * 1.02, low24h: arg.last * 0.98, vol24h: 100000, ts: Date.now(), src: 'OKX' };
+              TP.candles['BTC'] = { '1D': arg.d, '1W': arg.w };
+              TP.tfAt['BTC'] = { '1D': Date.now(), '1W': Date.now() };
+              TP.liveN = 1; TP.at = Date.now(); TP.busy = false; TP.msg = '';
+              ENV_ST.fng.latest = 50; ENV_ST.macro = arg.macro; ENV_ST.macroErr = ''; ENV_ST.fngErr = ''; ENV_ST.at = Date.now();
+              tpComputeAll(); tpRenderAll();
+              ENV_ST.coins['BTC'] = { ind: { sma20w: 70000, last: 300, up: 0, dn: 0, stochK: 50, pctB: 50, cci: 0, rsi: 50, dev20wPct: -20 }, src: 'OKX', wsrc: 'OKX', err: '', at: Date.now() };
+              tpRenderSummary();
+              const g = document.querySelector('#tpGuide');
+              const withEnv = g ? [...g.querySelectorAll('.tp-gchk li')].map(e => e.textContent) : [];
+              delete ENV_ST.coins['BTC'];
+              tpRenderSummary();
+              const g2 = document.querySelector('#tpGuide');
+              const noEnv = g2 ? [...g2.querySelectorAll('.tp-gchk li')].map(e => e.textContent) : [];
+              return { withEnv, noEnv, stBias: (window.__TP && __TP.stats && __TP.stats.BTC) ? __TP.stats.BTC.bias : null,
+                active: __TP.active, tab: __TP.tab, guideBias: g2 ? g2.dataset.bias : null };
+            }""", {"d": seed_d, "w": seed_w, "last": up_closes[-1] + 2.0, "macro": long_macro})
+            ok("브라우저 — 가이드 확인 ②가 해당 종목 실제 신호등 상태 표시(하락장 속 롱 → 🟡 주의) · 없으면 일반 기준",
+               env_dom["stBias"] == "long" and
+               any(("BTC 롱 환경 신호등" in c and "주의" in c) for c in env_dom["withEnv"]) and
+               any("숏은 🟢 순풍 / 롱은 🟡 주의" in c for c in env_dom["noEnv"]), env_dom)
+
+            pg.click('#tpGoJudge')
+            pg.wait_for_timeout(1500)
+            jmp = pg.evaluate("""() => {
+              const s = document.getElementById('analysisSec').getBoundingClientRect();
+              return { live: !document.getElementById('page-live').hidden, timingHidden: document.getElementById('page-timing').hidden,
+                top: Math.round(s.top), scrollY: Math.round(window.scrollY),
+                on: [...document.querySelectorAll('.nav-item.on')].map(b => b.textContent.trim()) };
+            }""")
+            ok("브라우저 — «판정 탭 열기» → 실시간 페이지 표시·타이밍 숨김·#analysisSec(판정 섹션)로 이동·하단 «판정» 활성",
+               jmp["live"] and jmp["timingHidden"] and 0 <= jmp["top"] <= 220 and jmp["scrollY"] > 50 and jmp["on"] == ["판정"], jmp)
+            pg.click('#navTiming')
+            pg.wait_for_timeout(800)
 
             # 종목 칩 전환·제거
             pg.click('#tpTabs [data-tptab="summary"]')
