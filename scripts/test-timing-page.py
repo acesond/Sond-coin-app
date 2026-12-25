@@ -34,6 +34,23 @@ def ok(name, cond, extra=""):
         FAIL.append(name + (("  || " + str(extra)) if extra else ""))
 
 
+def tp_fmt_price_py(v):
+    """index.html tpFmtPrice 와 같은 규칙 — 방향 카드가 실제 가격 문자열을 쓰는지 비교합니다."""
+    if v is None or (isinstance(v, float) and (math.isnan(v) or math.isinf(v))):
+        return "—"
+    if v >= 10000:
+        return "$" + format(v, ",.1f")
+    if v >= 100:
+        return "$" + format(v, ",.2f")
+    if v >= 1:
+        return "$" + ("%.4f" % v).rstrip("0").rstrip(".")
+    if v >= 0.1:
+        return "$" + ("%.4f" % v)
+    if v >= 0.01:
+        return "$" + ("%.5f" % v)
+    return "$" + ("%.6f" % v)
+
+
 def block(start, end, label):
     i = HTML.find(start)
     assert i > 0, label + " 시작점을 찾지 못했습니다"
@@ -217,6 +234,43 @@ ctx.eval("var D_DN_ST = %s;" % json.dumps(st_dn))
 v_dn = jget("tpVerdictOf(D_DN_ST)")
 ok("tpVerdictOf — 하락 추세 + 단기 과열 반등 → «반등 저항 · 숏 유리»", v_dn["main"] == "반등 저항 · 숏 유리" and v_dn["cls"] == "bear" and "물타기 금지" in v_dn["sub"], v_dn)
 
+# --- 방향 일치 (2026-12-26 수정) — 판정(cls)과 2×2 가격 박스·요약 문구·손익비가 항상 같은 방향이어야 합니다
+v_up = jget("tpVerdictOf(%s)" % json.dumps(st_up))
+ok("tpBiasOf — bull→long · bear→short · wait(기타)→wait",
+   jcall("tpBiasOf({cls:'bull'})") == "long" and jcall("tpBiasOf({cls:'bear'})") == "short" and
+   jcall("tpBiasOf({cls:'wait'})") == "wait" and jcall("tpBiasOf(null)") == "wait")
+ok("tpComputeStats — 상승 시나리오는 롱 우위(bull) 판정 · bias='long'", v_up["cls"] == "bull" and st_up["bias"] == "long", (v_up, st_up["bias"]))
+ok("롱 판정 — target > entry > stop · entry <= last(현재가 아래 지지)",
+   st_up["target"] > st_up["entry"] > st_up["stop"] and st_up["entry"] <= st_up["last"],
+   (st_up["last"], st_up["entry"], st_up["stop"], st_up["target"]))
+ok("롱 판정 — 손익비 = (target − entry) / (entry − stop)",
+   abs(st_up["rr"] - (st_up["target"] - st_up["entry"]) / (st_up["entry"] - st_up["stop"])) < 1e-9, st_up["rr"])
+ok("tpComputeStats — 숏 유리 판정(«반등 저항 · 숏 유리»)이면 bias='short'", v_dn["cls"] == "bear" and st_dn["bias"] == "short", (v_dn, st_dn["bias"]))
+ok("숏 판정 — sl > entry > target (롱 방향 값이 뒤집힘)",
+   st_dn["stop"] > st_dn["entry"] > st_dn["target"],
+   (st_dn["last"], st_dn["entry"], st_dn["stop"], st_dn["target"]))
+ok("숏 판정 — entry >= last (현재가 위 저항/되짚음)", st_dn["entry"] >= st_dn["last"], (st_dn["entry"], st_dn["last"]))
+ok("숏 판정 — 손익비 = (entry − target) / (sl − entry) · 2.0",
+   abs(st_dn["rr"] - (st_dn["entry"] - st_dn["target"]) / (st_dn["stop"] - st_dn["entry"])) < 1e-9 and abs(st_dn["rr"] - 2.0) < 1e-9,
+   st_dn["rr"])
+ok("숏 판정 — 손절은 진입가 위 1.5ATR · 목표는 진입가 아래 3ATR",
+   abs((st_dn["stop"] - st_dn["entry"]) - 1.5 * st_dn["atr"]) < 1e-6 and abs((st_dn["entry"] - st_dn["target"]) - 3.0 * st_dn["atr"]) < 1e-6,
+   (st_dn["entry"], st_dn["stop"], st_dn["target"], st_dn["atr"]))
+
+# 관망(방향 없음) 시나리오 — 횡보 횡단
+wait_closes = [100 + math.sin(i / 3.0) * 1.5 for i in range(120)]
+D_wait = mk_candles(wait_closes); W_wait = mk_weekly(wait_closes)
+ctx.eval("var D_WAIT=%s; var W_WAIT=%s;" % (json.dumps(D_wait), json.dumps(W_wait)))
+ctx.eval("var TK_WAIT={last:%s, chg:0.5};" % wait_closes[-1])
+st_wait = jget("tpComputeStats(D_WAIT, W_WAIT, TK_WAIT, 50)")
+ctx.eval("var D_WAIT_ST = %s;" % json.dumps(st_wait))
+v_wait = jget("tpVerdictOf(D_WAIT_ST)")
+ok("tpComputeStats — 신호 혼재(관망) 판정이면 bias='wait'", v_wait["cls"] == "wait" and st_wait["bias"] == "wait", (v_wait, st_wait["bias"]))
+ok("관망 판정 — 진입·손절·목표·손익비는 제시하지 않음(None/NaN) · 저항·지지는 항상 계산",
+   st_wait["entry"] is None and st_wait["stop"] is None and st_wait["target"] is None and st_wait["rr"] is None and
+   st_wait["resistance"] > st_wait["last"] and st_wait["support"] < st_wait["last"],
+   (st_wait["entry"], st_wait["stop"], st_wait["target"], st_wait["rr"], st_wait["resistance"], st_wait["support"]))
+
 # 데이터 부족 → null
 ok("tpComputeStats — 일봉 30개 미만이면 null", jcall("tpComputeStats(D_UP.slice(0, 10), W_UP, null, 50) === null"))
 ok("tpComputeStats — 주봉 없이도 계산(20주선 제외)", jget("tpComputeStats(D_UP, [], null, 50)")["dev20w"] is None)
@@ -242,6 +296,22 @@ ok("tpScoreTitle — 2관점 진입 → 선별 진입", jcall("tpScoreTitle(['�
 ok("tpScoreTitle — 3관점 주의 → 회피 (숏 관점)", jcall("tpScoreTitle(['주의','주의','주의','대기'])") == "회피 (숏 관점)")
 ok("tpScoreTitle — 그 외 → 대기 (관망)", jcall("tpScoreTitle(['대기','대기','주의','주의'])") == "대기 (관망)")
 ok("tpVerdictOf — 높은 점수 + 정배열 → 추세 확인 · 롱 우위", jget("tpVerdictOf({total:75, trend:70, meanrev:60, flow:80})")["main"] == "추세 확인 · 롱 우위")
+# 방향 일치 — 요약 문구(점수 설명·스코어 제목)가 판정 방향과 어긋나지 않아야 합니다
+ok("tpScoreDesc — 숏 방향이면 총점이 높아도 매도 우위 문구만",
+   jcall("tpScoreDesc(69, 'short')") == "매도 우위 · 반등 경계" and jcall("tpScoreDesc(20, 'short')") == "매도 우위 · 숏 관점" and
+   "매수" not in jcall("tpScoreDesc(69, 'short')") and "롱" not in jcall("tpScoreDesc(69, 'short')"))
+ok("tpScoreDesc — 롱 방향이면 매수 우위 문구",
+   jcall("tpScoreDesc(70, 'long')") == "매수 우위 · 롱 검토" and jcall("tpScoreDesc(56, 'long')") == "매수 우위 · 분할 접근")
+ok("tpScoreDesc — 관망 방향이면 관망 문구",
+   jcall("tpScoreDesc(50, 'wait')") == "매수·매도 팽팽 · 관망" and jcall("tpScoreDesc(40, 'wait')") == "방향성 부족 · 관망")
+ok("tpScoreTitle — 숏 방향이면 진입 합의·선별 진입을 쓰지 않음",
+   jcall("tpScoreTitle(['진입','진입','진입','대기'], 'short')") == "대기 (관망)" and
+   jcall("tpScoreTitle(['진입','진입','대기','대기'], 'short')") == "대기 (관망)" and
+   jcall("tpScoreTitle(['주의','주의','대기','대기'], 'short')") == "회피 (숏 관점)",
+   jcall("tpScoreTitle(['진입','진입','진입','대기'], 'short')"))
+ok("tpScoreTitle — 롱 방향은 기존 규칙 유지",
+   jcall("tpScoreTitle(['진입','진입','진입','대기'], 'long')") == "진입 합의" and
+   jcall("tpScoreTitle(['진입','진입','대기','주의'], 'long')") == "선별 진입")
 
 # --- 3전략 문구 — 전 전략 물타기 금지 · 금지 단어 없음
 ctx.eval("var ENV_REAL = { fng: 15, fl: '극단적 공포', vix: '14.82', dxy: '106.06', warnN: 2 };")
@@ -255,6 +325,39 @@ sc1 = jget("tpStrategyContent(D_DN_ST, 1, ENV_REAL)")
 ok("역발상 분할형 — 공포·탐욕 값·%B·RSI 포함", "공포·탐욕 15" in sc1["situation"] and "%B" in sc1["situation"] and "RSI" in sc1["situation"], sc1["situation"])
 sc2 = jget("tpStrategyContent(D_DN_ST, 2, ENV_REAL)")
 ok("보수적 방어형 — VIX·DXY·20주선 포함", "VIX 14.82" in sc2["situation"] and "DXY 106.06" in sc2["situation"] and "20주선" in sc2["situation"], sc2["situation"])
+# 방향 일치 — 숏 판정 전략 카드는 숏 문구·숏 방향(손절=돌파, 목표=하락 시 익절)만 씁니다
+# (quickjs 에는 Intl toLocaleString 이 없어 100 이상 가격이 다르게 찍히므로, 가격 문자열 비교는 100 미만으로 축소한 같은 시나리오를 씁니다)
+dn_small = [round(x * 0.4, 4) for x in dn_closes2]
+ctx.eval("var D_DN_S=%s; var W_DN_S=%s;" % (json.dumps(mk_candles(dn_small)), json.dumps(mk_weekly(dn_small))))
+ctx.eval("var D_DN_S_ST = tpComputeStats(D_DN_S, W_DN_S, {last:%s, chg:4.1}, 49);" % (dn_small[-1] + 0.2))
+st_dn_s = jget("D_DN_S_ST")
+ok("숏 축소 시나리오 — bias='short' · sl > entry > target",
+   st_dn_s["bias"] == "short" and st_dn_s["stop"] > st_dn_s["entry"] > st_dn_s["target"],
+   (st_dn_s["last"], st_dn_s["entry"], st_dn_s["stop"], st_dn_s["target"]))
+sc_s0 = jget("tpStrategyContent(D_DN_S_ST, 0, ENV_REAL)")
+sc_s1 = jget("tpStrategyContent(D_DN_S_ST, 1, ENV_REAL)")
+sc_s2 = jget("tpStrategyContent(D_DN_S_ST, 2, ENV_REAL)")
+ok("숏 방향 전략 카드 — 추세추종형은 «분할 숏 진입»·«숏 손절 돌파»",
+   "분할 숏 진입" in sc_s0["entry"] and "숏 손절" in sc_s0["exit"] and "돌파" in sc_s0["exit"] and "이탈" not in sc_s0["exit"], sc_s0)
+ok("숏 방향 전략 카드 — 역발상 분할형은 «저항 … 1차 숏»·«하락 시 … 1차 익절»",
+   "1차 숏" in sc_s1["entry"] and "저항" in sc_s1["entry"] and "지지" not in sc_s1["entry"] and "하락 시" in sc_s1["exit"] and "숏 손절" in sc_s1["exit"], sc_s1)
+ok("숏 방향 전략 카드 — 보수적 방어형은 «이상 반등 시 소액 숏 확인»·«돌파 시 관망»",
+   "숏 확인" in sc_s2["entry"] and "돌파" in sc_s2["exit"] and "이하" not in sc_s2["entry"], sc_s2)
+ok("숏 방향 전략 카드 — 손절(3개 모두)·목표(추세추종·역발상) 숏 방향 가격을 그대로 씀",
+   all(tp_fmt_price_py(st_dn_s["stop"]) in (s["entry"] + s["exit"]) for s in (sc_s0, sc_s1, sc_s2)) and
+   all(tp_fmt_price_py(st_dn_s["target"]) in (s["entry"] + s["exit"]) for s in (sc_s0, sc_s1)),
+   (tp_fmt_price_py(st_dn_s["stop"]), tp_fmt_price_py(st_dn_s["target"]), sc_s0, sc_s1, sc_s2))
+# 롱 판정(st_up)은 기존 롱 문구 유지
+sc_l1 = jget("tpStrategyContent(%s, 1, ENV_REAL)" % json.dumps(st_up))
+ok("롱 방향 전략 카드 — 역발상 분할형은 기존 «지지 … 부근 소액 1차»·«손절 … 이탈»",
+   "지지" in sc_l1["entry"] and "부근 소액 1차" in sc_l1["entry"] and "이탈" in sc_l1["exit"] and "숏 손절" not in sc_l1["exit"], sc_l1)
+# 관망 판정 — 방향 우위 없음 · 진입·손절·목표 계획 없음
+sc_w0 = jget("tpStrategyContent(D_WAIT_ST, 0, ENV_REAL)")
+sc_w1 = jget("tpStrategyContent(D_WAIT_ST, 1, ENV_REAL)")
+sc_w2 = jget("tpStrategyContent(D_WAIT_ST, 2, ENV_REAL)")
+ok("관망 방향 전략 카드 — 방향 우위 없음 · 계획 없음(관망) · 물타기 금지",
+   all("물타기 금지" in (s["entry"] + s["exit"]) and "계획 없음(관망)" in s["exit"] for s in (sc_w0, sc_w1, sc_w2)) and
+   "방향 우위 없음" in sc_w0["entry"] and "방향 우위 없음" in sc_w1["entry"] and "방향 확인 전" in sc_w2["entry"], (sc_w0, sc_w1, sc_w2))
 fits = jget("tpStrategyFits(D_DN_ST, ENV_REAL)")
 ok("tpStrategyFits — 3전략 적합도 10~99 정수", len(fits) == 3 and all(isinstance(x, int) and 10 <= x <= 99 for x in fits), fits)
 fits_up = jget("tpStrategyFits(%s, ENV_REAL)" % json.dumps(st_up))
@@ -278,16 +381,21 @@ for x in ("tpTfRow", "tpCv", "tpTip", "tpCtlInfo", "tpCNote", "tpCvRsi"):
 ok("타임프레임 5종 버튼", "TP_TFS.map(tf => '<button type=\"button\" class=\"tp-pill" in TP_MOD and "TP_TF_LABEL" in TP_MOD)
 ok("기간 4종 — 60봉·120봉·250봉·전체", all(x in TP_MOD for x in ("['60', '60봉']", "['120', '120봉']", "['250', '250봉']", "['all', '전체']")))
 ok("토글 5종 — 이동평균·볼린저·신호·기준선·로그", all(x in TP_MOD for x in ("['ma', '이동평균']", "['bb', '볼린저']", "['sig', '신호']", "['ref', '기준선']", "['log', '로그']")))
-ok("캔들 차트 — MA5·20·60·100 · 볼린저 · RSI(14) · 기준선(익절·저항·지지) · 매수/숏 신호",
+ok("캔들 차트 — MA5·20·60·100 · 볼린저 · RSI(14) · 기준선(롱 익절·저항·지지 / 숏 손절·진입·목표 / 관망 저항·지지) · 매수/숏 신호",
    "tpSmaSeries(closes, 5)" in TP_MOD and "tpSmaSeries(closes, 100)" in TP_MOD and "tpBbSeries(closes, 20, 2)" in TP_MOD and
    "tpRsiSeries(closes, 14)" in TP_MOD and "label:'익절'" in TP_MOD and "label:'저항'" in TP_MOD and "label:'지지'" in TP_MOD and
+   "label:'숏 손절'" in TP_MOD and "label:'숏 진입'" in TP_MOD and "label:'숏 목표'" in TP_MOD and "st.bias === 'short'" in TP_MOD and
    "isBuy ? '매수' : '숏'" in TP_MOD and "s === 'buy'" in TP_MOD)
 ok("터치·드래그 OHLC 툴팁 — 시·고·저·종·등락·거래량", all(x in TP_MOD for x in (">시<", ">고<", ">저<", ">종<", ">등락<", ">거래량<")) and "pointerdown" in TP_MOD and "pointermove" in TP_MOD)
 ok("RSI 차트 30/70 점선", "[70, 30].forEach" in TP_MOD)
 ok("차트 컨트롤 ◀ 과거 · 최근 ▶ · + · −", all(x in TP_MOD for x in ("id=\"tpOlder\">◀ 과거", "id=\"tpNewer\">최근 ▶", "id=\"tpZi\"", "id=\"tpZo\"", "aria-label=\"축소\">−")))
-ok("종합 탭 — 3초 판단 · XX /100 · 2×2 가격 박스 · 요약 배너 · 빠른 전환",
-   "3초 판단 ·" in TP_MOD and "/100</span>" in TP_MOD and "1차 진입가" in TP_MOD and "손절가" in TP_MOD and "1차 목표가" in TP_MOD and
+ok("종합 탭 — 3초 판단 · XX /100 · 2×2 방향 가격 박스(1차 롱/숏 진입가·손절가·1차 목표가) · 요약 배너 · 빠른 전환",
+   "3초 판단 ·" in TP_MOD and "/100</span>" in TP_MOD and
+   "1차 ' + dirKr + ' 진입가" in TP_MOD and "dirKr + ' 손절가" in TP_MOD and "1차 ' + dirKr + ' 목표가" in TP_MOD and
    "권장 비중" in TP_MOD and "손익비 1:" in TP_MOD and "tp-ybanner" in TP_MOD and "관심 종목 · 빠른 전환" in TP_MOD)
+ok("종합 탭 — 방향 배지(롱 관점 · 숏 관점 · 관망 · 방향 없음)", all(x in TP_MOD for x in ("'롱 관점'", "'숏 관점'", "'관망 · 방향 없음'")))
+ok("종합 탭 — 관망 구간 2×2 는 방향·저항선·지지선·진입 계획(없음) — 롱·숏 숫자를 보여 주지 않음",
+   all(x in TP_MOD for x in (">방향<", ">저항선<", ">지지선<", ">진입 계획<", "롱·숏 우위 없음", "bias === 'wait'")))
 ok("매크로·심리 탭 — 공포·탐욕 다이얼 + 30일 추이 + VIX/DXY/US10Y + 해석 + 참고용",
    "tpGaugeSvg" in TP_MOD and "최근 30일 추이" in TP_MOD and "거시 지표" in TP_MOD and "VIX" in TP_MOD and "DXY" in TP_MOD and
    "US10Y" in TP_MOD and "거시 방어 해석" in TP_MOD and "tp-ref\">참고용" in TP_MOD)
@@ -425,17 +533,92 @@ def browser_tests():
               return { total: TP.stats.BTC ? TP.stats.BTC.total : null, verdict: (document.querySelector('#tpPaneSummary .tp-verdict') || {}).textContent || '' };
             }""", {"d": seed_d, "w": seed_w, "last": up_closes[-1] + 2.0, "now": 1798200000000, "macro": real_macro})
             ok("브라우저 — 캔들·시세 주입 후 종합 카드 렌더 · 점수 0~100", isinstance(seeded["total"], int) and 0 <= seeded["total"] <= 100 and seeded["verdict"] != "", seeded)
+            # 이 합성 시나리오(상승 뒤 과열·거시 중립)는 «관망 · 현금 사수» 판정 → 2×2 도 방향 없음으로 표시됩니다
+            ok("브라우저 — 관망 판정이면 큰 문구도 «관망 · 현금 사수»", seeded["verdict"] == "관망 · 현금 사수", seeded["verdict"])
             cards4 = pg.evaluate("""() => ({
               boxes: document.querySelectorAll('#tpPaneSummary .tp-box').length,
               labels: [...document.querySelectorAll('#tpPaneSummary .tp-box-l')].map(e => e.textContent),
+              vals: [...document.querySelectorAll('#tpPaneSummary .tp-box-v')].map(e => e.textContent),
+              subs: [...document.querySelectorAll('#tpPaneSummary .tp-box-s')].map(e => e.textContent),
+              badge: [...document.querySelectorAll('#tpPaneSummary .tp-badges .tp-bd')].map(e => e.textContent),
+              sdesc: (document.querySelector('#tpPaneSummary .tp-sdesc') || {}).textContent || '',
               banner: (document.querySelector('#tpPaneSummary .tp-ybanner') || {}).textContent || '',
               qs: document.querySelectorAll('#tpPaneSummary .tp-qs').length,
-              score: (document.querySelector('#tpPaneSummary .tp-score') || {}).textContent || ''
+              score: (document.querySelector('#tpPaneSummary .tp-score') || {}).textContent || '',
+              html: document.querySelector('#tpPaneSummary').innerHTML
             })""")
-            ok("브라우저 — 종합 2×2 가격 박스 4개(1차 진입가·손절가·1차 목표가·권장 비중)",
-               cards4["boxes"] == 4 and cards4["labels"] == ["1차 진입가", "손절가", "1차 목표가", "권장 비중"], cards4)
+            ok("브라우저 — 관망 2×2 가격 박스 4개(방향·저항선·지지선·진입 계획) — 롱 진입가·손절가 숫자를 보여 주지 않음",
+               cards4["boxes"] == 4 and cards4["labels"] == ["방향", "저항선", "지지선", "진입 계획"] and
+               cards4["vals"][0] == "관망" and cards4["subs"][0] == "롱·숏 우위 없음" and cards4["vals"][3] == "없음" and
+               "1차 롱 진입가" not in cards4["html"] and "1차 숏 진입가" not in cards4["html"], cards4)
+            ok("브라우저 — 관망 배지 «관망 · 방향 없음» · 점수 설명도 관망 문구",
+               "관망 · 방향 없음" in cards4["badge"] and "관망" in cards4["sdesc"] and "매수 우위" not in cards4["sdesc"] and "롱 검토" not in cards4["sdesc"], cards4)
             ok("브라우저 — XX /100 점수 · 요약 배너 · 빠른 전환 칩",
                "/100" in cards4["score"] and "20주선" in cards4["banner"] and "100선" in cards4["banner"] and cards4["qs"] >= 1, cards4)
+
+            # --- 숏 우위 판정 시나리오 — 큰 문구가 «반등 저항 · 숏 유리» 일 때 2×2 가격 박스도 숏 방향이어야 합니다 ---
+            seed_dn = mk_candles(dn_closes2); seed_wdn = mk_weekly(dn_closes2)
+            short_res = pg.evaluate("""(arg) => {
+              const TP = window.__TP;
+              TP.ticker['BTC'] = { last: arg.last, open24h: arg.last / 1.04, chg: 4.1, high24h: arg.last * 1.02, low24h: arg.last * 0.98, vol24h: 100000, ts: arg.now, src: 'OKX' };
+              TP.candles['BTC'] = { '1D': arg.d, '1W': arg.w };
+              TP.tfSrc['BTC'] = { '1D': 'OKX', '1W': 'OKX' };
+              TP.tfAt['BTC'] = { '1D': arg.now, '1W': arg.now };
+              TP.liveN = 1; TP.at = arg.now; TP.busy = false; TP.msg = '';
+              ENV_ST.fng.latest = 15; ENV_ST.macro = arg.macro; ENV_ST.macroErr = ''; ENV_ST.fngErr = ''; ENV_ST.at = arg.now;
+              tpComputeAll(); tpRenderAll();
+              const st = TP.stats.BTC; const v = tpVerdictOf(st);
+              const boxes = [...document.querySelectorAll('#tpPaneSummary .tp-box')].map(b => [b.querySelector('.tp-box-l').textContent, b.querySelector('.tp-box-v').textContent, (b.querySelector('.tp-box-s') || {}).textContent || '']);
+              return { total: st.total, main: v.main, cls: v.cls, bias: st.bias, last: st.last, entry: st.entry, stop: st.stop, target: st.target, rr: st.rr,
+                boxes, entryFmt: tpFmtPrice(st.entry), stopFmt: tpFmtPrice(st.stop), targetFmt: tpFmtPrice(st.target),
+                badge: [...document.querySelectorAll('#tpPaneSummary .tp-badges .tp-bd')].map(e => e.textContent),
+                sdesc: (document.querySelector('#tpPaneSummary .tp-sdesc') || {}).textContent || '',
+                sw: document.documentElement.scrollWidth, vw: window.innerWidth };
+            }""", {"d": seed_dn, "w": seed_wdn, "last": dn_closes2[-1] + 0.5, "now": 1798200000000, "macro": real_macro})
+            ok("브라우저 — 숏 시나리오 판정 «반등 저항 · 숏 유리» · bias='short'",
+               "숏 유리" in short_res["main"] and short_res["cls"] == "bear" and short_res["bias"] == "short", short_res)
+            ok("브라우저 — 숏 판정이면 2×2 라벨이 «1차 숏 진입가·숏 손절가·1차 숏 목표가·권장 비중»",
+               [b[0] for b in short_res["boxes"]] == ["1차 숏 진입가", "숏 손절가", "1차 숏 목표가", "권장 비중"], short_res["boxes"])
+            ok("브라우저 — 숏 판정 숫자 일치: sl > entry >= last > target · 손익비 1:2.0",
+               short_res["stop"] > short_res["entry"] >= short_res["last"] > short_res["target"] and abs(short_res["rr"] - 2.0) < 1e-9,
+               (short_res["last"], short_res["entry"], short_res["stop"], short_res["target"], short_res["rr"]))
+            ok("브라우저 — 숏 2×2 박스에 실제 숏 숫자(entry·stop·target)가 그대로 적힘",
+               short_res["boxes"][0][1] == short_res["entryFmt"] and short_res["boxes"][1][1] == short_res["stopFmt"] and
+               short_res["boxes"][2][1] == short_res["targetFmt"] and "손익비 1:2.0" in short_res["boxes"][2][2], short_res)
+            ok("브라우저 — 숏 판정 배지 «숏 관점» · 점수 설명에 매수·롱 문구 없음",
+               "숏 관점" in short_res["badge"] and "매도 우위" in short_res["sdesc"] and "매수" not in short_res["sdesc"] and "롱" not in short_res["sdesc"], (short_res["badge"], short_res["sdesc"]))
+            ok("브라우저 — 숏 시나리오 가로 넘침 없음", short_res["sw"] <= short_res["vw"] + 0.5, (short_res["sw"], short_res["vw"]))
+
+            # --- 롱 우위 판정 시나리오 — 2×2 가격 박스가 롱 방향(target > entry > sl)이어야 합니다 ---
+            long_macro = json.loads(json.dumps(real_macro))
+            for _k in ("VIX", "DXY", "US10Y"):
+                long_macro["items"][_k]["state"] = "ok"
+                long_macro["items"][_k]["change_pct"] = 0
+            seed_d = mk_candles(up_closes); seed_w = mk_weekly(up_closes, 40)
+            long_res = pg.evaluate("""(arg) => {
+              const TP = window.__TP;
+              TP.ticker['BTC'] = { last: arg.last, open24h: arg.last / 1.03, chg: 3.0, high24h: arg.last * 1.02, low24h: arg.last * 0.98, vol24h: 100000, ts: arg.now, src: 'OKX' };
+              TP.candles['BTC'] = { '1D': arg.d, '1W': arg.w };
+              TP.tfSrc['BTC'] = { '1D': 'OKX', '1W': 'OKX' };
+              TP.tfAt['BTC'] = { '1D': arg.now, '1W': arg.now };
+              TP.liveN = 1; TP.at = arg.now; TP.busy = false; TP.msg = '';
+              ENV_ST.fng.latest = 50; ENV_ST.macro = arg.macro; ENV_ST.macroErr = ''; ENV_ST.fngErr = ''; ENV_ST.at = arg.now;
+              tpComputeAll(); tpRenderAll();
+              const st = TP.stats.BTC; const v = tpVerdictOf(st);
+              const boxes = [...document.querySelectorAll('#tpPaneSummary .tp-box')].map(b => [b.querySelector('.tp-box-l').textContent, b.querySelector('.tp-box-v').textContent]);
+              return { main: v.main, cls: v.cls, bias: st.bias, last: st.last, entry: st.entry, stop: st.stop, target: st.target, rr: st.rr,
+                boxes, entryFmt: tpFmtPrice(st.entry), stopFmt: tpFmtPrice(st.stop), targetFmt: tpFmtPrice(st.target),
+                badge: [...document.querySelectorAll('#tpPaneSummary .tp-badges .tp-bd')].map(e => e.textContent),
+                sdesc: (document.querySelector('#tpPaneSummary .tp-sdesc') || {}).textContent || '' };
+            }""", {"d": seed_d, "w": seed_w, "last": up_closes[-1] + 2.0, "now": 1798200000000, "macro": long_macro})
+            ok("브라우저 — 롱 시나리오 판정 «눌림 대기 · 롱 우위» · bias='long'",
+               "롱 우위" in long_res["main"] and long_res["cls"] == "bull" and long_res["bias"] == "long", long_res)
+            ok("브라우저 — 롱 판정이면 2×2 라벨이 «1차 롱 진입가·롱 손절가·1차 롱 목표가·권장 비중» · target > entry >= last > stop",
+               [b[0] for b in long_res["boxes"]] == ["1차 롱 진입가", "롱 손절가", "1차 롱 목표가", "권장 비중"] and
+               long_res["target"] > long_res["entry"] and long_res["entry"] <= long_res["last"] and long_res["stop"] < long_res["entry"] and
+               long_res["boxes"][0][1] == long_res["entryFmt"] and long_res["boxes"][1][1] == long_res["stopFmt"] and long_res["boxes"][2][1] == long_res["targetFmt"], long_res)
+            ok("브라우저 — 롱 판정 배지 «롱 관점» · 점수 설명 매수 우위",
+               "롱 관점" in long_res["badge"] and "매수 우위" in long_res["sdesc"] and "매도 우위" not in long_res["sdesc"], (long_res["badge"], long_res["sdesc"]))
 
             # 4탭 전환
             for tab, pane, sel in (("chart", "Chart", "#tpCv"), ("macro", "Macro", ".tp-pane#tpPaneMacro"), ("score", "Score", ".tp-pane#tpPaneScore"), ("summary", "Summary", ".tp-pane#tpPaneSummary")):

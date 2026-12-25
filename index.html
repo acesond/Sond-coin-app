@@ -16865,6 +16865,9 @@ function migrateSymIds(){
    · 데이터 — OKX 선물 퍼블릭 API(1D·1W·1M·4H·1H · limit 300) 우선 → 바이낸스 선물(fapi) 폴백.
               공포·탐욕과 거시 3종은 기존 환경 신호등 모듈(ENV_ST.fng · ENV_ST.macro · data/macro.json)을 그대로 재사용.
    · 표시 전용 — 주문·매매기록·시트·기존 판정(entryGate·statusOfAnalysis·buildAnalysis·HYP_VERSION)을 읽지도 쓰지도 않습니다.
+   · 방향 일치(2026-12-26 수정) — tpBiasOf(판정)이 'long'/'short'/'wait'를 정하고, 2×2 가격 박스·요약 문구·손익비·
+     3전략 문구·차트 기준선이 모두 같은 방향을 씁니다. 숏 우위 = sl > entry > target(entry는 현재가 위 저항/되짚음),
+     롱 우위 = target > entry > sl(entry는 현재가 아래 지지), 관망 = 방향 없음(진입·손절·목표 없음)을 표시합니다.
    · 순수 계산 함수(tpClamp·tpSmaAt·tpStdAt·tpRsiSeries·tpBbSeries·tpMacroRisk·tpComputeStats·tpVerdictOf·tpScoreTitle·
      tpStrategyContent·tpStrategyFits·tpSignalSeries)는 scripts/test-timing-page.py 가 quickjs 로 직접 부릅니다.
    · 모든 판정에 «참고용» · 코인 5배 선물 특성상 «물타기 금지» 유지. */
@@ -17085,17 +17088,33 @@ function tpComputeStats(D, W, tk, macroS){
   const mS = envNum(macroS) ? macroS : 50;
   const total = Math.round((trend + meanrev + flow + mS) / 4);
 
-  /* 가격 레벨 — ATR 기반 (참고용) */
-  let entry;
-  if (ma20 < last - 0.25 * atr && ma20 > last - 3 * atr) entry = ma20; else entry = last - 1.0 * atr;
-  const stop = entry - 1.5 * atr;
+  /* 판정 방향 — 판정(cls)과 2×2 가격 박스·요약 문구·손익비가 항상 같은 방향을 쓰도록 여기서 한 번 정합니다.
+     bull → 'long'(눌림 지지 롱) · bear → 'short'(반등 저항 숏) · wait → 'wait'(방향 없음 · 관망) */
+  const verdict = tpVerdictOf({ total:total, trend:trend, meanrev:meanrev, flow:flow, macroS:mS });
+  const bias = tpBiasOf(verdict);
+
+  /* 가격 레벨 — ATR 기반 (참고용) · 방향(bias)에 맞춰 값의 위아래가 뒤집힙니다 */
   const resC = [high20, bbUp, ma60].filter(v => envNum(v) && v > last * 1.005);
   const resistance = resC.length ? Math.min.apply(null, resC) : last + 2 * atr;
-  const target = entry + 3.0 * atr;
-  const rr = (target - entry) / (entry - stop);
+  const supC = [low20, bbLo, ma60].filter(v => envNum(v) && v < last * 0.995);
+  const support = supC.length ? Math.max.apply(null, supC) : last - 2 * atr;
+  let entry = NaN, stop = NaN, target = NaN, rr = NaN;
+  if (bias === 'long'){
+    if (ma20 < last - 0.25 * atr && ma20 > last - 3 * atr) entry = ma20; else entry = last - 1.0 * atr;
+    stop = entry - 1.5 * atr;
+    target = entry + 3.0 * atr;
+    rr = (target - entry) / (entry - stop);              /* target > entry > stop */
+  } else if (bias === 'short'){
+    /* 숏 진입 = 현재가 위 저항선/되짚음(MA20) 중 가까운 곳(3 ATR 안) → 없으면 현재가 + 1 ATR */
+    const shortC = [resistance, ma20].filter(v => envNum(v) && v > last && v <= last + 3 * atr);
+    entry = shortC.length ? Math.min.apply(null, shortC) : last + 1.0 * atr;
+    stop = entry + 1.5 * atr;                             /* sl > entry */
+    target = entry - 3.0 * atr;                           /* target < entry */
+    rr = (entry - target) / (stop - entry);               /* 숏 손익비 = (진입−목표)/(손절−진입) */
+  }
   const atrPct = atr / last * 100;
-  const stopDistPct = (entry - stop) / entry * 100;
-  const marginPct = Math.min(20, Math.max(5, Math.round(3.5 / (stopDistPct * TP_LEV) * 100 / 5) * 5));
+  const stopDistPct = envNum(entry) && envNum(stop) && entry > 0 ? Math.abs(entry - stop) / entry * 100 : NaN;
+  const marginPct = envNum(stopDistPct) && stopDistPct > 0 ? Math.min(20, Math.max(5, Math.round(3.5 / (stopDistPct * TP_LEV) * 100 / 5) * 5)) : NaN;
 
   const trendCnt = [last > ma20, ma20 > ma60, ma60 > ma100, envNum(dev20w) && last > sma20w].filter(Boolean).length;
   const heatCnt = [pctB >= 85, stochK >= 85, cci >= 130].filter(Boolean).length;
@@ -17105,8 +17124,8 @@ function tpComputeStats(D, W, tk, macroS){
     last:last, chg:chg, ma5:ma5, ma20:ma20, ma60:ma60, ma100:ma100, bbUp:bbUp, bbLo:bbLo, pctB:pctB,
     rsi:rsi, stochK:stochK, cci:cci, atr:atr, atrPct:atrPct, sma20w:sma20w, dev20w:dev20w,
     volRatio:volRatio, closePos:closePos, bodyPct:bodyPct, high20:high20, low20:low20, ma20slope:ma20slope,
-    trend:trend, meanrev:meanrev, flow:flow, macroS:mS, total:total,
-    entry:entry, stop:stop, resistance:resistance, target:target, rr:rr, marginPct:marginPct,
+    trend:trend, meanrev:meanrev, flow:flow, macroS:mS, total:total, bias:bias,
+    entry:entry, stop:stop, resistance:resistance, support:support, target:target, rr:rr, marginPct:marginPct,
     trendCnt:trendCnt, heatCnt:heatCnt, trendWord:trendWord, nFav:nFav, stopDistPct:stopDistPct,
     lastTs:D[n - 1].t, dailyN:n
   };
@@ -17122,41 +17141,90 @@ function tpVerdictOf(st){
   if (st.trend < 45) return { main:'하락 추세 · 숏 우위', sub:'역배열 지속 · 롱 진입 보류 · 물타기 금지', cls:'bear' };
   return { main:'관망 · 현금 사수', sub:'신호 혼재 · 관망 유지 · 물타기 금지', cls:'wait' };
 }
-function tpScoreDesc(total){
+function tpBiasOf(v){
+  return v && v.cls === 'bull' ? 'long' : v && v.cls === 'bear' ? 'short' : 'wait';
+}
+function tpScoreDesc(total, bias){
+  /* 방향이 정해졌으면 총점과 무관하게 그 방향과 어긋나지 않는 문구만 씁니다 */
+  if (bias === 'short') return total >= 32 ? '매도 우위 · 반등 경계' : '매도 우위 · 숏 관점';
+  if (bias === 'long') return total >= 68 ? '매수 우위 · 롱 검토' : '매수 우위 · 분할 접근';
+  if (bias === 'wait') return total >= 45 ? '매수·매도 팽팽 · 관망' : '방향성 부족 · 관망';
   if (total >= 68) return '매수 우위 · 롱 검토';
   if (total >= 56) return '매수 우위 · 분할 접근';
   if (total >= 45) return '매수·매도 팽팽';
   if (total >= 32) return '매도 우위 · 반등 경계';
   return '매도 우위 · 숏 관점';
 }
-function tpScoreTitle(pers){
+function tpScoreTitle(pers, bias){
   const nIn = pers.filter(x => x === '진입').length, nWarn = pers.filter(x => x === '주의').length;
+  if (bias === 'short'){
+    if (nWarn >= 2) return '회피 (숏 관점)';
+    return '대기 (관망)';
+  }
   if (nIn >= 3) return '진입 합의';
   if (nIn === 2) return '선별 진입';
   if (nWarn >= 3) return '회피 (숏 관점)';
   return '대기 (관망)';
 }
-/* 3개 전략 탭 문구 — env = { fng, fl, vix, dxy } */
+/* 3개 전략 탭 문구 — env = { fng, fl, vix, dxy } · 방향(bias)에 맞는 가격과 말만 씁니다 */
 function tpStrategyContent(st, i, env){
   env = env || {};
   const f = envNum(env.fng) ? env.fng : null, fl = env.fl || '—';
+  const bias = st.bias || tpBiasOf(tpVerdictOf(st));
   const ma20Rel = st.last >= st.ma20 ? '상회' : '하회';
   const dev20 = envNum(st.dev20w) ? tpFmtPct(st.dev20w) : '—';
-  if (i === 0) return {
-    situation:'추세 ' + st.trendCnt + '/4 ' + st.trendWord + ' · MA20 ' + ma20Rel + ' · 20주선 대비 ' + dev20,
-    entry: st.trend >= 60 ? 'MA20 ' + tpFmtPrice(st.ma20) + ' 위 눌림 분할 진입 · 추격 진입 금지 · 물타기 금지'
-      : '관망 — MA20 ' + tpFmtPrice(st.ma20) + ' 회복·유지 확인 후 소액 분할 · 물타기 금지',
-    exit:'손절 ' + tpFmtPrice(st.stop) + ' 이탈 시 청산 · 1차 익절 ' + tpFmtPrice(st.target) + ' · 5배 물타기 금지'
+  if (i === 0){
+    const situation = '추세 ' + st.trendCnt + '/4 ' + st.trendWord + ' · MA20 ' + ma20Rel + ' · 20주선 대비 ' + dev20;
+    if (bias === 'short') return {
+      situation: situation,
+      entry: '반등 저항 ' + tpFmtPrice(st.entry) + ' 부근 분할 숏 진입 · 추격 숏 진입 금지 · 물타기 금지',
+      exit: '숏 손절 ' + tpFmtPrice(st.stop) + ' 돌파 시 청산 · 1차 익절 ' + tpFmtPrice(st.target) + ' · 5배 물타기 금지'
+    };
+    if (bias === 'wait') return {
+      situation: situation,
+      entry: '관망 — 방향 우위 없음 · MA20 ' + tpFmtPrice(st.ma20) + ' 회복·유지 확인 전 진입 보류 · 물타기 금지',
+      exit: '진입·손절·목표 계획 없음(관망) · 5배 물타기 금지'
+    };
+    return {
+      situation: situation,
+      entry: st.trend >= 60 ? 'MA20 ' + tpFmtPrice(st.ma20) + ' 위 눌림 분할 진입 · 추격 진입 금지 · 물타기 금지'
+        : '관망 — MA20 ' + tpFmtPrice(st.ma20) + ' 회복·유지 확인 후 소액 분할 · 물타기 금지',
+      exit: '손절 ' + tpFmtPrice(st.stop) + ' 이탈 시 청산 · 1차 익절 ' + tpFmtPrice(st.target) + ' · 5배 물타기 금지'
+    };
+  }
+  if (i === 1){
+    const situation = '공포·탐욕 ' + (f == null ? '—' : f) + ' (' + fl + ') · %B ' + st.pctB.toFixed(0) + ' · RSI ' + st.rsi.toFixed(1) + ' · %K ' + st.stochK.toFixed(0);
+    if (bias === 'short') return {
+      situation: situation,
+      entry: '저항 ' + tpFmtPrice(st.entry) + ' 부근 소액 1차 숏 · 계획된 분할 최대 3회 · 손실 중 추가 진입(물타기) 금지',
+      exit: '숏 손절 ' + tpFmtPrice(st.stop) + ' 돌파 즉시 정리 · 하락 시 ' + tpFmtPrice(st.target) + ' 1차 익절 · 5배 물타기 금지'
+    };
+    if (bias === 'wait') return {
+      situation: situation,
+      entry: '관망 — 방향 우위 없음 · 지지·저항 확인 전 소액 접근 보류 · 물타기 금지',
+      exit: '진입·손절·목표 계획 없음(관망) · 5배 물타기 금지'
+    };
+    return {
+      situation: situation,
+      entry: '지지 ' + tpFmtPrice(st.entry) + ' 부근 소액 1차 · 계획된 분할 최대 3회 · 손실 중 추가 진입(물타기) 금지',
+      exit: '손절 ' + tpFmtPrice(st.stop) + ' 이탈 즉시 정리 · 반등 시 ' + tpFmtPrice(st.target) + ' 1차 익절 · 5배 물타기 금지'
+    };
+  }
+  const situation = 'VIX ' + (env.vix || '—') + ' · DXY ' + (env.dxy || '—') + ' · 20주선 대비 ' + dev20;
+  if (bias === 'short') return {
+    situation: situation,
+    entry: '현금 비중 유지 · ' + tpFmtPrice(st.entry) + ' 이상 반등 시 소액 숏 확인 · 추격·물타기 금지',
+    exit: tpFmtPrice(st.stop) + ' 돌파 시 관망 · 하락 시 비중 축소 · 5배 물타기 금지'
   };
-  if (i === 1) return {
-    situation:'공포·탐욕 ' + (f == null ? '—' : f) + ' (' + fl + ') · %B ' + st.pctB.toFixed(0) + ' · RSI ' + st.rsi.toFixed(1) + ' · %K ' + st.stochK.toFixed(0),
-    entry:'지지 ' + tpFmtPrice(st.entry) + ' 부근 소액 1차 · 계획된 분할 최대 3회 · 손실 중 추가 진입(물타기) 금지',
-    exit:'손절 ' + tpFmtPrice(st.stop) + ' 이탈 즉시 정리 · 반등 시 ' + tpFmtPrice(st.target) + ' 1차 익절 · 5배 물타기 금지'
+  if (bias === 'wait') return {
+    situation: situation,
+    entry: '현금 비중 유지 · 방향 확인 전 진입 보류 · 추격·물타기 금지',
+    exit: '진입·손절·목표 계획 없음(관망) · 5배 물타기 금지'
   };
   return {
-    situation:'VIX ' + (env.vix || '—') + ' · DXY ' + (env.dxy || '—') + ' · 20주선 대비 ' + dev20,
-    entry:'현금 비중 유지 · ' + tpFmtPrice(st.entry) + ' 이하 소액 확인 · 추격·물타기 금지',
-    exit:tpFmtPrice(st.stop) + ' 이탈 시 관망 · 반등 시 비중 축소 · 5배 물타기 금지'
+    situation: situation,
+    entry: '현금 비중 유지 · ' + tpFmtPrice(st.entry) + ' 이하 소액 확인 · 추격·물타기 금지',
+    exit: tpFmtPrice(st.stop) + ' 이탈 시 관망 · 반등 시 비중 축소 · 5배 물타기 금지'
   };
 }
 function tpStrategyFits(st, env){
@@ -17321,32 +17389,47 @@ function tpRenderSummary(){
     return;
   }
   const v = tpVerdictOf(st);
+  const bias = tpBiasOf(v);                 /* 판정과 같은 방향 — 이 카드의 문구·숫자가 모두 이 방향을 따릅니다 */
+  const dirKr = bias === 'short' ? '숏' : '롱';
+  const biasTxt = bias === 'short' ? '숏 관점' : bias === 'long' ? '롱 관점' : '관망 · 방향 없음';
+  const biasCls = bias === 'short' ? 'hot' : bias === 'long' ? 'ok' : 'gray';
+  const entryCol = bias === 'short' ? '#9dc0ff' : '#86efac';
   const heatCls = st.heatCnt >= 3 ? 'hot' : st.heatCnt >= 1 ? 'warn' : 'ok';
   const heatTxt = st.heatCnt >= 1 ? '과열 ' + st.heatCnt + '/3' + (st.heatCnt >= 3 ? ' 주의' : '') : '과열 0/3 정상';
   const dev100 = (st.last / st.ma100 - 1) * 100;
   const bannerT = (st.heatCnt >= 1 ? '과열 ' + st.heatCnt + '/3' : '과열 0/3 정상') +
     ' · 20주선(' + (envNum(st.sma20w) ? tpFmtAxis(st.sma20w) : '—') + ') 대비 ' + tpFmtPct(st.dev20w);
   const bannerS = '100선(' + tpFmtAxis(st.ma100) + ') 대비 ' + tpFmtPct(dev100) + ' · 매수 우호 관점 ' + st.nFav + '/4';
+  /* 2×2 가격 박스 — 관망이면 방향이 없다는 사실을 먼저 보여 주고, 롱·숏이면 그 방향의 진입·손절·목표만 적습니다 */
+  const gridHtml = bias === 'wait'
+    ? '<div class="tp-grid4">' +
+        '<div class="tp-box"><div class="tp-box-l">방향</div><div class="tp-box-v num" style="color:#ffd79a">관망</div><div class="tp-box-s num">롱·숏 우위 없음</div></div>' +
+        '<div class="tp-box"><div class="tp-box-l">저항선</div><div class="tp-box-v num" style="color:#ffb3c0">' + tpFmtPrice(st.resistance) + '</div><div class="tp-box-s num">' + tpFmtPct((st.resistance / st.last - 1) * 100) + '</div></div>' +
+        '<div class="tp-box"><div class="tp-box-l">지지선</div><div class="tp-box-v num" style="color:#86efac">' + tpFmtPrice(st.support) + '</div><div class="tp-box-s num">' + tpFmtPct((st.support / st.last - 1) * 100) + '</div></div>' +
+        '<div class="tp-box"><div class="tp-box-l">진입 계획</div><div class="tp-box-v num" style="color:#f2f6fc">없음</div><div class="tp-box-s num">ATR ' + st.atrPct.toFixed(1) + '% · 5x</div></div>' +
+      '</div>'
+    : '<div class="tp-grid4">' +
+        '<div class="tp-box"><div class="tp-box-l">1차 ' + dirKr + ' 진입가</div><div class="tp-box-v num" style="color:' + entryCol + '">' + tpFmtPrice(st.entry) + '</div><div class="tp-box-s num">' + tpFmtPct((st.entry / st.last - 1) * 100) + '</div></div>' +
+        '<div class="tp-box"><div class="tp-box-l">' + dirKr + ' 손절가</div><div class="tp-box-v num" style="color:#ffb3c0">' + tpFmtPrice(st.stop) + '</div><div class="tp-box-s num">' + tpFmtPct((st.stop / st.last - 1) * 100) + '</div></div>' +
+        '<div class="tp-box"><div class="tp-box-l">1차 ' + dirKr + ' 목표가</div><div class="tp-box-v num" style="color:#ffd79a">' + tpFmtPrice(st.target) + '</div><div class="tp-box-s num">손익비 1:' + st.rr.toFixed(1) + '</div></div>' +
+        '<div class="tp-box"><div class="tp-box-l">권장 비중</div><div class="tp-box-v num" style="color:#f2f6fc">≤' + st.marginPct + '%</div><div class="tp-box-s num">ATR ' + st.atrPct.toFixed(1) + '% · 5x</div></div>' +
+      '</div>';
 
   let html = '<div class="tp-card tp-sum">' +
     '<div class="tp-kicker"><span>3초 판단 · ' + tpEsc(code) + '</span><span class="tp-ref">참고용</span></div>' +
     '<div class="tp-sumtop">' +
       '<div class="tp-sumleft"><div class="tp-verdict ' + v.cls + '">' + v.main + '</div><div class="tp-vsub">' + v.sub + '</div></div>' +
-      '<div class="tp-sumright"><div class="tp-score num">' + st.total + '<span>/100</span></div><div class="tp-sdesc">' + tpScoreDesc(st.total) + '</div></div>' +
+      '<div class="tp-sumright"><div class="tp-score num">' + st.total + '<span>/100</span></div><div class="tp-sdesc">' + tpScoreDesc(st.total, bias) + '</div></div>' +
     '</div>' +
     '<div class="tp-pxrow"><span class="tp-px num">' + tpFmtPrice(st.last) + '</span>' +
       '<span class="tp-chg num ' + (st.chg >= 0 ? 'up' : 'down') + '">' + tpFmtChg(st.chg) + '</span>' +
       '<span class="tp-pxmeta num">' + tpTimeSrc(code) + '</span></div>' +
     '<div class="tp-badges">' +
+      '<span class="tp-bd ' + biasCls + '">' + biasTxt + '</span>' +
       '<span class="tp-bd warn">추세 ' + st.trendCnt + '/4 ' + st.trendWord + '</span>' +
       '<span class="tp-bd ' + heatCls + '">' + heatTxt + '</span>' +
       '<span class="tp-bd gray">코인 · 일봉</span></div>' +
-    '<div class="tp-grid4">' +
-      '<div class="tp-box"><div class="tp-box-l">1차 진입가</div><div class="tp-box-v num" style="color:#86efac">' + tpFmtPrice(st.entry) + '</div><div class="tp-box-s num">' + tpFmtPct((st.entry / st.last - 1) * 100) + '</div></div>' +
-      '<div class="tp-box"><div class="tp-box-l">손절가</div><div class="tp-box-v num" style="color:#ffb3c0">' + tpFmtPrice(st.stop) + '</div><div class="tp-box-s num">' + tpFmtPct((st.stop / st.last - 1) * 100) + '</div></div>' +
-      '<div class="tp-box"><div class="tp-box-l">1차 목표가</div><div class="tp-box-v num" style="color:#ffd79a">' + tpFmtPrice(st.target) + '</div><div class="tp-box-s num">손익비 1:' + st.rr.toFixed(1) + '</div></div>' +
-      '<div class="tp-box"><div class="tp-box-l">권장 비중</div><div class="tp-box-v num" style="color:#f2f6fc">≤' + st.marginPct + '%</div><div class="tp-box-s num">ATR ' + st.atrPct.toFixed(1) + '% · 5x</div></div>' +
-    '</div>' +
+    gridHtml +
     '<div class="tp-ybanner"><div class="tp-ybt">' + bannerT + '</div><div class="tp-ybs">' + bannerS + '</div></div>' +
     '<div class="tp-footnote">참고용 · 투자 권유 아님 · 5x 선물 물타기 금지</div>' +
   '</div>';
@@ -17502,11 +17585,19 @@ function tpDrawChart(){
   for (let i = start; i < end; i++){ addVal(cs[i].l); addVal(cs[i].h); }
   if (TP.toggles.ma) for (let i = start; i < end; i++){ addVal(ser.ma5[i]); addVal(ser.ma20[i]); addVal(ser.ma60[i]); addVal(ser.ma100[i]); }
   if (TP.toggles.bb) for (let i = start; i < end; i++){ addVal(ser.bb.up[i]); addVal(ser.bb.lo[i]); }
-  const refs = st ? [
+  /* 기준선 — 판정 방향(bias)과 같은 가격만 그립니다. 롱=지지·저항·익절 / 숏=숏 진입·숏 손절·숏 목표 / 관망=저항·지지 */
+  const refs = st ? (st.bias === 'short' ? [
+    { v:st.stop, label:'숏 손절', color:'#f43f5e' },
+    { v:st.entry, label:'숏 진입', color:'#60a5fa' },
+    { v:st.target, label:'숏 목표', color:'#f59e0b' }
+  ] : st.bias === 'wait' ? [
+    { v:st.resistance, label:'저항', color:'#f43f5e' },
+    { v:st.support, label:'지지', color:'#22c55e' }
+  ] : [
     { v:st.target, label:'익절', color:'#f59e0b' },
     { v:st.resistance, label:'저항', color:'#f43f5e' },
     { v:st.entry, label:'지지', color:'#22c55e' }
-  ] : [];
+  ]) : [];
   if (TP.toggles.ref) refs.forEach(r => addVal(r.v));
   if (!isFinite(vmin) || !isFinite(vmax)){ vmin = 0; vmax = 1; }
   if (vmax === vmin){ vmax = vmax * 1.02 + 1e-9; vmin = vmin * 0.98; }
@@ -17791,8 +17882,10 @@ function tpRenderScore(){
   const scores = [st.trend, st.meanrev, st.flow, st.macroS];
   const pers = scores.map(tpPState);
   const nIn = pers.filter(x => x === '진입').length, nWait = pers.filter(x => x === '대기').length, nWarn = pers.filter(x => x === '주의').length;
-  const title = tpScoreTitle(pers);
-  const advice = nIn >= 3 ? '합의 형성 · 분할 진입' : nIn >= 1 ? '선별 접근 · 보수적' : '보수적 접근';
+  const bias = st.bias || tpBiasOf(tpVerdictOf(st));
+  const title = tpScoreTitle(pers, bias);
+  const advice = bias === 'short' ? (nWarn >= 2 ? '롱 진입 회피 · 숏 관점 참고' : '보수적 접근')
+    : nIn >= 3 ? '합의 형성 · 분할 진입' : nIn >= 1 ? '선별 접근 · 보수적' : '보수적 접근';
   const sub = '4개 관점 중 ' + (nIn ? '진입 ' + nIn + ' · ' : '') + '대기 ' + nWait + ' · 주의 ' + nWarn + ' · ' + advice;
 
   const barDefs = [
