@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T09:24:49+09:00",
+  "updated_at": "2026-12-29T15:24:15+09:00",
   "source": "Yahoo Finance chart API",
   "alert": false,
   "alert_keys": [],
@@ -25,14 +25,14 @@
       "symbol": "DX-Y.NYB",
       "label": "DXY",
       "sub": "달러 인덱스",
-      "value": 106.422,
-      "prev": 106.06,
-      "change_pct": 0.341,
-      "bp": 36.2,
+      "value": 106.438,
+      "prev": 106.4,
+      "change_pct": 0.036,
+      "bp": 3.8,
       "state": "warn",
       "state_kr": "주의",
       "rule": "≥107 또는 +0.8%↑",
-      "asof": "2026-12-29T08:04:57+09:00"
+      "asof": "2026-12-29T15:14:12+09:00"
     },
     "US10Y": {
       "symbol": "^TNX",
