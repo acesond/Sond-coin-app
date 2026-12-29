@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T15:24:15+09:00",
+  "updated_at": "2026-12-29T21:24:19+09:00",
   "source": "Yahoo Finance chart API",
   "alert": false,
   "alert_keys": [],
@@ -12,27 +12,27 @@
       "symbol": "^VIX",
       "label": "VIX",
       "sub": "변동성 지수",
-      "value": 15.43,
-      "prev": 14.82,
-      "change_pct": 4.116,
-      "bp": 61.0,
+      "value": 16.0,
+      "prev": 15.43,
+      "change_pct": 3.694,
+      "bp": 57.0,
       "state": "ok",
       "state_kr": "정상",
       "rule": "≥25 또는 +15%↑",
-      "asof": "2026-12-29T06:15:01+09:00"
+      "asof": "2026-12-29T21:09:16+09:00"
     },
     "DXY": {
       "symbol": "DX-Y.NYB",
       "label": "DXY",
       "sub": "달러 인덱스",
-      "value": 106.438,
+      "value": 106.401,
       "prev": 106.4,
-      "change_pct": 0.036,
-      "bp": 3.8,
+      "change_pct": 0.001,
+      "bp": 0.1,
       "state": "warn",
       "state_kr": "주의",
       "rule": "≥107 또는 +0.8%↑",
-      "asof": "2026-12-29T15:14:12+09:00"
+      "asof": "2026-12-29T21:14:16+09:00"
     },
     "US10Y": {
       "symbol": "^TNX",
