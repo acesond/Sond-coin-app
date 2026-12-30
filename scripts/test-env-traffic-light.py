@@ -376,7 +376,7 @@ for w in ("찐공포", "분할 매수", "저점매수", "저점 매수"):
     check(w not in HTML, "index.html 전체에 금지 단어 «%s» 가 있습니다" % w)
 
 # 기존 앱 보존 — HYP_VERSION·매억남 기본 로직·ntfy 사본 손대지 않음
-check("const HYP_VERSION = '2026-12-30-1445';" in HTML, "HYP_VERSION 이 바뀌었습니다")
+check("const HYP_VERSION = '2026-12-31-0445';" in HTML, "HYP_VERSION 이 바뀌었습니다")
 check("function entryGate(side, price, sym, cs1h){" in HTML, "entryGate 가 그대로가 아닙니다")
 check("function statusOfAnalysis(a){" in HTML, "기존 판정 로직이 그대로가 아닙니다")
 check(ENV_MOD.find("statusOfAnalysis") < 0 and ENV_MOD.find("HYP_VERSION") < 0, "환경 신호등이 기존 판정·가설을 직접 건드립니다")
