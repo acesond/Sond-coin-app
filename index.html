@@ -11831,7 +11831,9 @@ function loadOrders(){
       feeMode: feeModeOf(o.feeMode), at: isNum(o.at) ? o.at : now,
       note: String(o.note || '').slice(0, 80),
       baseEntry: orderNum(o.baseEntry), hitAt: isNum(o.hitAt) ? o.hitAt : 0,
-      status: st, st: isNum(o.st) ? o.st : (isNum(o.at) ? o.at : now)
+      status: st, st: isNum(o.st) ? o.st : (isNum(o.at) ? o.at : now),
+      /* 값의 출처 — 시트를 건너온 주문의 «수동 가설 / 자동 1 / 직접 입력» 구분을 리로드 뒤에도 잃지 않게 보존 */
+      source: (o.source === 'auto1' || o.source === 'manual' || o.source === 'custom') ? o.source : ''
     };
   }).filter(o => isNum(o.price) && o.price > 0 && isNum(o.margin) && o.margin > 0 && !isOrderTestNoise(o));
   /* 미체결은 모두, 끝난 주문(체결·취소)은 최근 40건만 남겨 다른 기기와 상태를 맞춥니다 */
@@ -12146,6 +12148,9 @@ function fillOrder(id){
       /* 주문의 «감시 기준» 을 이어 받습니다 — 자동 1 주문이면 🤖 자동, 직접 넣은 주문이면 수동·재량.
          가설 기준 주문은 어느 가설인지 주문에 남아 있지 않으므로 «미지정» 으로 두고 카드에서 고릅니다(#104). */
       src: (o.source === 'auto1' ? 'auto1' : (o.source === 'custom' ? 'manual' : '')), srcAt: at,
+      /* 진입근거(시트 P열) — 주문 쪽 «manual» 은 가설 기준 주문이라 매매기록 «basis» 로는 'hyp',
+         custom(직접 입력)은 'direct' 로 옮깁니다(매매기록 src 의 manual=수동·재량과 뜻이 다름). */
+      basis: o.source === 'manual' ? 'hyp' : (o.source === 'auto1' ? 'auto1' : (o.source === 'custom' ? 'direct' : '')),
       margin: Math.round(o.margin * 100) / 100, feeMode: 'maker', feeRate: FEE_RATES.maker,
       at: at, status: 'open', memo: o.note || ('⏳ 예약주문 체결 · 지정가 ' + pxOf(o.price, o.sym)),
       snap: snap, fromOrder: o.id });
@@ -13546,6 +13551,7 @@ function syncMergeJournal(local, remote){
       w.src = best.src;
       w.srcAt = Number(best.srcAt) || 0;
       if (best.slot !== undefined) w.slot = best.slot;
+      w.basis = best.basis || '';             /* 진입근거(시트 P열)도 출처와 함께 — 옛 사본에 없으면 빈 값 */
     }
   });
   return Array.from(byId.values()).sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
@@ -14056,7 +14062,7 @@ function doOpenPosition(plan, memo, snap, margin, atArg){
   tradeLog.unshift({ id: id, sym: state.sym, code: symOf(state.sym).code, side: side,
     lev: levNow, entry: plan.entry, stop: plan.stop, t1: plan.t1, t2: plan.t2,
     slot: (srcNow === 'h1' || srcNow === 'h2' || srcNow === 'br') ? state.activeSlot : '',
-    src: srcNow, srcAt: at,
+    src: srcNow, srcAt: at, basis: tradeBasisFromSrc(srcNow),
     margin: Math.round(mg * 100) / 100,
     feeMode: feeModeOf(plan.feeMode), feeRate: feeRateOfMode(plan.feeMode),
     at: at, status: 'open', memo: memo || '', snap: sn });
@@ -15540,6 +15546,7 @@ function setTradeSrc(id, val){
   /* 가설을 고르면 그 기록의 슬롯도 함께 맞춥니다 — 카드·근거 스냅샷과 어긋나지 않게.
      자동·수동·미지정이면 슬롯을 비웁니다(진입 때 남은 가설이 그대로 보이면 오해를 부릅니다). */
   e.slot = (v === 'h1' || v === 'h2' || v === 'br') ? v : '';
+  e.basis = tradeBasisFromSrc(v); /* 진입근거(시트 P열) — 가설 → 가설, auto1 → 자동 1, manual → 직접 입력 */
   saveTradeLog();                 /* localStorage + 시트 _JournalJSON (1.2초 모아 올리기) */
   renderJournal();
   toast('출처 저장', (e.code || symOf(e.sym).code) + ' ' + kst(e.at, true) + ' 기록을 «' + TRADE_SRC_KR[v] + '» 로 표시했습니다 — 폰·PC 시트에 함께 저장됩니다.');
@@ -15552,6 +15559,12 @@ function tradeSrcFromPlan(){
   const slot = String(state.activeSlot || '');
   if (slot === 'h1' || slot === 'h2' || slot === 'br') return slot;
   return s === 'manual' ? 'manual' : '';
+}
+/* 진입근거(시트 P열 «진입근거») — 매매기록 출처(src)를 시트에 보여 줄 세 가지 근거로 옮깁니다.
+   가설 슬롯(h1·h2·br) → 'hyp', 🤖 자동 1 → 'auto1', 수동·재량 → 'direct', 미지정 → '' */
+function tradeBasisFromSrc(v){
+  return (v === 'h1' || v === 'h2' || v === 'br') ? 'hyp'
+    : (v === 'auto1' ? 'auto1' : (v === 'manual' ? 'direct' : ''));
 }
 function startMemoEdit(btn){
   const id = btn.dataset.jmemo;

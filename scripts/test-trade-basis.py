@@ -50,6 +50,7 @@ function escHtml(s){
 const SYMBOLS = [{ id:'BTCUSDT', code:'BTC', dp:1 }, { id:'DOGEUSDT', code:'DOGE', dp:5 }];
 function symOf(id){ return SYMBOLS.find(s => s.id === id) || SYMBOLS[0]; }
 function tradeSrcFromPlan(){ return ''; }   /* 진입 출처(#104) — test-trade-src.py 가 따로 검증 */
+function tradeBasisFromSrc(v){ return (v === 'h1' || v === 'h2' || v === 'br') ? 'hyp' : (v === 'auto1' ? 'auto1' : (v === 'manual' ? 'direct' : '')); }   /* 진입근거(2026-12-31) — test-entry-basis.py 가 따로 검증 */
 function fmtN(n, d){
   if (!isNum(n)) return '—';
   const s = Math.abs(n).toFixed(d), p = s.split('.');

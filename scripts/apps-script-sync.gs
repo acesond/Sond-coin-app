@@ -51,6 +51,10 @@
  *   · 열쇠를 만들기 전에는 예전처럼 동작합니다 — 앱·스크립트가 먼저 열쇠를 보내게 바꿔 두고, 마지막에 켜는 순서입니다.
  *   · 열쇠를 바꾸려면 setupSyncKey 를 다시 실행(예전 열쇠는 즉시 무효). 급할 때 끄기: disableSyncKey.
  *   · 새 권한이 필요 없습니다(시트·Utilities 만 씀) — 붙여넣고 '배포 관리 → 수정 → 새 버전'이면 주소도 그대로입니다.
+ *
+ * v5 (2026-12-31 추가): 매매기록 표에 진입근거(P열) — 매매 1건의 기록 JSON 에 있는 basis 값을 사람이 읽는 말로 보여 줍니다
+ *   · hyp = «가설», auto1 = «자동 1», direct = «직접 입력», 값이 없으면 빈 칸(예전 기록은 손대지 않아 그대로 빈 칸입니다).
+ *   · _JournalJSON 원본은 바꾸지 않고 매매기록 표만 16열로 넓힙니다 — 열쇠·기존 기록은 그대로입니다.
  */
 
 const SCHEMA_VERSION = 2;
@@ -83,7 +87,7 @@ const APP_URL = 'https://acesond.github.io/Sond-coin-app/';
 const JOURNAL_HEADERS = [
   '번호', '진입일시(KST)', '청산일시(KST)', '종목', '방향', '레버리지',
   '진입가', '청산가', '증거금(USDT)', '손익(USDT)', 'ROE(%)',
-  '결과', '청산사유', '메모', '기록ID'
+  '결과', '청산사유', '메모', '기록ID', '진입근거'
 ];
 
 const ORDER_HEADERS = [
@@ -512,7 +516,8 @@ function renderJournal_(ss, st) {
       resultLabel_(e),
       reasonLabel_(e),
       String(e.memo || ''),
-      String(e.id || '')
+      String(e.id || ''),
+      entryBasisLabel_(e)
     ]);
   });
 
@@ -524,7 +529,7 @@ function renderJournal_(ss, st) {
     .setFontWeight('bold').setFontColor('#ffffff').setBackground('#1f2937')
     .setHorizontalAlignment('center').setVerticalAlignment('middle');
   sh.setFrozenRows(1);
-  const widths = [44, 132, 132, 84, 54, 72, 104, 104, 106, 104, 78, 78, 210, 330, 200];
+  const widths = [44, 132, 132, 84, 54, 72, 104, 104, 106, 104, 78, 78, 210, 330, 200, 96];
   widths.forEach((w, i) => sh.setColumnWidth(i + 1, w));
   sh.getRange(2, 1, Math.max(rows.length - 1, 1), 1).setHorizontalAlignment('center');
   sh.getRange(2, 5, Math.max(rows.length - 1, 1), 2).setHorizontalAlignment('center');
@@ -634,6 +639,16 @@ function normalizeAsset_(a) {
     ws = [{ id: 'wd-legacy', at: Date.now(), usd: round2_(total), memo: '(합계로만 기록된 출금)' }];
   }
   return { initial: round2_(initial), withdrawals: ws };
+}
+
+/* 진입근거(P열) — 기록 JSON 의 basis(hyp·auto1·direct)를 시트에 보여 줄 말로 옮깁니다.
+   값이 없는 예전 기록은 빈 칸('') — 32건 기존 기록은 손대지 않습니다. */
+function entryBasisLabel_(e) {
+  const b = e && e.basis;
+  if (b === 'hyp') return '가설';
+  if (b === 'auto1') return '자동 1';
+  if (b === 'direct') return '직접 입력';
+  return '';
 }
 
 function cleanEntry_(e) {
