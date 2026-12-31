@@ -131,9 +131,9 @@ r = candRROf('XRPUSDT', st(2, true), ana('XRPUSDT', 'long'), { ok:true, h:{}, rr
 ok('A-13 가설 값 없으면 자동 1 폴백', r && r.src === '자동 1' && r.rr === 3.1, r && (r.src + ' ' + f2(r.rr)));
 reset();
 
-/* 표기 */
-ok('A-14 칩 문구 «손익비 3.45:1»', candRrTxt({ rr: 3.4521, r1: 1.85, r2: 3.4521 }) === '손익비 3.45:1', candRrTxt({ rr: 3.4521 }));
-ok('A-15 비후보 문구는 빈 문자열', candRrTxt(null) === '' && candRrTxt(undefined) === '', '');
+/* 표기 — 2027-01-01 «가설·자동 4개 수치» 2줄 미니 표: 손익비 칸 «3.45:1» · 예상% 칸 «+2.88%» */
+ok('A-14 손익비 칸 «3.45:1»', candRrNum({ rr: 3.4521, r1: 1.85, r2: 3.4521 }) === '3.45:1', candRrNum({ rr: 3.4521 }));
+ok('A-15 값이 없는 칸은 —', candRrNum(null) === '—' && candRrNum(undefined) === '—' && candRrPct(null) === '—', '');
 ok('A-16 길게 누르면 1차·2차', (() => { const t = candRrTitle({ rr: 3.45, r1: 1.85, r2: 3.45, src: '가설' }); return t.indexOf('1차 1.85:1') >= 0 && t.indexOf('2차 3.45:1') >= 0 && t.indexOf('대표 3.45:1') >= 0; })(), '');
 
 /* ---------- B) 정렬 ---------- */
@@ -260,29 +260,39 @@ def has(x):
     return x in HTML
 
 
-# C) 화면 — 칩 아래 손익비 줄
-ctest('C-1 칩에 손익비 줄(.crr)을 그린다',
-      has("""'<span class="crr" aria-hidden="true"></span>'"""), '')
+# C) 화면 — 칩 아래 «가설·자동 4개 수치» 2줄 미니 표
+ctest('C-1 칩에 가설·자동 4개 수치 표(.crr)를 그린다',
+      has('<span class="crr" aria-hidden="true"><span class="k hyp">가설</span><span class="rr hyp">—</span><span class="pc hyp">—</span><span class="k auto">자동</span><span class="rr auto">—</span><span class="pc auto">—</span></span>'), '')
 ctest('C-2 그린 뒤 상태 계산에서 채운다',
-      has('const cr = b.querySelector(\'.crr\');') and has('cr.textContent = candRrTxt(cand);'), '')
-ctest('C-3 후보가 아니면 비움(빈 문자열)', has("cr.textContent = candRrTxt(cand);") and has("if (!c || !isNum(c.rr)) return '';") and has("const rr = '손익비 ' + c.rr.toFixed(2) + ':1';"), '')
-ctest('C-4 3:1 충족은 초록(.ok)',
-      has("cr.classList.toggle('ok', !!(cand && isNum(cand.rr) && cand.rr >= 3));") and has('.chip .crr.ok{'), '')
-ctest('C-5 빈 줄은 자리를 차지하지 않음', has('.chip .crr:not(:empty){display:inline-block}'), '')
-ctest('C-6 길게 누르면 1차·2차(title)', has("const rrt = cand ? ' · ' + candRrTitle(cand) : '';") and has("b.title = (trd[id] ?"), '')
+      has('const cr = b.querySelector(\'.crr\');') and has('const rows = chipRRsOf(st);') and
+      has('rr.textContent = candRrNum(c);') and has('pc.textContent = candRrPct(c);'), '')
+ctest('C-3 후보가 아니면 표를 숨긴다(.on 없음 — 자리 차지 안 함)',
+      has("cr.classList.toggle('on', !!rows);") and has('.chip .crr{display:none;') and has('.chip .crr.on{display:grid}'), '')
+ctest('C-4 3:1 충족은 손익비 칸 초록(.rr.ok)',
+      has("rr.classList.toggle('ok', !!(c && isNum(c.rr) && c.rr >= 3));") and has('.chip .crr .rr.ok{color:#4ade80}'), '')
+ctest('C-5 빈 칸(—)은 흐리게', has(".chip .crr .na{color:rgba(255,255,255,.4)") and
+      has("rr.classList.toggle('na', !(c && isNum(c.rr)));") and has("pc.classList.toggle('na', !(c && isNum(c.pct) && c.pct > 0));"), '')
+ctest('C-6 길게 누르면 가설·자동 각각 1차·2차(title)',
+      has("const rrt = rows ? [rows.hyp, rows.auto].filter(Boolean).map(c => ' · ' + candRrTitle(c)).join('') : '';") and has("b.title = (trd[id] ?"), '')
 ctest('C-7 작은 미니 탭(.psym)에는 넣지 않음',
       'class="crr"' in HTML and HTML.count('class="crr"') == 1, HTML.count('class="crr"'))
-ctest('C-8 순서 설명 문구 갱신',
-      has('<b>진입 중 포지션 → 3/3 타점 도달(손익비 순) → 2/3 대기(손익비 순) → 자동 1 도달(손익비 순) → 바이낸스 선물 24시간 거래대금 순(6종목)</b>') and
-      has('타점 순위가 높은 종목을 손익비보다 먼저 앞에 두고, 같은 타점 안에서만 손익비를 비교합니다.') and
-      has('후보 칩은 종목 이름 아래 <b>손익비 3.45:1</b>'), '')
-ctest('C-9 정렬 함수가 타점 등급 → 손익비 순으로',
+ctest('C-8 순서 설명 문구 갱신 — 진입 가능 먼저 · 가설/자동 두 줄 · 점 설명',
+      has('<b>진입 가능 → 진입 중 포지션(최근 진입 순) → 3/3 타점 도달(손익비 순) → 2/3 대기(손익비 순) → 자동 1 도달(손익비 순) → 바이낸스 선물 24시간 거래대금 순(6종목)</b>') and
+      has('<b>진입 가능</b>(멀티프레임 ✅ 지금 진입 가능 또는 자동 1 ✅ 지금 진입 조건 충족)인 종목이 항상 맨 앞에 서고') and
+      has('<b>가설 4.82:1 +7.35%</b>') and has('<b>자동 3.10:1 +5.20%</b>') and
+      has('🟢 초록 점 = <b>진입 가능</b>') and has('진입 가능한 종목은 맨 앞에 서고 초록 불은 깜빡임 없이 계속 켜져 있습니다'), '')
+ctest('C-9 정렬 함수가 진입 가능 먼저 → 타점 등급 → 손익비 순으로',
+      has('const goList = SYMBOLS.filter(s => isGoSym(s.id)).sort((a, b) =>') and
+      has('return goList.concat(head, rest.slice().sort((a, b) =>') and
       has('(tier(a.id) - tier(b.id)) || (rr(b.id) - rr(a.id)) || (lvl(b.id) - lvl(a.id)) || (idx[a.id] - idx[b.id])') and
       has('if (st.level >= 3) return 0;') and has('if (st.level === 2) return 1;') and has('if (st.a1) return 2;'), '')
-ctest('C-10 후보 판정은 점과 같은 기준(level>=2 || a1)',
-      has('function candRROf(sym, st, a, v){') and has('!(st.level >= 2 || st.a1)'), '')
-ctest('C-11 applySymStatus 가 후보 손익비를 상태에 담는다',
-      has('sel.cand = candRROf(state.sym, sel, selAna, ai.v);') and has('map[s.id].cand = candRROf(s.id, map[s.id], aa, ai.v);'), '')
+ctest('C-10 후보 판정은 점과 같은 기준(level>=2 || a1 || go)',
+      has('function candRROf(sym, st, a, v){') and has('!(st.level >= 2 || st.a1 || st.go)'), '')
+ctest('C-11 applySymStatus 가 후보 손익비·가설·자동·진입 가능을 상태에 담는다',
+      has('sel.cand = candRROf(state.sym, sel, selAna, ai.v);') and has('map[s.id].cand = candRROf(s.id, map[s.id], aa, ai.v);') and
+      has('sel.hyp = hypCandOf(state.sym, sel, selAna);') and has('sel.auto = autoCandOf(ai.v);') and
+      has('map[s.id].hyp = hypCandOf(s.id, map[s.id], aa);') and has('map[s.id].auto = autoCandOf(ai.v);') and
+      has('sel.go = !!(sel.mfGo || sel.autoGo);'), '')
 ctest('C-12 자동 1 판정을 한 번만 계산(점·손익비 공용)',
       has('function auto1InfoOf(ctx, a){') and has('function auto1HitOf(ctx, a){\n  return auto1InfoOf(ctx, a).hit;'), '')
 

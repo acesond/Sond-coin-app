@@ -89,8 +89,8 @@ ok('C-4 범례 설명 11px 이상', (css_size('.legend-easy') or 0) >= 11, css_s
 m = re.search(r'<details class="chip-easy" id="chipEasy"( open)?><summary>([^<]+)</summary>', HTML)
 ok('D-1 칩 설명은 <details> — 기본 접힘', m and m.group(1) is None, m and m.group(0)[:80])
 ok('D-2 접힌 제목이 무엇인지 알려 줌', m and '읽는 법' in m.group(2), m and m.group(2))
-ok('D-3 설명 문구는 그대로',
-   '<b>진입 중 포지션 → 3/3 타점 도달(손익비 순) → 2/3 대기(손익비 순) → 자동 1 도달(손익비 순) → 바이낸스 선물 24시간 거래대금 순(6종목)</b>' in HTML, '')
+ok('D-3 설명 문구는 그대로(2027-01-01 진입 가능 먼저 반영)',
+   '<b>진입 가능 → 진입 중 포지션(최근 진입 순) → 3/3 타점 도달(손익비 순) → 2/3 대기(손익비 순) → 자동 1 도달(손익비 순) → 바이낸스 선물 24시간 거래대금 순(6종목)</b>' in HTML, '')
 
 # ── E) 화면에 보이는 개발 메모 ──
 sc = HTML.find('<script>', HTML.find('</style>'))

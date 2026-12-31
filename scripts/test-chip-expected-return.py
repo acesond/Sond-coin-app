@@ -142,8 +142,8 @@ ok('A-8 자동 1 도 1차가 대표면 1차 기준', r && r.rr === 6.0 && r.pct 
 
 /* 예상 수익률이 없거나 반대쪽(<=0)이면 값은 담되 표기에서는 숨긴다 */
 r = candRROf('XRPUSDT', st(0, true), ana('XRPUSDT', 'long'), { ok:true, h:{}, rrE1:0.5, rrE2:3.1, pctE1:1.0, pctE2:-2.0 });
-ok('A-9 반대쪽 목표가(음수)면 표기는 손익비만', r && r.src === '자동 1' && !(r.pct > 0) &&
-   candRrTxt(r) === '손익비 3.10:1', r && JSON.stringify(candRrTxt(r)));
+ok('A-9 반대쪽 목표가(음수)면 예상% 칸은 — · 손익비 칸은 3.10:1', r && r.src === '자동 1' && !(r.pct > 0) &&
+   candRrNum(r) === '3.10:1' && candRrPct(r) === '—', r && JSON.stringify([candRrNum(r), candRrPct(r)]));
 
 /* 후보가 아니면 아무것도 그리지 않는다 */
 ok('A-10 비후보는 null', candRROf('BTCUSDT', st(0), ana('BTCUSDT', 'long'), null) === null, '');
@@ -165,14 +165,16 @@ ok('A-11 손익비 순서 ≠ 예상 수익률 순서 (칩만으로 비교하는
    rrOrder + ' / ' + pctOrder);
 
 /* ---------- B) 표기 ---------- */
-ok('B-1 두 줄 «손익비 3.45:1» / «예상 +2.88%»',
-   candRrTxt({ rr:3.4521, r1:1.85, r2:3.4521, pct:2.88 }) === '손익비 3.45:1\n예상 +2.88%',
-   JSON.stringify(candRrTxt({ rr:3.4521, pct:2.88 })));
+ok('B-1 한 줄 칸 «3.45:1» / «+2.88%»',
+   candRrNum({ rr:3.4521, r1:1.85, r2:3.4521, pct:2.88 }) === '3.45:1' &&
+   candRrPct({ rr:3.4521, r1:1.85, r2:3.4521, pct:2.88 }) === '+2.88%',
+   candRrNum({ rr:3.4521 }) + ' / ' + candRrPct({ rr:3.4521, pct:2.88 }));
 ok('B-2 소수 둘째 자리 고정(작은 변동폭도 보이게)',
-   candRrTxt({ rr:3.0, pct:2.1 }) === '손익비 3.00:1\n예상 +2.10%', JSON.stringify(candRrTxt({ rr:3.0, pct:2.1 })));
-ok('B-3 예상 수익률이 없으면 손익비 한 줄', candRrTxt({ rr:3.45 }) === '손익비 3.45:1', JSON.stringify(candRrTxt({ rr:3.45 })));
-ok('B-4 비후보(null)는 빈 문자열', candRrTxt(null) === '' && candRrTxt(undefined) === '', '');
-ok('B-5 0%·음수는 숨김', candRrTxt({ rr:2.0, pct:0 }) === '손익비 2.00:1' && candRrTxt({ rr:2.0, pct:-3 }) === '손익비 2.00:1', '');
+   candRrNum({ rr:3.0 }) === '3.00:1' && candRrPct({ rr:3.0, pct:2.1 }) === '+2.10%',
+   candRrNum({ rr:3.0 }) + ' / ' + candRrPct({ rr:3.0, pct:2.1 }));
+ok('B-3 예상 수익률이 없으면 예상% 칸은 —', candRrPct({ rr:3.45 }) === '—', candRrPct({ rr:3.45 }));
+ok('B-4 값이 없으면(null·undefined) — 칸', candRrNum(null) === '—' && candRrNum(undefined) === '—' && candRrPct(null) === '—' && candRrPct(undefined) === '—', '');
+ok('B-5 0%·음수는 — 칸', candRrPct({ rr:2.0, pct:0 }) === '—' && candRrPct({ rr:2.0, pct:-3 }) === '—', '');
 
 /* 길게 누르면(title) 기준까지 안내 — 1배 변동률·어느 목표가인지 */
 const tt = candRrTitle({ rr:3.70, r1:3.03, r2:3.70, pct:2.88, tgt:'2차', src:'가설' });
@@ -207,13 +209,14 @@ def rule(sel):
 
 # C) 화면 — 칩 알약 두 줄 · 칩 높이 균일 · 범례 · 자동 1 pctE
 crr = rule('.chip .crr')
-ctest('C-1 예상 수익률이 줄바꿈으로 두 줄 (white-space:pre-line)', 'white-space:pre-line' in crr, crr[:80])
-ctest('C-2 알약 글씨는 왼쪽 정렬', 'text-align:left' in crr, '')
+ctest('C-1 가설·자동 두 줄 미니 표 (2행 3열 그리드)',
+      'grid-template-columns:auto 6.6ch 7ch' in crr and has('.chip .crr.on{display:grid}'), crr[:90])
+ctest('C-2 표 글씨는 왼쪽 정렬', 'text-align:left' in crr, '')
 ctest('C-3 칩 높이는 늘어나 균일 (.chips 에 align-items 지정 없음)',
       'align-items' not in rule('.chips') and 'display:flex' in rule('.chips'), rule('.chips')[:80])
-ctest('C-4 후보가 아니면 알약이 자리를 차지하지 않음', has('.chip .crr:not(:empty){display:inline-block}'), '')
-ctest('C-5 3:1 충족 초록은 그대로', has('.chip .crr.ok{') and has("cr.classList.toggle('ok', !!(cand && isNum(cand.rr) && cand.rr >= 3));"), '')
-ctest('C-6 candRROf 가 pct·tgt 를 돌려준다',
+ctest('C-4 후보가 아니면 표가 자리를 차지하지 않음', crr.strip().startswith('display:none') and has("cr.classList.toggle('on', !!rows);"), '')
+ctest('C-5 3:1 충족 초록은 그대로 (.rr.ok)', has('.chip .crr .rr.ok{color:#4ade80}') and has("rr.classList.toggle('ok', !!(c && isNum(c.rr) && c.rr >= 3));"), '')
+ctest('C-6 candMetricOf 가 pct·tgt 를 돌려준다',
       has("pct:isNum(pct) ? pct : NaN") and has("tgt:useR2 ? '2차' : '1차'"), '')
 ctest('C-7 가설 경로 — reward/entry 로 계산',
       has('if (isNum(c.rew1)) p1 = c.rew1 / pl.entry * 100;') and
@@ -223,13 +226,15 @@ ctest('C-8 자동 1 경로 — 판정의 pctE1·pctE2 를 쓴다 (진입 구간�
 ctest('C-9 자동 1 판정이 pctE1·pctE2 를 계산해 돌려준다',
       has('const pctE1 = (isNum(h.entry) && h.entry > 0 && isNum(h.t1)) ? (side === \'long\' ? h.t1 - h.entry : h.entry - h.t1) / h.entry * 100 : NaN;') and
       has('rrE1, rrE2, pctE1, pctE2, rrN1'), '')
-ctest('C-10 범례 한 줄 — «같은 대표 목표가까지의 가격 변동률»(1배 기준)',
-      has('그 아래 <b>예상 +2.9%</b> 는 손익비와 <b>같은 대표 목표가까지의 가격 변동률</b>') and
+ctest('C-10 범례 — 가설·자동 줄과 «같은 대표 목표가까지의 가격 변동률»(1배 기준)',
+      has('<b>가설 4.82:1 +7.35%</b>') and has('<b>자동 3.10:1 +5.20%</b>') and
+      has('예상%는 손익비와 <b>같은 대표 목표가까지의 가격 변동률</b>') and
       has('(1배 기준 · 레버리지·증거금 미반영)') and
       has('손익비가 낮아도 변동폭이 큰 종목이 수익이 더 큽니다'), '')
-ctest('C-11 칩 폭 — 알약은 칩 안쪽 여백 안(패딩 유지)', 'padding:1px 5px' in crr, '')
-ctest('C-12 aria-label·title 에 예상 수익률 포함(candRrTitle 경유)',
-      has("const rrt = cand ? ' · ' + candRrTitle(cand) : '';") and has("b.setAttribute('aria-label'"), '')
+ctest('C-11 칩 폭 — 표는 칩 안쪽 여백 안(패딩 유지)', 'padding:3px 5px' in crr, '')
+ctest('C-12 aria-label·title 에 가설·자동 예상 수익률 포함(candRrTitle 경유)',
+      has("const rrt = rows ? [rows.hyp, rows.auto].filter(Boolean).map(c => ' · ' + candRrTitle(c)).join('') : '';") and
+      has("b.setAttribute('aria-label'"), '')
 
 passed = sum(1 for r in rows if r['pass'])
 for r in rows:
