@@ -17,8 +17,8 @@
         · 정각 마감 전(진행봉만) → 대기 · 손익비 3:1 미달 → 대기
         · 진입가 미도달(근접) · 가설 무효 · 근거 2/3 · 관망 → 알림 없음
    B) 알림 본문 — 종목·방향·확인봉 시각/형태·현재가·진입/손절/1·2차 목표·손익비
-   C) 쿨다운 독립 — 「타점 도달」 알림이 먼저 간 뒤에도 1H 마감 알림은 따로 오고,
-      한쪽 쿨다운을 지워도 다른 쪽은 그대로 남는다(키가 겹치지 않음)
+   C) 쿨다운 독립 — 2027-01-01 기본은 «타점 도달»을 끄고 1H 마감만 발송 · --include-touch 로 타점까지
+      (「타점 도달」과 1H 마감은 서로 다른 쿨다운 키 — 한쪽을 지워도 다른 쪽은 그대로 남음)
 
    네트워크·실제 거래소 호출 없음(가짜 시세·가짜 발송).
 """
@@ -391,10 +391,10 @@ def fake_send(title, body, **kw):
     return {"status": 200, "body": "ok"}
 
 
-def run_main(path):
+def run_main(path, extra=None):
     """main() 콘솔 출력은 테스트 결과만 보이게 삼킵니다."""
     with contextlib.redirect_stdout(io.StringIO()):
-        return ntfy.main(["--state", path, "--quiet"])
+        return ntfy.main(["--state", path, "--quiet"] + list(extra or []))
 
 
 ntfy.scan = lambda feed, verbose=True: FAKE
@@ -402,39 +402,76 @@ ntfy.scan_orders = lambda feed, verbose=True: {"ok": False, "supported": False, 
                                                "alerts": [], "errors": [], "why": "테스트"}
 ntfy.send_ntfy = fake_send
 
+# 2027-01-01 성훈님 지시: «타점도달은 끄고 지금진입가능만 받자»
+#   기본 실행에서는 3/3 «타점 도달» 푸시를 보내지 않고, 1H 마감 «✅ 지금 진입 가능»만 보냅니다.
 tmpdir = tempfile.mkdtemp()
 state_path = os.path.join(tmpdir, "state.json")
 code1 = run_main(state_path)
 run1 = list(sent_log)
-ok("C-1 첫 실행 — 타점 + 1H 마감이 각각 발송",
-   code1 == 0 and any(t.startswith("BTC") and "3/3" in t for t in run1)
-   and "[1H 마감] BTC 숏 지금 진입 가능" in run1
-   and "[1H 마감] XRP 롱 지금 진입 가능" in run1 and len(run1) == 3, run1)
-ok("C-2 첫 실행 — 쿨다운 키가 분리돼 저장됨(타점 · gonow)",
-   all(k in json.load(open(state_path, encoding='utf-8'))["alerts"]
-       for k in ("BTCUSDT:short", "gonow:BTCUSDT:short", "gonow:XRPUSDT:long")))
+ok("C-1 첫 실행(기본) — 타점 도달은 끄고 1H 마감 2건만 발송",
+   code1 == 0 and "[1H 마감] BTC 숏 지금 진입 가능" in run1
+   and "[1H 마감] XRP 롱 지금 진입 가능" in run1 and len(run1) == 2
+   and not any("3/3" in t for t in run1), run1)
+_keys1 = json.load(open(state_path, encoding='utf-8'))["alerts"]
+ok("C-2 첫 실행 — gonow 쿨다운 키만 저장(타점 도달 키 없음)",
+   "gonow:BTCUSDT:short" in _keys1 and "gonow:XRPUSDT:long" in _keys1
+   and "BTCUSDT:short" not in _keys1, sorted(_keys1))
 
 sent_log.clear()
 run_main(state_path)
 ok("C-3 두 번째 실행(60분 쿨다운) — 아무것도 안 옴", sent_log == [], sent_log)
 
-# 「타점 도달」 쿨다운만 지운다 — 1H 마감 알림은 여전히 쿨다운
+# 「1H 마감」 BTC 쿨다운만 지운다 — BTC 1H 마감만다시 오고 XRP 는 그대로 대기
 st = json.load(open(state_path, encoding='utf-8'))
-del st["alerts"]["BTCUSDT:short"]
+del st["alerts"]["gonow:BTCUSDT:short"]
 json.dump(st, open(state_path, "w", encoding="utf-8"), ensure_ascii=False)
 sent_log.clear()
 run_main(state_path)
-ok("C-4 타점 쿨다운만 해제 — 타점만 다시 오고 1H 마감은 그대로 대기",
-   len(sent_log) == 1 and "3/3" in sent_log[0] and "[1H 마감]" not in sent_log[0], sent_log)
+ok("C-4 1H 마감 BTC 쿨다운만 해제 — BTC 1H 마감 1건만 다시 옴(타점 도달·XRP 없음)",
+   sent_log == ["[1H 마감] BTC 숏 지금 진입 가능"], sent_log)
 
-# 이번엔 「1H 마감」 쿨다운만 지운다 — 타점은 다시 쿨다운
+# 이번엔 XRP 쿨다운만 지운다
 st = json.load(open(state_path, encoding='utf-8'))
-del st["alerts"]["gonow:BTCUSDT:short"]
 del st["alerts"]["gonow:XRPUSDT:long"]
 json.dump(st, open(state_path, "w", encoding="utf-8"), ensure_ascii=False)
 sent_log.clear()
 run_main(state_path)
-ok("C-5 1H 마감 쿨다운만 해제 — 1H 마감만 다시 오고 타점은 그대로 대기",
+ok("C-5 1H 마감 XRP 쿨다운만 해제 — XRP 1H 마감 1건만", sent_log == ["[1H 마감] XRP 롱 지금 진입 가능"], sent_log)
+
+# --include-touch — 예전처럼 «타점 도달»까지 함께 (타점 · 1H 마감 쿨다운 키 분리)
+state_touch = os.path.join(tmpdir, "state_touch.json")
+sent_log.clear()
+code6 = run_main(state_touch, ["--include-touch"])
+run6 = list(sent_log)
+ok("C-6 --include-touch 첫 실행 — 타점 도달 + 1H 마감이 각각 발송(3건)",
+   code6 == 0 and any(t.startswith("BTC") and "3/3" in t for t in run6)
+   and "[1H 마감] BTC 숏 지금 진입 가능" in run6
+   and "[1H 마감] XRP 롱 지금 진입 가능" in run6 and len(run6) == 3, run6)
+ok("C-7 --include-touch — 쿨다운 키가 분리돼 저장됨(타점 · gonow)",
+   all(k in json.load(open(state_touch, encoding='utf-8'))["alerts"]
+       for k in ("BTCUSDT:short", "gonow:BTCUSDT:short", "gonow:XRPUSDT:long")))
+
+sent_log.clear()
+run_main(state_touch, ["--include-touch"])
+ok("C-8 --include-touch 두 번째 실행(60분 쿨다운) — 아무것도 안 옴", sent_log == [], sent_log)
+
+# 「타점 도달」 쿨다운만 지운다 — 타점만 다시 오고 1H 마감은 여전히 쿨다운
+st = json.load(open(state_touch, encoding='utf-8'))
+del st["alerts"]["BTCUSDT:short"]
+json.dump(st, open(state_touch, "w", encoding="utf-8"), ensure_ascii=False)
+sent_log.clear()
+run_main(state_touch, ["--include-touch"])
+ok("C-9 타점 쿨다운만 해제 — 타점만 다시 오고 1H 마감은 그대로 대기",
+   len(sent_log) == 1 and "3/3" in sent_log[0] and "[1H 마감]" not in sent_log[0], sent_log)
+
+# 이번엔 「1H 마감」 쿨다운만 지운다 — 타점은 다시 쿨다운
+st = json.load(open(state_touch, encoding='utf-8'))
+del st["alerts"]["gonow:BTCUSDT:short"]
+del st["alerts"]["gonow:XRPUSDT:long"]
+json.dump(st, open(state_touch, "w", encoding="utf-8"), ensure_ascii=False)
+sent_log.clear()
+run_main(state_touch, ["--include-touch"])
+ok("C-10 1H 마감 쿨다운만 해제 — 1H 마감만 다시 오고 타점은 그대로 대기",
    len(sent_log) == 2 and all(t.startswith("[1H 마감]") for t in sent_log), sent_log)
 
 # ---------------------------------------------------------------- 출력
