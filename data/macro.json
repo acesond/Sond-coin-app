@@ -1,9 +1,10 @@
 {
-  "updated_at": "2026-12-31T03:25:32+09:00",
+  "updated_at": "2026-12-31T09:26:01+09:00",
   "source": "Yahoo Finance chart API",
   "alert": false,
   "alert_keys": [],
   "warn_keys": [
+    "VIX",
     "DXY",
     "US10Y"
   ],
@@ -12,40 +13,40 @@
       "symbol": "^VIX",
       "label": "VIX",
       "sub": "변동성 지수",
-      "value": 16.72,
+      "value": 16.82,
       "prev": 15.55,
-      "change_pct": 7.524,
-      "bp": 117.0,
-      "state": "ok",
-      "state_kr": "정상",
+      "change_pct": 8.167,
+      "bp": 127.0,
+      "state": "warn",
+      "state_kr": "주의",
       "rule": "≥25 또는 +15%↑",
-      "asof": "2026-12-31T03:10:16+09:00"
+      "asof": "2026-12-31T06:15:01+09:00"
     },
     "DXY": {
       "symbol": "DX-Y.NYB",
       "label": "DXY",
       "sub": "달러 인덱스",
-      "value": 106.96,
+      "value": 106.981,
       "prev": 106.81,
-      "change_pct": 0.14,
-      "bp": 15.0,
+      "change_pct": 0.16,
+      "bp": 17.1,
       "state": "warn",
       "state_kr": "주의",
       "rule": "≥107 또는 +0.8%↑",
-      "asof": "2026-12-31T03:15:29+09:00"
+      "asof": "2026-12-31T08:04:56+09:00"
     },
     "US10Y": {
       "symbol": "^TNX",
       "label": "미 10년물",
       "sub": "미 국채 수익률",
-      "value": 5.062,
+      "value": 5.056,
       "prev": 5.064,
-      "change_pct": -0.039,
-      "bp": -0.2,
+      "change_pct": -0.158,
+      "bp": -0.8,
       "state": "warn",
       "state_kr": "주의",
       "rule": "≥5.2% 또는 +10bp↑",
-      "asof": "2026-12-31T03:10:24+09:00"
+      "asof": "2026-12-31T04:59:54+09:00"
     }
   },
   "rules": {
