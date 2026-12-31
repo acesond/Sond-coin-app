@@ -103,7 +103,7 @@ ok("타이밍 모듈이 store() 를 건드리지 않음 — 표시 전용(ctx.re
 for core in ("entryGate", "statusOfAnalysis", "buildAnalysis", "HYP_VERSION"):
     ok("타이밍 모듈이 기존 판정(%s)을 직접 호출하지 않음" % core, re.search(r"\b%s\s*\(" % core, TP_MOD) is None or core == "HYP_VERSION")
 ok("기존 핵심 로직 보존 — HYP_VERSION · entryGate · statusOfAnalysis · buildAnalysis",
-   "const HYP_VERSION = '2026-12-31-0745';" in HTML and "function entryGate(side, price, sym, cs1h){" in HTML and
+   "const HYP_VERSION = '2026-12-31-0945';" in HTML and "function entryGate(side, price, sym, cs1h){" in HTML and
    "function statusOfAnalysis(a){" in HTML and "function buildAnalysis(" in HTML)
 ok("참고용 문구 — 모듈에 '참고용' 존재", "참고용" in TP_MOD)
 ok("5x 선물 물타기 금지 문구 — 모듈·화면 모두", "물타기 금지" in TP_MOD and TP_MOD.count("물타기 금지") >= 8)
