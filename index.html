@@ -101,12 +101,10 @@ body{
 /* 미니 종목 버튼에도 같은 상태 색 */
 .psym{display:inline-flex; align-items:center; gap:3px}
 .psym .st{width:5px; height:5px; border-radius:50%; display:none; flex:none; background:var(--dim2)}
-.psym.st2{border-color:rgba(245,158,11,.85); background:rgba(245,158,11,.15); color:#ffdca8}
+/* 타점 도달 3/3 — 빨간 불(상시 점등). 2/3 대기 주황 불은 2027-01-01 제거 */
 .psym.st3{border-color:rgba(244,63,94,.92); background:rgba(244,63,94,.17); color:#ffd7df; box-shadow:0 0 10px -4px rgba(244,63,94,.9)}
-.psym.st2 .st, .psym.st3 .st{display:block}
-.psym.st2 .st{background:#f59e0b}
-.psym.st3 .st{background:#f43f5e; animation:stDot 1.4s infinite}
-.psym.on.st2, .psym.on.st3{color:#fff; box-shadow:0 0 0 1.5px rgba(255,255,255,.5)}
+.psym.st3 .st{display:block; background:#f43f5e; box-shadow:0 0 5px rgba(244,63,94,.9)}
+.psym.on.st3{color:#fff; box-shadow:0 0 0 1.5px rgba(255,255,255,.5)}
 /* 매매 중 종목 — 맨 앞 정렬 + 하늘색 포인트 */
 .psym .tr{width:5px; height:5px; border-radius:50%; display:none; flex:none; background:#38bdf8; box-shadow:0 0 5px rgba(56,189,248,.9)}
 .psym.trd{border-color:rgba(56,189,248,.85); color:#d6efff}
@@ -115,7 +113,12 @@ body{
 /* 자동 1 타점 도달 — 미니 종목 버튼에도 파란 점 */
 .psym .a1d{width:5px; height:5px; border-radius:50%; display:none; flex:none; background:#5b8cff; box-shadow:0 0 5px rgba(91,140,255,.95)}
 .psym.a1 .a1d{display:block}
-.psym.a1:not(.st2):not(.st3){border-color:rgba(91,140,255,.7); color:#cfe0ff}
+.psym.a1:not(.st3){border-color:rgba(91,140,255,.7); color:#cfe0ff}
+/* 진입 가능 — 초록 불 상시 점등 (멀티프레임 지금 진입 가능 · 자동 1 지금 진입 조건 충족) */
+.psym .gd{width:5px; height:5px; border-radius:50%; display:none; flex:none; background:#22c55e; box-shadow:0 0 5px rgba(34,197,94,.95)}
+.psym.go .gd{display:block}
+.psym.go{border-color:rgba(34,197,94,.88); background:rgba(34,197,94,.16); color:#d9ffe8}
+.psym.on.go{color:#fff; box-shadow:0 0 0 1.5px rgba(255,255,255,.5)}
 .pbar-quote{margin-left:auto; flex:none; display:flex; align-items:baseline; gap:6px; min-width:0}
 .pbar-dot{width:6px;height:6px;border-radius:50%;background:var(--up); flex:none; align-self:center; animation:pulse 2s infinite}
 .pbar-price{font-size:15.5px; font-weight:800; letter-spacing:-.4px; white-space:nowrap; line-height:1.1}
@@ -171,20 +174,17 @@ body{
 .chip.on{background:linear-gradient(160deg,#1b2a44,#152137); border-color:#33507e; color:#fff; box-shadow:0 6px 18px -12px #3b6ec2}
 .chip.on small{color:#a9bfe2}
 .chip:active{transform:scale(.97)}
-/* 종목 버튼 — 실시간 3중 점검 상태 (빨강 3/3 · 주황 2/3 · 그 외 기본) */
+/* 종목 버튼 — 실시간 3중 점검 상태 (빨강 3/3 타점 도달 · 파랑 자동 1 도달 · 초록 진입 가능 · 그 외 기본)
+   2027-01-01: 2/3 대기 주황 불 제거 · 타점 도달·진입 가능 불만 표시 · 진입 가능 불은 상시 점등(깜빡임 없음) */
 .chip{position:relative; padding-right:16px}
 .chip .st{position:absolute; top:6px; right:6px; width:7px; height:7px; border-radius:50%; display:none; background:var(--dim2)}
-.chip.st2{border-color:rgba(245,158,11,.85); background:linear-gradient(160deg,rgba(245,158,11,.18),rgba(245,158,11,.06)); color:#ffe3bb}
-.chip.st2 small{color:#d9a860}
 .chip.st3{border-color:rgba(244,63,94,.92); background:linear-gradient(160deg,rgba(244,63,94,.22),rgba(244,63,94,.07)); color:#ffe1e7; box-shadow:0 0 16px -7px rgba(244,63,94,.85)}
 .chip.st3 small{color:#e79aa8}
-.chip.st2 .st, .chip.st3 .st{display:block}
-.chip.st2 .st{background:#f59e0b; box-shadow:0 0 5px rgba(245,158,11,.85)}
-.chip.st3 .st{background:#f43f5e; box-shadow:0 0 6px rgba(244,63,94,.95); animation:stDot 1.4s infinite}
+.chip.st3 .st{display:block; background:#f43f5e; box-shadow:0 0 6px rgba(244,63,94,.95)}   /* 타점 도달 3/3 — 상시 점등 */
 /* 선택(active) 종목은 흰 글씨 + 흰 링 — 상태 색과 별개로 구분 유지 */
 .chip.on{color:#fff}
-.chip.on.st2, .chip.on.st3{color:#fff; box-shadow:0 0 0 1.5px rgba(255,255,255,.45), 0 6px 18px -12px #000}
-.chip.on.st2 small, .chip.on.st3 small{color:rgba(255,255,255,.78)}
+.chip.on.st3{color:#fff; box-shadow:0 0 0 1.5px rgba(255,255,255,.45), 0 6px 18px -12px #000}
+.chip.on.st3 small{color:rgba(255,255,255,.78)}
 /* 매매 중(진행 중 포지션) 종목 — 맨 앞 정렬 + '진입중' 배지 */
 .chip .tr{display:none; align-items:center; gap:3px; margin-top:2px; font-size:10.5px; font-weight:800; letter-spacing:.01em; line-height:1; color:#a7f3d0; background:rgba(16,185,129,.18); border:1px solid rgba(16,185,129,.55); border-radius:6px; padding:2px 5px}
 .chip .tr i{width:4px; height:4px; border-radius:50%; background:#34d399; display:inline-block; animation:stDot 1.4s infinite}
@@ -193,26 +193,43 @@ body{
 .chip.trd .tr{display:inline-flex}
 .chip.trd.on{color:#fff; border-color:rgba(125,211,252,.95); box-shadow:0 0 0 1.5px rgba(125,211,252,.6), 0 6px 18px -12px #000}
 .chip.trd.on small{color:rgba(255,255,255,.82)}
-.chip.trd.on.st2, .chip.trd.on.st3{box-shadow:0 0 0 1.5px rgba(125,211,252,.6), 0 0 16px -7px rgba(56,189,248,.9)}
+.chip.trd.on.st3{box-shadow:0 0 0 1.5px rgba(125,211,252,.6), 0 0 16px -7px rgba(56,189,248,.9)}
 .chip-legend{display:flex; align-items:center; gap:10px; margin:7px 3px 0; font-size:11.5px; color:var(--dim2); letter-spacing:-.1px}
 .chip-legend span{display:inline-flex; align-items:center; gap:4px}
 .chip-legend i{width:6px; height:6px; border-radius:50%; display:inline-block; flex:none}
 .chip-legend i.d3{background:#f43f5e; box-shadow:0 0 5px rgba(244,63,94,.85)}
-.chip-legend i.d2{background:#f59e0b; box-shadow:0 0 5px rgba(245,158,11,.75)}
 .chip-legend .st-upd{margin-left:auto; opacity:.9}
 .chip-legend{flex-wrap:wrap; row-gap:3px}
 .chip-legend i.d1{background:#5b8cff; box-shadow:0 0 6px rgba(91,140,255,.9)}
-/* 자동 1 타점 도달 — 파란 점 (수작업 빨강·주황 점과 별개로 함께 표시) */
+.chip-legend i.dg{background:#22c55e; box-shadow:0 0 6px rgba(34,197,94,.9)}
+/* 자동 1 타점 도달 — 파란 점 (수작업 빨간 점과 별개로 함께 표시) */
 .chip .a1d{position:absolute; right:5px; top:16px; width:7px; height:7px; border-radius:50%; display:none; background:#5b8cff; box-shadow:0 0 6px rgba(91,140,255,.95)}
 .chip.a1 .a1d{display:block}
-.chip.a1:not(.st2):not(.st3) .a1d{top:6px}   /* 수작업 점이 없을 땐 오른쪽 위, 있으면 그 아래에 나란히 */
-.chip.a1:not(.st2):not(.st3){border-color:rgba(91,140,255,.62); background:linear-gradient(160deg,rgba(91,140,255,.14),rgba(91,140,255,.04))}
-.chip.a1:not(.st2):not(.st3) small{color:#9dc0ff}
-.chip.a1.on:not(.st2):not(.st3){box-shadow:0 0 0 1.5px rgba(91,140,255,.55), 0 6px 18px -12px #000}
-/* 후보 손익비 — 종목 이름 아래 작은 알약 (후보가 아니면 .crr 이 비어 있어 자리를 차지하지 않음) */
-.chip .crr{display:none; margin-top:2px; padding:1px 5px; border-radius:6px; border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.32); font-size:10.5px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.1px; line-height:1.15; color:#ffd79a; white-space:pre-line; text-align:left}   /* 「손익비 …」 / 「예상 +…%」 두 줄 */
-.chip .crr:not(:empty){display:inline-block}
-.chip .crr.ok{color:#a7f3d0; border-color:rgba(16,185,129,.5); background:rgba(6,78,59,.4)}   /* 3:1 충족 — 초록 */
+.chip.a1:not(.st3) .a1d{top:6px}   /* 수작업 빨간 점이 없을 땐 오른쪽 위, 있으면 그 아래에 나란히 */
+/* 파란 강조는 진입 가능(go)이 아닐 때만 — 진입 가능이면 초록 강조가 이깁니다 (파란 불은 그대로) */
+.chip.a1:not(.st3):not(.go){border-color:rgba(91,140,255,.62); background:linear-gradient(160deg,rgba(91,140,255,.14),rgba(91,140,255,.04))}
+.chip.a1:not(.st3):not(.go) small{color:#9dc0ff}
+.chip.a1.on:not(.st3):not(.go){box-shadow:0 0 0 1.5px rgba(91,140,255,.55), 0 6px 18px -12px #000}
+/* 진입 가능 — 초록 불 상시 점등 (멀티프레임 지금 진입 가능 · 자동 1 지금 진입 조건 충족).
+   깜빡임·타이머로 꺼지지 않고 켜져 있는 동안 계속 선명하게 (animation 없음 · opacity 1) */
+.chip .gd{position:absolute; right:5px; top:6px; width:7px; height:7px; border-radius:50%; display:none; background:#22c55e; box-shadow:0 0 7px rgba(34,197,94,.95), 0 0 2px rgba(34,197,94,1); opacity:1}
+.chip.go .gd{display:block}
+.chip.go.st3 .gd, .chip.go.a1 .gd{top:16px}
+.chip.go.st3.a1 .gd{top:26px}
+.chip.go{border-color:rgba(34,197,94,.9); background:linear-gradient(160deg,rgba(34,197,94,.22),rgba(34,197,94,.07)); color:#eafff2; box-shadow:0 0 16px -7px rgba(34,197,94,.85)}
+.chip.go small{color:#9fe0b5}
+.chip.go.on{color:#fff; box-shadow:0 0 0 1.5px rgba(255,255,255,.55), 0 0 16px -7px rgba(34,197,94,.85)}
+.chip.go.on small{color:rgba(255,255,255,.8)}
+/* 후보 지표 — 종목 이름 아래 2줄 미니 표: 가설 | 손익비 | 예상%  /  자동 | 손익비 | 예상%
+   후보가 아니면 .on 이 없어 자리를 차지하지 않음 */
+.chip .crr{display:none; margin-top:3px; padding:3px 5px; border-radius:7px; border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.34); grid-template-columns:auto 6.6ch 7ch; column-gap:4px; row-gap:1px; align-items:baseline; font-size:10.5px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.1px; line-height:1.25; text-align:left; color:#f1f5fb}
+.chip .crr.on{display:grid}
+.chip .crr .k{font-size:9.5px; font-weight:800; opacity:.95; white-space:nowrap}
+.chip .crr .k.hyp{color:#ffd08a}
+.chip .crr .k.auto{color:#9dc0ff}
+.chip .crr .rr, .chip .crr .pc{text-align:right; white-space:nowrap}
+.chip .crr .rr.ok{color:#4ade80}   /* 3:1 충족 — 초록 */
+.chip .crr .na{color:rgba(255,255,255,.4); font-weight:700}
 @keyframes stDot{0%,100%{opacity:1}50%{opacity:.35}}
 
 /* ---------- cards ---------- */
@@ -2159,11 +2176,11 @@ details.env-card[open] > summary .env-car{transform:rotate(180deg)}
   <div class="symsearch-msg" id="symSearchMsg" hidden></div>
   <div class="chip-legend" id="chipLegend">
     <span><i class="d3"></i>타점 도달 3/3</span>
-    <span><i class="d2"></i>2/3 대기</span>
     <span><i class="d1"></i>자동 1 도달</span>
+    <span><i class="dg"></i>진입 가능</span>
     <span class="st-upd" id="stUpd">6종목 점검 중</span>
   </div>
-  <details class="chip-easy" id="chipEasy"><summary>칩 순서·점 색깔·손익비 읽는 법</summary>종목 순서는 <b>진입 중 포지션 → 3/3 타점 도달(손익비 순) → 2/3 대기(손익비 순) → 자동 1 도달(손익비 순) → 바이낸스 선물 24시간 거래대금 순(6종목)</b>입니다. 타점 순위가 높은 종목을 손익비보다 먼저 앞에 두고, 같은 타점 안에서만 손익비를 비교합니다. 후보 = 빨간 점·주황 점·파란 점이 붙은 종목이고, 후보 칩은 종목 이름 아래 <b>손익비 3.45:1</b> 처럼 대표 손익비(진입가 기준 1차·2차 중 높은 값 · 3:1 충족은 초록)를 적어 바로 비교할 수 있습니다(칩을 길게 누르면 1차·2차 값). 그 아래 <b>예상 +2.9%</b> 는 손익비와 <b>같은 대표 목표가까지의 가격 변동률</b>(1배 기준 · 레버리지·증거금 미반영)입니다 — 손익비가 낮아도 변동폭이 큰 종목이 수익이 더 큽니다. 비후보 종목은 비워 둡니다. 빨간 점 = 자리·라인·다이버전스가 <b>모두</b> 겹침(3/3) <b>그리고 현재가가 그 가설의 진입가 ±0.2% 안에 실제로 들어옴</b> — 둘 다여야 타점 도달입니다. 근거가 3/3이어도 진입가에서 떨어져 있으면 <b>주황 점</b>으로 두고 ‘근접 · 접근중 · 손익비 미달 · 종가 확인 대기’처럼 이유를 붙입니다. NEoWave·1D 역추세로 깎지 않습니다 · 주황 점 = 하나 모자람(2/3) 또는 3/3이지만 아직 진입가 도달 전. 자리와 라인이 같은 레벨이면 근거 1개로 셉니다. 3/3이어도 손익비 3:1이 안 되면 진입하지 않고, 확인봉 무효면 들어가지 않습니다. NEoWave·1D 역추세는 참고 줄로만 안내합니다. 🔵 <b>파란 점 = 자동 1(4H 모노웨이브) 판정이 타점 도달</b>(3/3 + 진입가 ±0.2% 도달 + 손익비 3:1) — 수작업 빨간·주황 점과 별개로 함께 표시됩니다. 값은 아래 «🤖 자동 1 판정» 카드에서 확인하세요.</details>
+  <details class="chip-easy" id="chipEasy"><summary>칩 순서·점 색깔·손익비 읽는 법</summary>종목 순서는 <b>진입 가능 → 진입 중 포지션(최근 진입 순) → 3/3 타점 도달(손익비 순) → 2/3 대기(손익비 순) → 자동 1 도달(손익비 순) → 바이낸스 선물 24시간 거래대금 순(6종목)</b>입니다. <b>진입 가능</b>(멀티프레임 ✅ 지금 진입 가능 또는 자동 1 ✅ 지금 진입 조건 충족)인 종목이 항상 맨 앞에 서고, 그 밖에는 타점 순위가 높은 종목을 손익비보다 먼저 앞에 두며 같은 타점 안에서만 손익비를 비교합니다. 후보 칩은 종목 이름 아래 2줄 미니 표로 <b>가설</b> 줄과 <b>자동</b> 줄을 적습니다 — <b>가설 4.82:1 +7.35%</b> 는 수작업 3중 점검 후보(2/3 이상)의 기반 가설 손익비·예상%이고, <b>자동 3.10:1 +5.20%</b> 는 자동 1 후보가 살아 있으면(무효·손절·만료 전이면 관망·대기여도) 그 후보의 손익비·예상%입니다. 값이 없는 줄은 — 로 둡니다. 손익비는 진입가 기준 1차·2차 중 높은 값(대표값)이고 3:1을 넘으면 초록입니다(칩을 길게 누르면 가설·자동 각각의 1차·2차 값). 예상%는 손익비와 <b>같은 대표 목표가까지의 가격 변동률</b>(1배 기준 · 레버리지·증거금 미반영)입니다 — 손익비가 낮아도 변동폭이 큰 종목이 수익이 더 큽니다. 비후보 종목은 비워 둡니다. 점(불)은 <b>타점 도달</b>과 <b>진입 가능</b>에만 붙습니다 — 빨간 점 = 자리·라인·다이버전스가 <b>모두</b> 겹침(3/3) <b>그리고 현재가가 그 가설의 진입가 ±0.2% 안에 실제로 들어옴</b>인 <b>3/3 타점 도달</b>, 🔵 파란 점 = <b>자동 1(4H 모노웨이브) 판정이 타점 도달</b>(3/3 + 진입 구간 도달 + 손익비 3:1), 🟢 초록 점 = <b>진입 가능</b>(멀티프레임 ✅ 지금 진입 가능 — 3/3 타점 도달에 1H 확인봉까지 충족 · 또는 자동 1 ✅ 지금 진입 조건 충족)입니다. 진입 가능한 종목은 맨 앞에 서고 초록 불은 깜빡임 없이 계속 켜져 있습니다. 근거 2/3 대기나, 3/3이어도 진입가에서 떨어진 경우(근접 · 접근중 · 손익비 미달 · 종가 확인 대기)에는 점을 붙이지 않습니다. NEoWave·1D 역추세로 깎지 않습니다. 자리와 라인이 같은 레벨이면 근거 1개로 셉니다. 3/3이어도 손익비 3:1이 안 되면 진입하지 않고, 확인봉 무효면 들어가지 않습니다. NEoWave·1D 역추세는 참고 줄로만 안내합니다. 값은 아래 «🤖 자동 1 판정» 카드에서 확인하세요.</details>
 
   <!-- ===== 차트 ===== -->
   <section id="chartSec">
@@ -3026,17 +3043,19 @@ const isNum = v => typeof v === 'number' && isFinite(v);
 
 function symOf(id){ return SYMBOLS.find(s => s.id === id) || SYMBOLS[0]; }
 
-/* ------------------------- 종목 탭 정렬 — 포지션 > 3/3 > 2/3 > 자동 1 > 거래대금 -------------------------
+/* ------------------------- 종목 탭 정렬 — 진입 가능 > 포지션 > 3/3 > 2/3 > 자동 1 > 거래대금 -------------------------
+   0순위: 진입 가능(초록 불, go = 멀티프레임 «지금 진입 가능» 또는 자동 1 «지금 진입 조건 충족») — 항상 맨 앞.
+          그 안에서는 대표 손익비 → 타점 점수 → 거래대금 순위 (2027-01-01 요청: 「진입가능이면 코인 젤 앞으로 정렬해주고」).
    1순위: 매매 중(매매기록의 진행 중 포지션 status === 'open' 또는 state.pos) 종목 — 최근 진입 순.
-   2순위: 3/3 타점 도달(빨간 점, level >= 3) — 그 안에서 대표 손익비가 높은 순 (2026-12-02 두 번째 변경).
-   3순위: 2/3 대기(주황 점, level === 2) — 그 안에서 대표 손익비가 높은 순.
-   4순위: 자동 1 타점 도달만(파란 점, level < 2 이고 a1) — 그 안에서 대표 손익비가 높은 순.
+   2순위: 3/3 타점 도달(빨간 불, level >= 3) — 그 안에서 대표 손익비가 높은 순 (2026-12-02 두 번째 변경).
+   3순위: 2/3 대기(level === 2 · 2027-01-01 주황 불은 제거, 정렬 등급만 유지) — 그 안에서 대표 손익비가 높은 순.
+   4순위: 자동 1 타점 도달만(파란 불, level < 2 이고 a1) — 그 안에서 대표 손익비가 높은 순.
    5순위: 나머지 종목 — 바이낸스 24시간 거래대금 순위(SYMBOLS 배열 순서 그대로 · 6종목).
-   · 타점 등급이 손익비보다 먼저입니다 — 3/3이면 손익비가 낮아도 2/3보다 앞에 섭니다
+   · 진입 가능 다음으로는 타점 등급이 손익비보다 먼저입니다 — 3/3이면 손익비가 낮아도 2/3보다 앞에 섭니다
      (요청: 「그중에서 타점 순위가 젤 높은걸 앞으로 해줘」). 같은 등급 안에서만 손익비를 비교합니다.
-   · 3/3이면서 자동 1도 붙은 종목은 2순위(빨간 점 등급), 2/3이면서 자동 1도 붙은 종목은 3순위(주황 점 등급)입니다.
+   · 3/3이면서 자동 1도 붙은 종목은 2순위(빨간 불 등급), 2/3이면서 자동 1도 붙은 종목은 3순위(2/3 등급)입니다.
    · 같은 등급에서 손익비가 같거나 없으면 타점 점수가 높은 순, 그래도 같으면 거래대금 순위 그대로.
-   · 3/3 도달·해제는 15초 갱신(applySymStatus)에서 상태가 바뀌는 즉시 반영하되,
+   · 상태 변화는 15초 갱신(applySymStatus)에서 즉시 반영하되,
      순서만 다시 그리고 사용자가 고른 종목(state.sym)은 건드리지 않습니다. */
 function openTradesByRecency(){
   const seen = {}, list = [];
@@ -3055,13 +3074,14 @@ function tradingSyms(){
   openTradesByRecency().forEach(id => { m[id] = true; });
   return m;
 }
-/* ---------- 후보 손익비 (2026-12-02) ----------
+/* ---------- 후보 손익비 (2026-12-02 · 2027-01-01 «가설·자동 4개 수치») ----------
    요청: 「후보일 때 손익비를 종목 밑에 넣어서 바로 비교해 볼 수 있게 해주고,
           후보들을 앞으로 땡겨서 손익비가 높은 순으로 배치해줘」
-   · 후보 = 수작업 점(빨강 3/3 타점 도달 · 주황 2/3 대기) 또는 자동 1 타점 도달(파란 점)인 종목
-   · 숫자는 그 점을 만든 기준의 «진입가 기준» 1차·2차 손익비입니다.
-       - 수작업 점 → 판정 기반 가설(hypPrimaryFor)의 진입·손절·1차·2차 (가설 카드와 같은 값 · 내 수정값 포함)
-       - 자동 1 뿐인 종목 → 자동 1 후보의 진입가 기준 1차·2차 (자동 1 카드와 같은 값)
+   추가 요청(2027-01-01): 「종목네모칸안에 가설손익비 자동손익비 가설예상% 자동예상% 표시되게」
+   · 후보 = 수작업 후보(2/3 이상 · 3/3 타점 도달) 또는 자동 1 타점 도달(파란 불) 또는 진입 가능(초록 불)인 종목
+   · 숫자는 그 후보의 «진입가 기준» 1차·2차 손익비입니다.
+       - 가설(hypCandOf) → 판정 기반 가설(hypPrimaryFor)의 진입·손절·1차·2차 (가설 카드와 같은 값 · 내 수정값 포함)
+       - 자동 1(autoCandOf) → 자동 1 후보의 진입가 기준 1차·2차 (자동 1 카드와 같은 값)
      현재가 기준이 아니라 진입가 기준을 쓰는 이유: 칩에서 비교하는 것은 «그 자리에 들어갔을 때의 계획»이고,
      가설 카드·자동 1 카드도 진입가 기준 손익비를 먼저 보여 주기 때문입니다.
    · 대표값(rr) = 1차·2차 중 높은 값 — 앱의 다른 곳(calcPlan.best · 진입 타이밍 rr.best · rrEntry)도
@@ -3074,48 +3094,78 @@ function hypPlanForSym(sym, slot){
   p.side = def.kind;                 /* 가설 슬롯의 방향은 가설이 정합니다 (planFor와 같은 규칙) */
   return p;
 }
-/* sym 종목이 지금 후보인지 + 그 후보의 손익비. st=statusOfAnalysis 결과, a=그 종목 분석, v=자동 1 판정 */
-function candRROf(sym, st, a, v){
-  if (!st || !(st.level >= 2 || st.a1)) return null;
-  let r1 = NaN, r2 = NaN, p1 = NaN, p2 = NaN, src = '', slot = '', title = '', zn = null;
-  if (st.level >= 2 && a){
-    const p = hypPrimaryFor(a, sym);
-    const pl0 = p ? hypPlanForSym(sym, p.slot) : null;
-    /* 진입 구간(피클)이면 3:1 규칙과 같게 불리한 끝 기준으로 계산합니다 (2026-12-22) */
-    zn = pl0 ? hypZoneFor(sym, p.slot, pl0) : null;
-    const pl = zoneRrPlan(pl0, zn);
-    const c = pl ? calcPlan(pl) : null;
-    if (c && (isNum(c.r1) || isNum(c.r2))){
-      r1 = c.r1; r2 = c.r2;
-      /* 같은 진입가·목표가에서 계산한 «목표가까지 가격 변동률» — 1배 기준이라 레버리지와 무관 */
-      if (isNum(pl.entry) && pl.entry > 0){
-        if (isNum(c.rew1)) p1 = c.rew1 / pl.entry * 100;
-        if (isNum(c.rew2)) p2 = c.rew2 / pl.entry * 100;
-      }
-      src = '가설'; slot = p.slot; title = p.title || '';
-    }
-  }
-  if (!isNum(r1) && !isNum(r2) && v && v.ok){
-    zn = v.zone || null;                        /* 자동 1 진입 구간이면 불리한 끝 기준 (2026-12-22) */
-    r1 = zn ? v.rrW1 : v.rrE1; r2 = zn ? v.rrW2 : v.rrE2; src = '자동 1';
-    p1 = zn ? v.pctW1 : v.pctE1; p2 = zn ? v.pctW2 : v.pctE2;   /* 자동 1 판정이 같은 식으로 만든 예상 수익률 */
-    if (v.h) title = v.h.title || '';
-  }
+/* 후보 지표 계산 — 1차·2차 손익비(r1·r2)와 대표 목표가까지의 진입가 대비 변동률(pct1·pct2).
+   대표값 rr = 1차·2차 중 높은 값, pct = 그 대표값과 같은 목표가의 변동률(1배 기준 · 레버리지 무관).
+   손익비를 만들 수 없으면(위험 0 등) null. */
+function candMetricOf(r1, r2, p1, p2, meta){
   const vals = [r1, r2].filter(isNum);
   if (!vals.length) return null;
   /* 대표값(rr)이 1차에서 왔는지 2차에서 왔는지 — 예상 수익률도 그 목표가 기준으로 고릅니다 */
   const useR2 = isNum(r2) && (!isNum(r1) || r2 >= r1);
   const pct = useR2 ? p2 : p1;
-  return { r1:r1, r2:r2, rr:Math.max.apply(null, vals),
-           pct1:p1, pct2:p2, pct:isNum(pct) ? pct : NaN, tgt:useR2 ? '2차' : '1차',
-           src:src, slot:slot, title:title, zone:zn };
+  return Object.assign({ r1:r1, r2:r2, rr:Math.max.apply(null, vals),
+    pct1:p1, pct2:p2, pct:isNum(pct) ? pct : NaN, tgt:useR2 ? '2차' : '1차' }, meta || {});
 }
-/* 칩 아래 알약 — 후보가 아니면 빈 문자열이라 아무것도 그리지 않습니다.
-   두 줄: «손익비 3.45:1» / «예상 +2.88%»  (칩이 좁아 옆으로 붙이지 않고 줄을 나눕니다 · CSS white-space:pre-line) */
-function candRrTxt(c){
-  if (!c || !isNum(c.rr)) return '';
-  const rr = '손익비 ' + c.rr.toFixed(2) + ':1';
-  return (isNum(c.pct) && c.pct > 0) ? rr + '\n예상 ' + fmtPct(c.pct) : rr;
+/* 가설 후보 지표 — 수작업 3중 점검이 후보(st.level >= 2)이고 기반 가설의 계획이 유효할 때.
+   무효(voided)·관망(level 0·1)이면 null → 칩 «가설» 줄에 — 로 표시됩니다. */
+function hypCandOf(sym, st, a){
+  if (!st || !(st.level >= 2) || !a) return null;
+  const p = hypPrimaryFor(a, sym);
+  const pl0 = p ? hypPlanForSym(sym, p.slot) : null;
+  /* 진입 구간(피클)이면 3:1 규칙과 같게 불리한 끝 기준으로 계산합니다 (2026-12-22) */
+  const zn = pl0 ? hypZoneFor(sym, p.slot, pl0) : null;
+  const pl = zoneRrPlan(pl0, zn);
+  const c = pl ? calcPlan(pl) : null;
+  if (!c || !(isNum(c.r1) || isNum(c.r2))) return null;
+  let p1 = NaN, p2 = NaN;
+  /* 같은 진입가·목표가에서 계산한 «목표가까지 가격 변동률» — 1배 기준이라 레버리지와 무관 */
+  if (isNum(pl.entry) && pl.entry > 0){
+    if (isNum(c.rew1)) p1 = c.rew1 / pl.entry * 100;
+    if (isNum(c.rew2)) p2 = c.rew2 / pl.entry * 100;
+  }
+  return candMetricOf(c.r1, c.r2, p1, p2, { src:'가설', slot:p.slot, title:p.title || '', zone:zn });
+}
+/* 자동 1 후보 지표 — 판정이 있고(v.ok) 그 후보가 살아 있을 때(무효·손절 이탈·1차 목표 통과가 아님).
+   관망·대기·손익비 미달이어도 후보의 «진입가 기준» 계획 값은 그대로 보여 줍니다(자동 1 카드와 같은 값).
+   opt.anyReason=true 면 예전 candRROf 폴백처럼 상태와 무관하게 값만 뽑습니다. */
+function autoCandOf(v, opt){
+  if (!v || !v.ok) return null;
+  const dead = v.reason === 'void' || v.reason === 'stop' || v.reason === 'past';
+  if (dead && !(opt && opt.anyReason)) return null;
+  const zn = v.zone || null;                  /* 자동 1 진입 구간이면 불리한 끝 기준 (2026-12-22) */
+  const r1 = zn ? v.rrW1 : v.rrE1, r2 = zn ? v.rrW2 : v.rrE2;
+  let p1 = NaN, p2 = NaN;
+  p1 = zn ? v.pctW1 : v.pctE1; p2 = zn ? v.pctW2 : v.pctE2;   /* 판정이 같은 식으로 만든 예상 수익률 */
+  return candMetricOf(r1, r2, p1, p2, { src:'자동 1', slot:'', title:(v.h && v.h.title) || '', zone:zn });
+}
+/* 자동 1 «지금 진입 조건 충족» — auto1Timing(v) 이 state 'go' 를 내는 가지와 같은 조건
+   (무효·손절·만료 아님 + 진입 구간 안 + 손익비 3:1 + 직전 1H 확정봉이 방향에 맞는 확인봉). */
+function auto1GoOf(v){
+  if (!v || !v.ok) return false;
+  if (v.reason === 'void' || v.reason === 'stop' || v.reason === 'past') return false;
+  return !!(v.inZone && v.rrOk && v.confOk);
+}
+/* sym 종목이 지금 후보인지 + 그 후보의 손익비. st=statusOfAnalysis 결과, a=그 종목 분석, v=자동 1 판정
+   (정렬·title 용 대표 후보 — 칩의 4개 수치는 hypCandOf·autoCandOf 를 따로 씁니다) */
+function candRROf(sym, st, a, v){
+  if (!st || !(st.level >= 2 || st.a1 || st.go)) return null;
+  let c = (st.level >= 2 && a) ? hypCandOf(sym, st, a) : null;
+  if (!c && v && v.ok) c = autoCandOf(v, { anyReason:true });   /* 가설 값이 없으면 예전처럼 자동 1 값으로 폴백 */
+  return c;
+}
+/* 칩 4개 수치 한 줄씩 — «손익비 / 예상%». 값이 없거나 반대쪽(<=0%)이면 — 로 둡니다. */
+function candRrNum(c){ return (c && isNum(c.rr)) ? c.rr.toFixed(2) + ':1' : '—'; }
+function candRrPct(c){ return (c && isNum(c.pct) && c.pct > 0) ? fmtPct(c.pct) : '—'; }
+/* 칩에 그릴 가설·자동 줄 — 둘 다 없거나 비후보면 null 이라 미니 표를 그리지 않습니다.
+   · 가설 줄 = 수작업 후보(level >= 2)의 st.hyp
+   · 자동 줄 = 자동 1 후보가 살아 있으면 st.auto (무효·손절·만료면 null → —) */
+function chipRRsOf(st){
+  if (!st) return null;
+  const hyp = st.level >= 2 ? (st.hyp || null) : null;
+  const auto = st.auto || null;
+  if (!hyp && !auto) return null;
+  if (!(st.level >= 2 || st.a1 || st.go)) return null;   /* 비후보는 비워 둡니다 */
+  return { hyp:hyp, auto:auto };
 }
 function candRrTitle(c){
   if (!c || !isNum(c.rr)) return '';
@@ -3132,14 +3182,28 @@ function candRR(id){
 }
 function isCandSym(id){
   const st = state.statusMap && state.statusMap[id];
-  return !!(st && (st.level >= 2 || st.a1));
+  return !!(st && (st.level >= 2 || st.a1 || st.go));
+}
+/* 진입 가능(초록 불) — 멀티프레임 «지금 진입 가능» 또는 자동 1 «지금 진입 조건 충족» */
+function isGoSym(id){
+  const st = state.statusMap && state.statusMap[id];
+  return !!(st && st.go);
 }
 function getOrderedSymbols(){
   const openIds = openTradesByRecency();
-  const head = openIds.map(id => symOf(id));
-  const rest = SYMBOLS.filter(s => openIds.indexOf(s.id) < 0);
   const idx = {}; SYMBOLS.forEach((s, i) => { idx[s.id] = i; });
-  /* 타점 등급 — 0: 3/3 타점 도달(빨간 점) · 1: 2/3 대기(주황 점) · 2: 자동 1 도달만(파란 점) · 3: 비후보 */
+  const lvl = id => { const st = state.statusMap && state.statusMap[id]; return st && isNum(st.level) ? st.level : 0; };
+  const rr = id => { const v = candRR(id); return v == null ? -Infinity : v; };
+  /* 0순위 — 진입 가능(초록 불) 종목이 항상 맨 앞. 그 안에서는 손익비 → 타점 점수 → 거래대금 순위 */
+  const goList = SYMBOLS.filter(s => isGoSym(s.id)).sort((a, b) =>
+    (rr(b.id) - rr(a.id)) || (lvl(b.id) - lvl(a.id)) || (idx[a.id] - idx[b.id]));
+  const goSet = {}; goList.forEach(s => { goSet[s.id] = true; });
+  /* 1순위 — 진입 중 포지션(최근 진입 순). 이미 진입 가능으로 맨 앞에 선 종목은 뺍니다 */
+  const head = openIds.filter(id => !goSet[id]).map(id => symOf(id));
+  const inHead = {}; head.forEach(s => { inHead[s.id] = true; });
+  const rest = SYMBOLS.filter(s => !goSet[s.id] && !inHead[s.id]);
+  /* 타점 등급 — 0: 3/3 타점 도달(빨간 불) · 1: 2/3 대기 · 2: 자동 1 도달만(파란 불) · 3: 비후보.
+     2/3 대기의 주황 불은 2027-01-01 떼었지만 정렬 등급은 그대로 둡니다. */
   const tier = id => {
     const st = state.statusMap && state.statusMap[id];
     if (!st) return 3;
@@ -3148,10 +3212,8 @@ function getOrderedSymbols(){
     if (st.a1) return 2;                      /* 자동 1만 (level 0·1) */
     return 3;                                 /* 비후보 */
   };
-  const lvl = id => { const st = state.statusMap && state.statusMap[id]; return st && isNum(st.level) ? st.level : 0; };
-  const rr = id => { const v = candRR(id); return v == null ? -Infinity : v; };
-  /* 등급 → 손익비 → 타점 점수 → 거래대금 순위 (비후보는 등급 3에서 거래대금 순서 그대로) */
-  return head.concat(rest.slice().sort((a, b) =>
+  /* 진입 가능 → 진입 중 → 등급 → 손익비 → 타점 점수 → 거래대금 순위 (비후보는 등급 3에서 거래대금 순서 그대로) */
+  return goList.concat(head, rest.slice().sort((a, b) =>
     (tier(a.id) - tier(b.id)) || (rr(b.id) - rr(a.id)) || (lvl(b.id) - lvl(a.id)) || (idx[a.id] - idx[b.id])
   ));
 }
@@ -5320,9 +5382,9 @@ function renderChips(keepLeft){
     '<button class="chip' + (s.id === state.sym ? ' on' : '') + (trd[s.id] ? ' trd' : '') + '" data-sym="' + s.id + '" data-rank="' + s.rank +
       '" title="' + (trd[s.id] ? '진입중 · ' : '') + (s.custom ? '조회 종목' : s.rank + '위 · 24시간 거래대금 ' + s.vol) + '">' +
       s.code + '<small>' + s.name + '</small>' +
-      '<span class="crr" aria-hidden="true"></span>' +
+      '<span class="crr" aria-hidden="true"><span class="k hyp">가설</span><span class="rr hyp">—</span><span class="pc hyp">—</span><span class="k auto">자동</span><span class="rr auto">—</span><span class="pc auto">—</span></span>' +
       (trd[s.id] ? '<span class="tr" aria-hidden="true"><i></i>진입중</span>' : '') +
-      '<i class="st" aria-hidden="true"></i><i class="a1d" aria-hidden="true"></i></button>').join('');
+      '<i class="st" aria-hidden="true"></i><i class="a1d" aria-hidden="true"></i><i class="gd" aria-hidden="true"></i></button>').join('');
   $$('.chip', el).forEach(b => {
     b.addEventListener('click', () => selectSymbol(b.dataset.sym));
   });
@@ -5352,7 +5414,7 @@ function renderPbarSyms(keepLeft){
   tabOrderKey = orderKeyOf(order);
   el.innerHTML = order.map(s =>
     '<button class="psym' + (s.id === state.sym ? ' on' : '') + (trd[s.id] ? ' trd' : '') + '" type="button" data-sym="' + s.id +
-    '" data-rank="' + s.rank + '" aria-pressed="' + (s.id === state.sym) + '"><i class="st" aria-hidden="true"></i>' + s.code +
+    '" data-rank="' + s.rank + '" aria-pressed="' + (s.id === state.sym) + '"><i class="st" aria-hidden="true"></i><i class="gd" aria-hidden="true"></i>' + s.code +
     '<i class="tr" aria-hidden="true"></i><i class="a1d" aria-hidden="true"></i></button>').join('');
   $$('.psym', el).forEach(b => b.addEventListener('click', () => selectSymbol(b.dataset.sym)));
   paintSymStatus();
@@ -5399,10 +5461,11 @@ function statusOfAnalysis(a){
   const voided = !!(a.zone && a.zone.code === 'void');                /* 가설 폐기 → 관망 */
   /* 매억남 기본 — 3/3이면 폐기·이탈이 아닌 한 ‘타점 도달’(빨강).
      단, ‘완전히 들어갈 자리’(entryGate: 진입가 ±0.2% · 손절 이전 · 목표 이전)일 때만 타점(3)입니다.
-     근거 3/3이라도 아직이면 주황(2)으로 두고 근접·접근중·종가 대기처럼 이유를 붙입니다 (이슈 #108) */
+     근거 3/3이라도 아직이면 level 2(2/3 대기 — 2027-01-01 부터 불 없음 · 후보·값 표시는 유지)로 두고
+     근접·접근중·종가 대기처럼 이유를 붙입니다 (이슈 #108) */
   const g = a.gate || null;
   const hit = best >= 3 && a.zoneHit !== false;
-  const level = (voided || best < 2) ? 0 : (hit ? 3 : 2);              /* 3=빨강 · 2=주황 · 0=기본 */
+  const level = (voided || best < 2) ? 0 : (hit ? 3 : 2);              /* 3=빨간 불(타점 도달) · 2=2/3 대기(불 없음) · 0=기본 */
   const sideKr = a.side === 'short' ? '숏' : '롱';
   const gapTxt = isNum(a.zoneGap) ? ' (' + (g && g.zone ? '구간까지 ' : '진입가 ') + Math.abs(a.zoneGap).toFixed(2) + '% 차)' : '';
   const stageTxt = (function(){
@@ -5421,8 +5484,11 @@ function statusOfAnalysis(a){
     : best >= 3 ? sideKr + ' 3/3 ' + stageTxt + gapTxt
     : level === 2 ? sideKr + ' 2/3 ' + (g && (g.stage === 'void' || g.stage === 'expired') ? stageTxt : '대기')   /* 끝난 계획은 «대기» 대신 만료·무효 (2026-12-22) */
     : '관망 ' + best + '/3';
+  /* 진입 가능(멀티프레임 «지금 진입 가능») — entryTiming 이 state 'go'(3/3 타점 도달 + 1H 확인봉까지 충족) */
+  const mfGo = !!(a.timing && a.timing.state === 'go');
   return { level, best, side:a.side, voided, price:a.price, label,
-           timing: a.timing ? a.timing.short : '', timingCls: a.timing ? a.timing.cls : '' };
+           timing: a.timing ? a.timing.short : '', timingCls: a.timing ? a.timing.cls : '',
+           timingState: a.timing ? a.timing.state : '', mfGo: mfGo };
 }
 /* 자동 1 판정이 «타점 도달»(reason === 'hit')인지 — 종목 버튼 파란 점용
    ctx는 state 또는 altCtx() 결과, a는 그 종목 분석 결과(없으면 null — 1H 캔들에서 직접 계산) */
@@ -5447,7 +5513,11 @@ function applySymStatus(){
   if (sel){
     const ai = auto1InfoOf(selCtx, selA);
     sel.a1 = ai.hit;                                     /* 자동 1 타점 도달 → 파란 점 */
+    sel.autoGo = auto1GoOf(ai.v);                        /* 자동 1 «지금 진입 조건 충족» → 초록 불 */
+    sel.go = !!(sel.mfGo || sel.autoGo);                 /* 진입 가능(멀티프레임 또는 자동 1) — 맨 앞 정렬·상시 점등 */
     sel.cand = candRROf(state.sym, sel, selAna, ai.v);   /* 후보 손익비 — 칩 아래 표시·정렬 */
+    sel.hyp = hypCandOf(state.sym, sel, selAna);         /* 가설 후보 지표 → 칩 «가설» 줄 */
+    sel.auto = autoCandOf(ai.v);                         /* 자동 1 후보 지표 → 칩 «자동» 줄 */
   }
   map[state.sym] = sel;
   SYMBOLS.forEach(s => {
@@ -5458,7 +5528,11 @@ function applySymStatus(){
     if (map[s.id]){
       const ai = auto1InfoOf(c, null);      /* 4H·1H 캔들이 있는 종목은 자동 1도 바로 판정 */
       map[s.id].a1 = ai.hit;
+      map[s.id].autoGo = auto1GoOf(ai.v);
+      map[s.id].go = !!(map[s.id].mfGo || map[s.id].autoGo);
       map[s.id].cand = candRROf(s.id, map[s.id], aa, ai.v);
+      map[s.id].hyp = hypCandOf(s.id, map[s.id], aa);
+      map[s.id].auto = autoCandOf(ai.v);
     }
   });
   state.statusMap = map;
@@ -5475,20 +5549,35 @@ function paintSymStatus(){
   $$('.chip[data-sym], .psym[data-sym]').forEach(b => {
     const id = b.dataset.sym, st = map[id] || null, lvl = st ? st.level : 0;
     const a1 = !!(st && st.a1);                 /* 자동 1 판정이 타점 도달 — 파란 점 */
-    b.classList.toggle('st3', lvl === 3);
-    b.classList.toggle('st2', lvl === 2);
+    const go = !!(st && st.go);                 /* 진입 가능 — 초록 불(상시 점등) */
+    b.classList.toggle('st3', lvl === 3);       /* 타점 도달 3/3 — 빨간 불 (2/3 대기 주황 불은 없음) */
     b.classList.toggle('a1', a1);
+    b.classList.toggle('go', go);
     b.classList.toggle('trd', !!trd[id]);
     const s = symOf(id);
-    const txt = (st ? st.label + (st.timing ? ' · ' + st.timing : '') : '상태 계산 중') + (a1 ? ' · 🔵 자동 1 타점 도달' : '');
-    /* 후보 손익비 — 종목 이름 아래 한 줄 (후보가 아니면 비워 둡니다) */
+    const txt = (st ? st.label + (st.timing ? ' · ' + st.timing : '') : '상태 계산 중') + (a1 ? ' · 🔵 자동 1 타점 도달' : '') + (go ? ' · 🟢 진입 가능' : '');
+    /* 가설·자동 4개 수치 — 종목 이름 아래 2줄 미니 표 (후보가 아니면 비워 둡니다) */
     const cr = b.querySelector('.crr');
-    const cand = st ? st.cand : null;
+    const rows = chipRRsOf(st);
     if (cr){
-      cr.textContent = candRrTxt(cand);
-      cr.classList.toggle('ok', !!(cand && isNum(cand.rr) && cand.rr >= 3));
+      cr.classList.toggle('on', !!rows);
+      if (rows){
+        [['hyp', rows.hyp], ['auto', rows.auto]].forEach(pair => {
+          const cls = pair[0], c = pair[1];
+          const rr = cr.querySelector('.rr.' + cls), pc = cr.querySelector('.pc.' + cls);
+          if (rr){
+            rr.textContent = candRrNum(c);
+            rr.classList.toggle('ok', !!(c && isNum(c.rr) && c.rr >= 3));   /* 3:1 충족 — 초록 */
+            rr.classList.toggle('na', !(c && isNum(c.rr)));
+          }
+          if (pc){
+            pc.textContent = candRrPct(c);
+            pc.classList.toggle('na', !(c && isNum(c.pct) && c.pct > 0));    /* 없거나 반대쪽(<=0%)이면 — */
+          }
+        });
+      }
     }
-    const rrt = cand ? ' · ' + candRrTitle(cand) : '';
+    const rrt = rows ? [rows.hyp, rows.auto].filter(Boolean).map(c => ' · ' + candRrTitle(c)).join('') : '';
     b.setAttribute('aria-label', s.code + ' ' + s.name + (trd[id] ? ' (진입중)' : '') + (s.custom ? ' (조회 종목)' : ' (' + s.rank + '위)') + ' — ' + txt + rrt);
     b.title = (trd[id] ? '진입중 · ' : '') + (s.custom ? '조회 종목 · ' + s.code : s.rank + '위 ' + s.code + ' (24h ' + s.vol + ')') + ' — ' + txt + rrt + (st && isNum(st.price) ? ' · ' + fmtN(st.price, s.dp) : '');
   });
