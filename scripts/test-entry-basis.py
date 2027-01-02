@@ -76,6 +76,7 @@ def fn_src(src, name):
 
 # ── 구조(계약) 확인 — 저장되는 자리와 표시되는 자리가 실제로 이어져 있는지 ──
 LOAD_B = fn_src(HTML, 'loadOrders')
+OFS_B = fn_src(HTML, 'orderFillSnapshot')   # 2027-01-02 — fillOrder 가 체결 스냅샷을 이 함수로 만듭니다
 FILL_B = fn_src(HTML, 'fillOrder')
 OPEN_B = fn_src(HTML, 'doOpenPosition')
 SETSRC_B = fn_src(HTML, 'setTradeSrc')
@@ -121,6 +122,8 @@ let __toasts = [], __pos = 0, __ordSaves = 0, __logSaves = 0, __renders = 0;
 function toast(t, b){ __toasts.push(String(t) + ' | ' + String(b || '')); }
 function marginOf(e){ const v = e ? parseFloat(e.margin) : NaN; return isNum(v) && v > 0 ? Math.round(v * 100) / 100 : NaN; }
 const FEE_RATES = { taker: 0.001, maker: 0.0004 };
+const BASIS_VER = 2;
+const BARS = [{ k:'1h', label:'1H' }];
 const FEE_MODE_LABEL = { taker: '시장가 0.10%', maker: '지정가 0.04%' };
 function feeModeOf(v){ return v === 'maker' ? 'maker' : 'taker'; }
 function feeRateOfMode(m){ return FEE_RATES[feeModeOf(m)] || FEE_RATES.taker; }
@@ -290,6 +293,7 @@ ctx.eval(PRELUDE)
 ctx.eval(BASIS_B)
 ctx.eval(fn_src(HTML, 'tradeSrcFromPlan'))
 ctx.eval(LOAD_B)
+ctx.eval(OFS_B)
 ctx.eval(FILL_B)
 ctx.eval(OPEN_B)
 ctx.eval(SETSRC_B)

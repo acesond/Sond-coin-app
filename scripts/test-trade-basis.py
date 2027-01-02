@@ -35,7 +35,9 @@ assert 'mtf: mtfEntrySnapshot(a)' in ENTRY_MOD and 'a1: auto1EntrySnapshot(a)' i
 assert 'rr: rrEntrySnapshot(plan, plan.margin)' in ENTRY_MOD, 'entrySnapshot 이 rr 스냅샷을 저장하지 않습니다'
 assert 'snap: sn' in OPEN_MOD and 'sn.rr = rrEntrySnapshot(plan, mg)' in OPEN_MOD, \
     '진입 저장이 실제 증거금으로 rr 을 확정하지 않습니다'
-assert 'rr: rrEntrySnapshot({ side: o.side' in HTML, '예약주문 체결 기록에 rr 스냅샷이 없습니다'
+assert "const plan = { side: o.side, entry: o.price, stop: o.stop, t1: o.t1, t2: o.t2, lev: o.lev, margin: o.margin, feeMode: 'maker' };" in HTML \
+    and 'rr: rrEntrySnapshot(plan, o.margin)' in HTML and 'const snap = orderFillSnapshot(o, at);' in HTML, \
+    '예약주문 체결 기록에 rr 스냅샷이 없습니다'
 assert 'rplReasonHtml(e) +' in HTML, '차트보기 시트가 진입근거를 그리지 않습니다'
 
 PRELUDE = r"""

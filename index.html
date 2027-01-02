@@ -12194,6 +12194,59 @@ function checkOrderHits(){
   }
   if (fired.length) fireAlert(fired);
 }
+/* ✅ 예약주문 체결 «진입 근거 스냅샷» (2027-01-02 수정)
+   · 전에는 plan·hyp·rr·order 만 저장해, 체결 기록의 «🔍 왜 패했을까?» 가
+     «진입 근거 스냅샷이 없어 점검값을 되살릴 수 없습니다» 로 나왔습니다(3중 점검 check 가 빠져 있었음).
+   · 체결 그 순간의 진입 근거를 일반 진입(entrySnapshot)과 같은 모양으로 남깁니다:
+     3중 점검(check)·RSI·멀티 타임프레임(mtf)·자동 판정(a1)·자동 후보(auto)·NEoWave(nw).
+   · 지금 보고 있는 종목이면 화면 분석(state.ana·state.mw)을, 다른 종목이면 캐시 문맥(altCtx)으로 계산한
+     분석을 씁니다. 분석이 아직 없으면 check=null 로 두고, 표시·분석 쪽이 «예약주문 체결 기록» 예외 문구로 안내합니다. */
+function orderFillSnapshot(o, at){
+  const side = o.side === 'long' ? 'long' : 'short';
+  const barLab = (BARS.find(b => b.k === state.bar) || {}).label || state.bar;
+  const plan = { side: o.side, entry: o.price, stop: o.stop, t1: o.t1, t2: o.t2, lev: o.lev, margin: o.margin, feeMode: 'maker' };
+  const snap = {
+    v: (typeof BASIS_VER === 'number') ? BASIS_VER : 2,
+    at: at, price: o.price, bar: barLab, tf: null,
+    plan: plan,
+    hyp: { title: '⏳ 예약주문 체결', kind: o.side, why: (o.kind === 'add' ? '물타기 ' : '') + '지정가 ' + pxOf(o.price, o.sym) + ' 예약주문이 체결된 것으로 기록했습니다.' },
+    check: null, nw: null, rsi: {}, auto: null, mtf: null, a1: null,
+    /* 체결 시점의 «손익비 계산기» 값 — 지정가(체결가) 기준으로 계산합니다 */
+    rr: rrEntrySnapshot(plan, o.margin),
+    order: { id: o.id, price: o.price, margin: o.margin, lev: o.lev, at: o.at }
+  };
+  let ctx = null, a = null, mw = null;
+  if (o.sym === state.sym){
+    ctx = state;
+    a = (state.ana && state.ana.sym === state.sym) ? state.ana : null;
+    if (!a && typeof buildAnalysis === 'function'){ try { a = buildAnalysis(state); } catch (err){ a = null; } }
+    mw = state.mw || null;
+  } else if (typeof altCtx === 'function'){
+    const c = altCtx(o.sym);
+    if (c && typeof buildAnalysis === 'function'){ ctx = c; try { a = buildAnalysis(c); } catch (err){ a = null; } }
+  }
+  if (a){
+    const evs = (a.ev && a.ev[side]) || [];
+    snap.check = { side: side, n: side === 'short' ? a.nS : a.nL, total: 3,
+      items: evs.map(e => ({ name: e.name, ok: !!e.ok, text: e.text })),
+      label: a.vLabel || '', otherN: side === 'short' ? a.nL : a.nS };
+    if (a.tfs) [['1D', '1Dutc'], ['4H', '4H'], ['1H', '1H']].forEach(pair => {
+      const t = a.tfs[pair[1]];
+      if (t && t.ok && isNum(t.rsiNow)) snap.rsi[pair[0]] = +t.rsiNow.toFixed(1);
+    });
+    if (typeof mtfEntrySnapshot === 'function') snap.mtf = mtfEntrySnapshot(a);
+    if (typeof autoEntrySnapshot === 'function') snap.auto = autoEntrySnapshot(ctx || state);
+    if (typeof auto1EntrySnapshot === 'function') snap.a1 = auto1EntrySnapshot(a, ctx || state);
+  }
+  if (mw && mw.nw && o.sym === state.sym){
+    const nw = mw.nw;
+    snap.nw = { pattern: nw.primaryPattern, retrace: nw.retracePct, ruleId: nw.ruleId,
+      time: nw.timeRatioPct, timeId: nw.timeId, slope: nw.slopeRatio, slopeId: nw.slopeId,
+      integ: nw.integrityStatus, tags: { w2: nw.rules.w2, overlap: nw.rules.overlap, w3: nw.rules.w3 },
+      n: (mw.waves || []).length, bar: barLab };
+  }
+  return snap;
+}
 /* ✅ 체결 — 진행 중 매매기록으로 전환(물타기 단이면 기존 포지션에 합산) */
 function fillOrder(id){
   const o = orderLog.find(x => x.id === id);
@@ -12212,6 +12265,21 @@ function fillOrder(id){
       e.entry = ordRound(avg, o.sym);
       e.water = (parseInt(e.water, 10) || 1) + 1;
       e.memo = ((e.memo ? e.memo + ' · ' : '') + '물타기 ' + e.water + '차 체결 ' + pxOf(o.price, o.sym)).slice(0, 140);
+      /* 물타기 체결 — 기존 기록에 스냅샷은 있으나 3중 점검(check)이 빠져 있으면(옛 예약주문 체결 기록)
+         이번 체결 시점의 점검값으로 채워, «왜 패했을까?» 가 빈 점검값으로 남지 않게 합니다.
+         (snap 자체가 없는 아주 오래된 기록은 건드리지 않습니다 — 그 기록은 예외 문구로 안내) */
+      if (typeof orderFillSnapshot === 'function' && e.snap && typeof e.snap === 'object' && !(e.snap.check && isNum(e.snap.check.n))){
+        const fs = orderFillSnapshot(o, at);
+        if (fs && fs.check && isNum(fs.check.n)){
+          e.snap.check = fs.check; e.snap.checkFrom = 'add';
+          if (!e.snap.mtf && fs.mtf) e.snap.mtf = fs.mtf;
+          if (!e.snap.a1 && fs.a1) e.snap.a1 = fs.a1;
+          if ((!e.snap.rsi || !Object.keys(e.snap.rsi).length) && fs.rsi && Object.keys(fs.rsi).length) e.snap.rsi = fs.rsi;
+          if (!e.snap.auto && fs.auto) e.snap.auto = fs.auto;
+          if (!e.snap.nw && fs.nw) e.snap.nw = fs.nw;
+          if (!isNum(e.snap.v)) e.snap.v = fs.v;
+        }
+      }
       const p = state.pos && state.pos[o.sym];
       if (p){ p.entry = e.entry; savePos(); }
       merged = true; mergedEntry = e.entry;
@@ -12219,14 +12287,7 @@ function fillOrder(id){
   }
   if (!merged){
     const lid = 'tl' + at + Math.random().toString(36).slice(2, 6);
-    const snap = { at: at, price: o.price, bar: state.bar,
-      plan: { side: o.side, entry: o.price, stop: o.stop, t1: o.t1, t2: o.t2, lev: o.lev, margin: o.margin },
-      hyp: { title: '⏳ 예약주문 체결', kind: o.side, why: (o.kind === 'add' ? '물타기 ' : '') + '지정가 ' + pxOf(o.price, o.sym) + ' 예약주문이 체결된 것으로 기록했습니다.' },
-      /* 체결 시점의 «손익비 계산기» 값만 저장합니다 — 멀티 타임프레임·자동 1 판정은
-         주문을 넣은 때가 아니라 지금 화면 값이라 저장하지 않습니다(차트 보기에서 그렇게 안내). */
-      rr: rrEntrySnapshot({ side: o.side, entry: o.price, stop: o.stop, t1: o.t1, t2: o.t2,
-                            lev: o.lev, margin: o.margin, feeMode: 'maker' }, o.margin),
-      order: { id: o.id, price: o.price, margin: o.margin, lev: o.lev, at: o.at } };
+    const snap = orderFillSnapshot(o, at);
     tradeLog.unshift({ id: lid, sym: o.sym, code: o.code, side: o.side, lev: o.lev,
       entry: o.price, stop: o.stop, t1: o.t1, t2: o.t2, slot: '',
       /* 주문의 «감시 기준» 을 이어 받습니다 — 자동 1 주문이면 🤖 자동, 직접 넣은 주문이면 수동·재량.
@@ -13850,9 +13911,9 @@ function syncInit(){
    진입 근거 스냅샷 안에 당시 값을 그대로 남겨, 나중에 «무엇을 보고 들어갔는지»를 복기합니다.
    · 저장하는 값: 방향·진입·손절·1차·2차 목표·손익비·상태 태그·핵심 요약·기준 봉 시각
    · 판정(3중 점검)·진입 타이밍에는 종전처럼 반영하지 않는 참고용입니다. */
-function autoEntrySnapshot(){
+function autoEntrySnapshot(c){
   let r = null;
-  try { r = autoHypotheses(); } catch (e){ r = { ok:false, why:'자동 후보를 계산하지 못했습니다' }; }
+  try { r = autoHypotheses(c || state); } catch (e){ r = { ok:false, why:'자동 후보를 계산하지 못했습니다' }; }
   if (!r || !r.ok) return { at: 0, atr: null, waves: 0, list: [], why: (r && r.why) || '자동 후보를 계산하지 못했습니다' };
   const rd = v => isNum(v) ? Math.round(v * 1e8) / 1e8 : null;
   const list = (r.list || []).map(h => {
@@ -13945,9 +14006,9 @@ function mtfEntrySnapshot(a){
     label: a.vLabel || ''
   };
 }
-function auto1EntrySnapshot(a){
+function auto1EntrySnapshot(a, c){
   let v = null;
-  try { v = auto1Verdict(state, a || state.ana || null); } catch (e){ v = null; }
+  try { v = auto1Verdict(c || state, a || state.ana || null); } catch (e){ v = null; }
   if (!v || !v.ok) return { ok: false, why: (v && v.why) || '자동 1 판정을 계산하지 못했습니다' };
   const rd = x => isNum(x) ? Math.round(x * 1e8) / 1e8 : null;
   return {
@@ -15118,6 +15179,7 @@ function jSnapHtml(e){
       '<b style="color:' + (ck.n >= 3 ? '#7ee2a4' : ck.n === 2 ? '#ffd79a' : '#b3c2d6') + '">' + (ck.side === 'short' ? '숏' : '롱') + ' ' + ck.n + '/3</b>' +
       (ck.items || []).map(it => '<span class="j-ck ' + (it.ok ? 'y' : 'n') + '">' + (it.ok ? '✓' : '✕') + ' ' + escHtml(it.name) + '</span>').join('') +
       (ck.items || []).map(it => '<span class="j-ck-line">' + escHtml(it.name) + ' — ' + escHtml(it.text) + '</span>').join('') +
+      (ck.checkFrom === 'add' ? '<span class="j-ck-line">물타기 체결 시점의 3중 점검값입니다</span>' : '') +
       '</span></div>';
   }
   if (nw){
@@ -15173,11 +15235,36 @@ function saveAt(id, row){
    · 저장된 진입 근거 스냅샷 + 진입~청산 1H 캔들 + 진입 전 1D 캔들(추세) + 1H ATR을 대조합니다. */
 const lossRev = { running:{}, queued:{}, failed:{} };
 function isLossRecord(e){ return !!e && e.status === 'closed' && isNum(e.roe) && e.roe < 0; }
+/* 진입 근거 스냅샷에 «3중 점검(check)» 이 없는 기록의 안내 문구 (2027-01-02 수정)
+   · 전에는 모두 «진입 근거 스냅샷이 없어 점검값을 되살릴 수 없습니다» 라고 오류처럼 적었습니다.
+   · 예약주문 체결 기록(s.order 또는 hyp 제목)은 주문을 걸 때가 아니라 지정가에 닿아 체결된 그 순간의 기록이라
+     점검값이 없는 것이 «정상» 이라 오류가 아닌 예외 문구로, 스냅샷 메타(예약주문 체결 기록·확인 봉)와 함께 안내합니다.
+   · 스냅샷은 있으나 점검이 빠진 기록 / 스냅샷 자체가 없는 기록도 따로 구분합니다. */
+const LOSS_OLD_NOCHECK = '진입 근거 스냅샷이 없어 점검값을 되살릴 수 없습니다';
+function lossCheckMissingMsg(e){
+  const s = (e && e.snap) || null;
+  let tfTxt = '';
+  if (s){
+    const tf = (typeof snapTfOf === 'function') ? snapTfOf(s) : null;
+    if (tf) tfTxt = '확인 봉 ' + (tf.d ? tf.d + ' 방향 → ' : '') + tf.s + ' 자리 → ' + tf.t + ' 확인' + (tf.derived ? ' · 설명문 기준' : '');
+  }
+  const isOrder = !!(s && (s.order || (s.hyp && /예약주문 체결/.test(String(s.hyp.title || '')))));
+  if (isOrder) return '예약주문 체결 기록 — 체결 순간의 3중 점검은 저장되지 않았습니다' + (tfTxt ? '(' + tfTxt + ')' : '') + '. 1D 추세·손익비·캔들 흐름으로 분석했습니다';
+  if (s) return '이 기록에는 3중 점검 스냅샷이 저장되지 않았습니다' + (tfTxt ? '(' + tfTxt + ')' : '') + '. 1D 추세·손익비·캔들 흐름으로 분석했습니다';
+  return '진입 근거 스냅샷 없이 기록된 매매입니다. 1D 추세·손익비·캔들 흐름으로 분석했습니다';
+}
+/* 이미 저장된 «왜 패했을까?» 결과에 옛 문구가 남아 있으면, 지금 기준의 예외 문구로 바꿔 보여 줍니다
+   (다시 분석하지 않아도 새 버전에서 바로 바뀌게 — 저장값은 건드리지 않습니다) */
+function lossItemV(e, it){
+  const v = String((it && it.v) || '');
+  if (v.indexOf(LOSS_OLD_NOCHECK) < 0) return v;
+  return v.split(LOSS_OLD_NOCHECK).join(lossCheckMissingMsg(e));
+}
 function lossBoxHtml(e){
   const r = e.review;
   let body;
   if (r && r.items && r.items.length){
-    body = r.items.map(it => '<div class="jloss-l"><span class="jloss-k">' + escHtml(it.k) + '</span><span class="jloss-v">' + it.v + '</span></div>').join('') +
+    body = r.items.map(it => '<div class="jloss-l"><span class="jloss-k">' + escHtml(it.k) + '</span><span class="jloss-v">' + lossItemV(e, it) + '</span></div>').join('') +
       (r.basis ? '<div class="jloss-l"><span class="jloss-k">기준</span><span class="jloss-v">' + escHtml(r.basis) + '</span></div>' : '') +
       (r.sum ? '<div class="jloss-sum">' + r.sum + '</div>' : '');
   } else if (lossRev.running[e.id]){
@@ -15286,7 +15373,7 @@ async function buildLossReview(e){
       mayday = true;
     }
   } else {
-    f1.push('진입 근거 스냅샷이 없어 점검값을 되살릴 수 없습니다');
+    f1.push(lossCheckMissingMsg(e));
   }
   /* 진입 시점 «자동 후보»가 어느 방향을 가리키고 있었는지 — 저장된 스냅샷만 씁니다 */
   const au = s.auto;
@@ -15973,6 +16060,7 @@ function rcMtfHtml(e, s){
   }
   const ck = s.check;
   if (ck) h += rcCkLines(ck.items) +
+    (ck.checkFrom === 'add' ? '<div class="rc-hint">물타기 체결 시점의 3중 점검값입니다.</div>' : '') +
     /* mtf 종합이 있으면 같은 판정을 두 번 쓰지 않습니다 */ (!(m && m.items) && ck.label
       ? '<div class="rc-hint">종합 판정 — ' + escHtml(ck.label) +
         (isNum(ck.otherN) && ck.otherN > 0 ? ' · 반대(' + (ck.side === 'short' ? '롱' : '숏') + ') ' + ck.otherN + '/3' : '') + '</div>' : '') +
